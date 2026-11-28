@@ -273,6 +273,13 @@ def control_answer(message):
                                 {"name": "mcp__plane__cycle", "serverName": "plane", "tokens": 301, "isLoaded": True},
                                 {"name": "mcp__plane__label", "serverName": "plane", "tokens": 250, "isLoaded": False}]
             body["mcpInstructions"] = [{"serverName": "plane", "tokens": 400}]
+    elif subtype == "stop_task":
+        out({"type": "system", "subtype": "task_notification", "task_id": request.get("task_id"), "status": "stopped",
+             "output_file": "/tmp/x", "summary": "stopped", "uuid": "u-stop", "session_id": SESSION})
+        out({"type": "system", "subtype": "background_tasks_changed", "tasks": [], "uuid": "u-none", "session_id": SESSION})
+        body = None
+    elif subtype == "get_task_output":
+        body = {"output": "line one\nnew message: how is the print?"}
     elif subtype == "mcp_status":
         body = {"mcpServers": mcp_list()}
     elif subtype == "mcp_toggle":
@@ -448,6 +455,14 @@ def turn(text, pictures=0):
          "permissionMode": "default", "cwd": os.getcwd(), "claude_code_version": "2.1.330",
          "slash_commands": ["compact", "review"], "capabilities": [],
          "mcp_servers": [{"name": name, "status": server["status"]} for name, server in MCP.items()]})
+    if "[task]" in text:
+        # A monitor left running in the background (11-29): started, and live.
+        tool_call("toolu_task%d" % counter["turn"], "Monitor", {"command": "tail -f chat.log", "description": "Listens to the chat"})
+        tool_result("toolu_task%d" % counter["turn"], "Monitor started")
+        out({"type": "system", "subtype": "task_started", "task_id": "bg1", "tool_use_id": "toolu_task%d" % counter["turn"],
+             "description": "Listens to the chat", "is_backgrounded": True, "uuid": "u-task", "session_id": SESSION})
+        out({"type": "system", "subtype": "background_tasks_changed", "tasks": [
+            {"task_id": "bg1", "task_type": "local_bash", "description": "Listens to the chat"}], "uuid": "u-tasks", "session_id": SESSION})
     if "[mcp]" in text:
         # A call of an MCP tool (11-28): counted by /mcp.
         tool_call("toolu_mcp%d" % counter["turn"], "mcp__plane__workitem", {"action": "list"})

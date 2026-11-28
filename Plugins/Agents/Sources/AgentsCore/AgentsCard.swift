@@ -105,7 +105,8 @@ enum AgentsCard {
         var options: [JSONValue] = app.conversations.map { session in
             ["id": .string("s:" + session.id.uuidString), "text": .string(session.title),
              "group": .string(app.t("Открытые", "Open")),
-             "note": .string(session.folder.lastPathComponent + " · " + placeNote(session, app)),
+             "note": .string(session.folder.lastPathComponent + " · " + placeNote(session, app)
+                 + ((session.claude?.backgroundTasks.count ?? 0) > 0 ? " · ◉ \(session.claude?.backgroundTasks.count ?? 0)" : "")),
              "tone": .string(tone(session, app)),
              // uDeck 0.9.14 draws it; an older one draws the option alone.
              "button": ["id": .string("close:" + session.id.uuidString), "label": "✕"]]
@@ -363,6 +364,8 @@ enum AgentsCard {
         if let cup = app.keepAwakeBadge() { items.append(["badge": cup]) }
         // A server down: said, and a click opens `/mcp`'s list (11-28).
         if case .claude(let chat) = session.current, let alert = mcpAlert(chat, app) { items.append(alert) }
+        // What runs in the background, and the list of it on a click (11-29).
+        if case .claude(let chat) = session.current, let tasks = tasksBadge(chat, app) { items.append(tasks) }
         if case .codex(let codex) = session.current, let limits = codex.rateLimits, let badge = codexLimits(limits, app) {
             items.append(["badge": badge])
         }
@@ -820,6 +823,11 @@ enum AgentsCard {
         }
         if text == "loading-history" { return app.t("Читаю историю…", "Reading the history…") }
         if text == "compact" { return app.t("Сжимаю разговор…", "Compacting the thread…") }
+        if text.hasPrefix("tasks-revived:") {
+            let count = Int(text.dropFirst(14)) ?? 0
+            return app.t("Сессию перезапустили, её фоновые задачи остановились (\(count)) — прошу вернуть нужные",
+                         "The session was started again and its background tasks stopped (\(count)) — asking it to start the needed ones")
+        }
         if text.hasPrefix("task:") {
             let summary = String(text.dropFirst(5))
             return summary.isEmpty ? app.t("Фоновая задача закончилась", "A background task ended")

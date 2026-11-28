@@ -15,6 +15,10 @@ extension AgentsApp {
     /// Ends the session's CLI and takes it off the list; a place that showed
     /// it shows another one, or none.
     func closeSession(_ id: UUID) {
+        // Closed by the person: its tasks are not to come back.
+        if let session = conversations.first(where: { $0.id == id })?.claude?.sessionID {
+            liveTasks.set([], for: session, home: home)
+        }
         for name in places.keys where places[name]?.confirmingClose == id { places[name]?.confirmingClose = nil }
         guard let conversation = conversations.first(where: { $0.id == id }) else { return }
         forget(id)

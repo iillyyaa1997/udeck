@@ -94,6 +94,13 @@
       "help": "A new session starts with Claude in Chrome (`claude --chrome`): it can open pages, click and read them in your Chrome. Each session has its own switch in its panel under the field."
     },
     {
+      "key": "revive_tasks",
+      "type": "bool",
+      "label": "Bring background tasks back after a restart",
+      "default": true,
+      "help": "A session started again — after a reboot, a crash or Agents' update — is told which of its background tasks stopped, and starts again the ones it still needs: one short turn"
+    },
+    {
       "key": "editor",
       "type": "enum",
       "default": "system",

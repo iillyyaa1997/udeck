@@ -121,6 +121,16 @@ public enum ClaudeOutbound {
         control(id: id, ["subtype": "mcp_authenticate", "serverName": .string(server)])
     }
 
+    /// A background task stopped (11-29).
+    public static func stopTask(id: String, task: String) -> JSONValue {
+        control(id: id, ["subtype": "stop_task", "task_id": .string(task)])
+    }
+
+    /// What a shell or Monitor task has printed.
+    public static func taskOutput(id: String, task: String) -> JSONValue {
+        control(id: id, ["subtype": "get_task_output", "task_id": .string(task)])
+    }
+
     /// For the limits: plan windows only, without the seven-day transcript scan.
     public static func usage(id: String) -> JSONValue {
         control(id: id, ["subtype": "get_usage", "skip_behaviors": true])

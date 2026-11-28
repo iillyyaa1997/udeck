@@ -120,6 +120,15 @@ public final class ChatSession: Identifiable {
     public var mcpStates: [String: String] = [:]
     /// What `/mcp` shows, while it is open.
     public var mcp: McpPanel?
+    /// The background tasks running now (`BackgroundTasks.swift`, 11-29).
+    public internal(set) var backgroundTasks: [BackgroundTask] = []
+    /// Every task started in this run, live or not: one moved to the
+    /// background later is known by then.
+    @ObservationIgnored var knownTasks: [String: BackgroundTask] = [:]
+    /// A task's last lines, when asked for (Вывод).
+    public var taskOutputs: [String: String] = [:]
+    /// Called when the live tasks change.
+    @ObservationIgnored var onTasks: (() -> Void)?
     /// How the context goes: live, its line, what took the most, the cache,
     /// the compactions (`ContextTrack`).
     public private(set) var contextTrack = ContextTrack()
@@ -744,6 +753,8 @@ public final class ChatSession: Identifiable {
                 // here, the turn goes on under another account, or later.
                 stop(.limit)
             }
+        case .system(let subtype, let raw) where subtype.hasPrefix("task_") || subtype == "background_tasks_changed":
+            followTasks(subtype, raw)
         case .system("status", let raw) where state == .working:
             switch raw["status"]?.string {
             case "requesting": activity = .requesting

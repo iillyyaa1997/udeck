@@ -36,6 +36,11 @@ public final class AgentsApp {
     public private(set) var russian = false
     /// Settings as the last `settings` event said them (uDeck 0.9.32).
     var settingsTold: JSONValue?
+    /// Every session's live background tasks, as last seen (11-29).
+    lazy var liveTasks = LiveTasks.load(home: home)
+    /// Closing every session on the way out: their tasks ending then are not
+    /// forgotten.
+    var shuttingDown = false
 
     /// The plugin's settings: as it started with them, and as changed since.
     public var settings: AgentsSettings {
@@ -498,6 +503,7 @@ public final class AgentsApp {
         if id.hasPrefix("pin:") { pins.toggle(String(id.dropFirst(4)), home: home); return }
         if id.hasPrefix("ctx:") { pressContext(id); return }
         if id.hasPrefix("mcp:") { pressMcp(id); return }
+        if id.hasPrefix("task:") { pressTask(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
         if id == "waiting:all" { selected?.current.sendNow(together: true); return }
@@ -819,6 +825,12 @@ public final class AgentsApp {
                 if let track, let session { session.restoreContext(track); self.render() }
             }
         }
+        // Its background tasks kept as they change; continued, told what of
+        // them stopped (11-29).
+        session.onTasks = { [weak self, weak session] in
+            if let self, let session { self.recordTasks(session) }
+        }
+        if let resume { reviveTasks(session, resume: resume) }
         do {
             let process = try AgentProcess(executable: executable, arguments: arguments, environment: environment,
                                            directory: session.folder)
@@ -895,6 +907,7 @@ public final class AgentsApp {
     /// given its end of input and a moment, then stopped — none left behind.
     public func closeAll(grace: Duration = .seconds(1.5)) async {
         log.say("stopping: closing \(conversations.count) conversation(s)")
+        shuttingDown = true
         // All at once: uDeck's helper gives the plugin a few seconds.
         let closing = conversations.flatMap { $0.agents.values }.map { agent in
             Task { await agent.close(grace: grace) }
