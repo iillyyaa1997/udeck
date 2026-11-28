@@ -1246,12 +1246,6 @@ struct MenuPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if !menu.text.isEmpty {
-                Text(menu.text)
-                    .font(theme.smallFont.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 4)
-            }
             ForEach(rows, id: \.id) { item in
                 line(item)
             }
@@ -1277,6 +1271,9 @@ struct MenuPanel: View {
         }
         .padding(6)
         .frame(width: 360)
+        // Its rows keep their own identifiers: on the container alone, the
+        // panel's was given to every one of them (the lab, 11-28).
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("row.menu.\(menu.id).panel")
         .onDisappear { PopoverPresence.closedAt = ProcessInfo.processInfo.systemUptime }
     }
