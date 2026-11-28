@@ -94,6 +94,33 @@ public enum ClaudeOutbound {
         control(id: id, ["subtype": "get_context_usage", "detail": "summary"])
     }
 
+    /// For `/mcp` (11-28): the categories counted, MCP's tools and server
+    /// instructions with them.
+    public static func contextUsageFull(id: String) -> JSONValue {
+        control(id: id, ["subtype": "get_context_usage"])
+    }
+
+    /// Every MCP server: its state, scope and tools (measured 11-28).
+    public static func mcpStatus(id: String) -> JSONValue {
+        control(id: id, ["subtype": "mcp_status"])
+    }
+
+    /// An MCP server on or off — the CLI keeps it for the folder
+    /// (`disabledMcpServers` of the project in `~/.claude.json`, measured 11-28).
+    public static func mcpToggle(id: String, server: String, enabled: Bool) -> JSONValue {
+        control(id: id, ["subtype": "mcp_toggle", "serverName": .string(server), "enabled": .bool(enabled)])
+    }
+
+    /// A failed or disconnected MCP server connected again.
+    public static func mcpReconnect(id: String, server: String) -> JSONValue {
+        control(id: id, ["subtype": "mcp_reconnect", "serverName": .string(server)])
+    }
+
+    /// Signing in to an MCP server: the answer may carry the page to open.
+    public static func mcpAuthenticate(id: String, server: String) -> JSONValue {
+        control(id: id, ["subtype": "mcp_authenticate", "serverName": .string(server)])
+    }
+
     /// For the limits: plan windows only, without the seven-day transcript scan.
     public static func usage(id: String) -> JSONValue {
         control(id: id, ["subtype": "get_usage", "skip_behaviors": true])

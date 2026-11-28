@@ -193,6 +193,7 @@ enum AgentsCard {
         case .codex(let agent): for ask in agent.asks { rows.append(["ask": codexAskRow(ask, app)]) }
         }
         if !held, let live = liveRow(session, app) { rows.append(["bar": live]) }
+        if case .claude(let chat) = session.current, let panel = chat.mcp { rows += mcpRows(session, chat, panel, app) }
         rows.append(["input": input(session, app, held: held)])
         return rows
     }
@@ -354,6 +355,8 @@ enum AgentsCard {
             items.append(["badge": badge])
         }
         if let cup = app.keepAwakeBadge() { items.append(["badge": cup]) }
+        // A server down: said, and a click opens `/mcp`'s list (11-28).
+        if case .claude(let chat) = session.current, let alert = mcpAlert(chat, app) { items.append(alert) }
         if case .codex(let codex) = session.current, let limits = codex.rateLimits, let badge = codexLimits(limits, app) {
             items.append(["badge": badge])
         }

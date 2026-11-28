@@ -25,8 +25,18 @@ enum FileOpener {
         }
     }
 
+    /// A web page in the browser: a sign-in page `/mcp` was given (11-28).
+    /// Set in tests, where nothing must open.
+    nonisolated(unsafe) static var browser: (URL) -> Void = { url in run("/usr/bin/open", [url.absoluteString]) }
+
+    static func openInBrowser(_ url: URL) { browser(url) }
+
     static func open(_ link: String, keys: Set<String>, editor: String) {
         guard let (program, arguments) = command(link, keys: keys, editor: editor) else { return }
+        run(program, arguments)
+    }
+
+    private static func run(_ program: String, _ arguments: [String]) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments

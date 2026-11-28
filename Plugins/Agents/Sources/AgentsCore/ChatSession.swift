@@ -115,6 +115,11 @@ public final class ChatSession: Identifiable {
     public internal(set) var effort: String?
     /// How full the context is, after the last turn.
     public private(set) var context: ClaudeContextUsage?
+    /// The MCP servers' states by name, as the CLI last said them — at each
+    /// turn's start, or when asked (`/mcp`, 11-28).
+    public var mcpStates: [String: String] = [:]
+    /// What `/mcp` shows, while it is open.
+    public var mcp: McpPanel?
     /// How the context goes: live, its line, what took the most, the cache,
     /// the compactions (`ContextTrack`).
     public private(set) var contextTrack = ContextTrack()
@@ -359,6 +364,13 @@ public final class ChatSession: Identifiable {
         return Date(timeIntervalSince1970: seconds)
     }
 
+    /// A control request of `/mcp`'s, its answer's body; nil without one.
+    func ask(_ build: @Sendable @escaping (String) -> JSONValue, timeout: Duration = .seconds(20)) async -> JSONValue? {
+        guard let connection, !isEnded,
+              let answer = try? await connection.request(build, timeout: timeout), answer.succeeded else { return nil }
+        return answer.body
+    }
+
     func refreshContext() {
         guard let connection, !isEnded else { return }
         Task {
@@ -567,6 +579,7 @@ public final class ChatSession: Identifiable {
             let changed = sessionID != info.sessionID
             sessionID = info.sessionID
             model = info.model
+            if !info.mcpServers.isEmpty { mcpStates = info.mcpServers }
             if changed { onRecord?() }
         case .partial(let event, _):
             follow(event)

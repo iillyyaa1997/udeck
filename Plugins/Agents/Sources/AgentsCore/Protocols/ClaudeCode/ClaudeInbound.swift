@@ -89,6 +89,9 @@ public struct ClaudeSessionInfo: Sendable, Equatable {
     /// Protocol features this CLI supports — feature-detect on these, never on
     /// the version (`interrupt_cancel_queued_v1`, `ask_user_question_unanswered_v1`…).
     public let capabilities: Set<String>
+    /// The MCP servers and their states, by name (`connected`, `needs-auth`,
+    /// `failed`, `pending`, `disabled`).
+    public let mcpServers: [String: String]
 
     init(_ raw: JSONValue) {
         sessionID = raw["session_id"]?.string ?? ""
@@ -98,6 +101,11 @@ public struct ClaudeSessionInfo: Sendable, Equatable {
         version = raw["claude_code_version"]?.string ?? ""
         slashCommands = raw["slash_commands"]?.array?.compactMap(\.string) ?? []
         capabilities = Set(raw["capabilities"]?.array?.compactMap(\.string) ?? [])
+        var servers: [String: String] = [:]
+        for server in raw["mcp_servers"]?.array ?? [] {
+            if let name = server["name"]?.string, let status = server["status"]?.string { servers[name] = status }
+        }
+        mcpServers = servers
     }
 }
 

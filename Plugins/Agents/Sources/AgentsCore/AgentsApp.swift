@@ -411,6 +411,8 @@ public final class AgentsApp {
         switch menu {
         case "session", "new":
             select(option)
+        case "mcp-sort", "mcp-show":
+            chooseMcp(menu: menu, option: option)
         case "account":
             if option == "auto" {
                 autoAccount = true
@@ -495,6 +497,7 @@ public final class AgentsApp {
         if id == "stop" { selected?.current.interrupt(); return }
         if id.hasPrefix("pin:") { pins.toggle(String(id.dropFirst(4)), home: home); return }
         if id.hasPrefix("ctx:") { pressContext(id); return }
+        if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
         if id == "unsent:field" { selected?.putUnsentIntoField(); return }
@@ -971,6 +974,11 @@ extension AgentsApp {
         let argument = words.count > 1 ? words[1].trimmingCharacters(in: .whitespaces) : ""
         let agent = conversation.current
         switch command {
+        case "mcp" where argument.isEmpty:
+            // The list in the card (11-28): the CLI here says one line only.
+            guard case .claude(let chat) = agent else { return false }
+            await openMcp(chat)
+            return true
         case "model":
             guard !argument.isEmpty else { agent.note("model-how"); return true }
             let wanted = argument.lowercased()

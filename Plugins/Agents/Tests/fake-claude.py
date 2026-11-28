@@ -267,12 +267,33 @@ def control_answer(message):
                                {"id": "mcp_tools_deferred", "name": "MCP tools (deferred)", "tokens": 9000, "kind": "deferred"},
                                {"id": "autocompact_buffer", "name": "Autocompact buffer", "tokens": 7000, "kind": "buffer"},
                                {"id": "free_space", "name": "Free space", "tokens": 100000, "kind": "free"}]}
+        if request.get("detail") != "summary":
+            # The full answer: MCP's tools, loaded or not, and the servers' instructions.
+            body["mcpTools"] = [{"name": "mcp__plane__workitem", "serverName": "plane", "tokens": 612, "isLoaded": True},
+                                {"name": "mcp__plane__cycle", "serverName": "plane", "tokens": 301, "isLoaded": True},
+                                {"name": "mcp__plane__label", "serverName": "plane", "tokens": 250, "isLoaded": False}]
+            body["mcpInstructions"] = [{"serverName": "plane", "tokens": 400}]
+    elif subtype == "mcp_status":
+        body = {"mcpServers": mcp_list()}
+    elif subtype == "mcp_toggle":
+        name = request.get("serverName")
+        if name in MCP:
+            MCP[name]["status"] = "connected" if request.get("enabled") else "disabled"
+        body = None
+    elif subtype == "mcp_reconnect":
+        name = request.get("serverName")
+        # The sign-in of a claude.ai connector holds; a server that refuses still does.
+        if name in MCP and MCP[name]["scope"] == "claudeai":
+            MCP[name]["status"] = "connected"
+        body = None
     elif subtype == "get_usage":
         body = {"subscription_type": "max", "rate_limits": usage()}
     elif subtype == "interrupt":
         body = {"still_queued": []}
-    out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"),
-         "response": body}})
+    reply = {"subtype": "success", "request_id": message.get("request_id")}
+    if body is not None:
+        reply["response"] = body
+    out({"type": "control_response", "response": reply})
 
 
 def wait_for_interrupt(message, limit):
@@ -338,6 +359,20 @@ def name(text):
 
 
 COMPACTED = False
+
+# Its MCP servers, as claude 2.1.332 reports them (measured 11-28): one that works, one waiting for a sign-in, one
+# failed. FAKE_CLAUDE_MCP=0 — none.
+MCP = {} if os.environ.get("FAKE_CLAUDE_MCP") == "0" else {
+    "plane": {"status": "connected", "scope": "project", "tools": ["workitem", "cycle", "label"]},
+    "claude.ai Gmail": {"status": "needs-auth", "scope": "claudeai", "tools": []},
+    "home-assistant": {"status": "failed", "scope": "user", "tools": [], "error": "HTTP 403"},
+}
+
+
+def mcp_list():
+    return [{"name": name, "status": server["status"], "scope": server["scope"],
+             "tools": [{"name": tool} for tool in server["tools"]], **({"error": server["error"]} if "error" in server else {})}
+            for name, server in MCP.items()]
 LAST_LOCAL = None
 
 
@@ -403,7 +438,12 @@ def turn(text, pictures=0):
         return
     out({"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-fake-1-0",
          "permissionMode": "default", "cwd": os.getcwd(), "claude_code_version": "2.1.330",
-         "slash_commands": ["compact", "review"], "capabilities": []})
+         "slash_commands": ["compact", "review"], "capabilities": [],
+         "mcp_servers": [{"name": name, "status": server["status"]} for name, server in MCP.items()]})
+    if "[mcp]" in text:
+        # A call of an MCP tool (11-28): counted by /mcp.
+        tool_call("toolu_mcp%d" % counter["turn"], "mcp__plane__workitem", {"action": "list"})
+        tool_result("toolu_mcp%d" % counter["turn"], "3 items")
     if "[retry]" in text:
         # The call failed and is tried again: overloaded, as the API says it.
         calling()
