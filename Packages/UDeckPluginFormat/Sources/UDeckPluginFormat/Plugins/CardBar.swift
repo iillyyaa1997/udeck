@@ -22,7 +22,7 @@ public enum CardTone: String, Codable, Sendable, CaseIterable {
 public enum BarIcon: String, Codable, Sendable, CaseIterable {
     case plus, history, folder, model, effort, account, gear
     case run, wait, done, idle, info
-    /// A web browser the agent drives (uDeck 0.9.34).
+    /// A web browser the agent drives (uDeck 0.9.35).
     case browser
 }
 
@@ -92,23 +92,23 @@ public struct CardMenu: Codable, Equatable, Sendable {
     /// One line under the options: what choosing does.
     public var note: String?
     /// A field's picker whose click opens a panel of settings rather than a
-    /// list (uDeck 0.9.34): each row a menu of its own — its options opening
+    /// list (uDeck 0.9.35): each row a menu of its own — its options opening
     /// under it, as `levels` or as a `switch` — choosing in one sending
     /// `choose` with the row's id as the menu's. One level: a row's own
     /// `panel` is not drawn.
     public var panel: [CardMenu]?
-    /// How a row of a panel is drawn (uDeck 0.9.34).
+    /// How a row of a panel is drawn (uDeck 0.9.35).
     public var style: MenuStyle?
     /// A row of a panel that can be pinned beside the panel's picker as a
-    /// picker of its own: whether it is (uDeck 0.9.34). A click on the pin
+    /// picker of its own: whether it is (uDeck 0.9.35). A click on the pin
     /// sends `press` with `pin:<the row's id>`; the plugin then lists the
     /// menu among the field's pickers, or no longer does.
     public var pin: Bool?
-    /// Small icons after the picker's text: what is on (uDeck 0.9.34).
+    /// Small icons after the picker's text: what is on (uDeck 0.9.35).
     public var marks: [BarIcon]?
     /// A link at the panel's foot to the plugin's own settings, in uDeck's
     /// Settings: the id of the group of settings to show, empty for the
-    /// first (uDeck 0.9.34).
+    /// first (uDeck 0.9.35).
     public var settings: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
@@ -150,7 +150,7 @@ public struct CardMenu: Codable, Equatable, Sendable {
     }
 }
 
-/// How a row of a picker's panel is drawn (uDeck 0.9.34).
+/// How a row of a picker's panel is drawn (uDeck 0.9.35).
 public enum MenuStyle: String, Codable, Sendable, CaseIterable {
     /// Its options side by side, one chosen: an effort's levels.
     case levels

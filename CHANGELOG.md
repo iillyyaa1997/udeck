@@ -8,6 +8,22 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.35] — 2026-11-28
+
+- **A field's picker can open a panel of settings** — for plugins: each row
+  a list, levels or a switch, pins that put a row beside the panel as a
+  picker of its own, small marks of what is on, and a link to the plugin's
+  own settings. A new bar icon, `browser`.
+- **A menu under a field closes by its own picker**: a click on it while it
+  was open opened it again.
+- **A plugin's sample in Settings is as wide as your text needs**: with
+  larger text or the cozy density its chips were cut at both edges.
+- Agents (installed separately, needs this release) has one picker under the
+  field — «Opus 5.5 · очень высокое» — opening the session's panel: account,
+  model, effort and the Chrome browser, any of the first three pinnable
+  beside it. Chrome is a switch of each session — it continues with or
+  without it — and a setting for new sessions.
+
 ## [0.9.34] — 2026-11-28
 
 - **Each installed plugin has a page of its own.** Settings → «Плагины» in

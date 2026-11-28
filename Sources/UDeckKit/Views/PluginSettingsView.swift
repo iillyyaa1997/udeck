@@ -196,7 +196,9 @@ struct PluginSettingsView<After: View>: View {
                 flush()
                 blocks.append(Block(id: blocks.count, title: heading, rows: []))
             }
-            let short = declaration.type == .bool && declaration.label.count <= 30
+            // A switch with a line of help under it takes the row: two to a
+            // row, its help stood beside the other (the lab, 11-28).
+            let short = declaration.type == .bool && declaration.label.count <= 30 && (declaration.help ?? "").isEmpty
             if short {
                 if let waiting = pending {
                     blocks[blocks.count - 1].rows.append(Row(id: pendingID, first: waiting, second: declaration))

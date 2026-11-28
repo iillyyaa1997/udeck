@@ -147,8 +147,8 @@ public enum ContractFeatures {
     /// 0.9.26 changes nothing in it, nor does 0.9.27 (its `link` event and the
     /// feed's tables are the docs'), nor 0.9.28 to 0.9.31; 0.9.32 brings
     /// settings in groups with a preview, a badge's details and a meter's parts;
-    /// 0.9.33 and 0.9.34 change nothing in it.
-    static let reviewedAt = "0.9.34"
+    /// 0.9.33 and 0.9.34 change nothing in it; 0.9.35 brings a picker's panel.
+    static let reviewedAt = "0.9.35"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -259,10 +259,11 @@ public enum ContractFeatures {
 
         // A field's picker opening a panel of settings — rows as lists,
         // levels or switches, pins, marks, a link to the plugin's settings —
-        // and the browser's icon: the next release.
-        add(.next, ["panel", "style", "pin", "marks", "settings"].map { .rowField(row: "menu", field: $0) })
-        add(.next, MenuStyle.allCases.map { .menuStyle($0.rawValue) })
-        add(.next, [.barIcon("browser")])
+        // and the browser's icon: 0.9.35.
+        let panelRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 35))
+        add(panelRelease, ["panel", "style", "pin", "marks", "settings"].map { .rowField(row: "menu", field: $0) })
+        add(panelRelease, MenuStyle.allCases.map { .menuStyle($0.rawValue) })
+        add(panelRelease, [.barIcon("browser")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

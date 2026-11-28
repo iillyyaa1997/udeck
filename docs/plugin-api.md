@@ -637,7 +637,7 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   `choose`, and the menu stays open. An older uDeck draws the option without it.
 * `input` with `pickers` is drawn as a panel: the text on top, the menus under
   it beside Stop and Send. While there is a `stop`, a spinner turns beside it.
-* **A picker with a `panel`** (the release after 0.9.34) opens a panel of
+* **A picker with a `panel`** (uDeck 0.9.35 and later) opens a panel of
   settings rather than a list: each row of `panel` is a menu of its own,
   named by its `text` and showing the text of its `selected` option, drawn by
   its `style` — none: the value, whose `options` open under the row; `levels`:
@@ -686,7 +686,7 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   open: uDeck sends `link` with it.
 * Tones are `run`, `wait`, `idle`, `ok`, `warn`, `crit` and `info`; bar icons
   are `plus`, `history`, `folder`, `model`, `effort`, `account`, `gear`, `run`,
-  `wait`, `done`, `idle` and `info`, and `browser` (the release after 0.9.34).
+  `wait`, `done`, `idle` and `info`, and `browser` (uDeck 0.9.35 and later).
   Both are closed sets, like the list icons.
 
 Say `"minUDeck": "0.9.4"` when the card uses them.

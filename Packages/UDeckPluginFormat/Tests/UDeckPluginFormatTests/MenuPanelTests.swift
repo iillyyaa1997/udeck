@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import UDeckPluginFormat
 
-/// A field's picker opening a panel of settings (the next release): Agents'
+/// A field's picker opening a panel of settings (0.9.35): Agents'
 /// one picker under the field, «Opus 5.5 · очень высокое 🌐», and its rows.
 @Suite("A picker's panel")
 struct MenuPanelTests {
@@ -65,6 +65,7 @@ struct MenuPanelTests {
                                          .barIcon("browser"), .barIcon("model")] {
             #expect(used.contains(feature), "\(feature)")
         }
-        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "panel")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "panel"))
+                == .released(SemanticVersion(major: 0, minor: 9, patch: 35)))
     }
 }
