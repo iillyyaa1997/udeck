@@ -28,6 +28,8 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
     case barIcon(String)
     /// How a row of a picker's panel is drawn: `levels`, `switch`.
     case menuStyle(String)
+    /// The colour of a menu group's badge: `blue`.
+    case menuColor(String)
 
     // What a producer is handed, and what a card's action is.
     case environment(String)
@@ -56,6 +58,7 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
         case .tone(let tone): "the tone \"\(tone)\""
         case .barIcon(let icon): "the bar icon \"\(icon)\""
         case .menuStyle(let style): "the menu style \"\(style)\""
+        case .menuColor(let color): "the menu colour \"\(color)\""
         case .environment(let name): "the environment variable \(name)"
         case .actionEnvironment(let name): "the environment variable \(name) in a card's action"
         }
@@ -266,6 +269,15 @@ public enum ContractFeatures {
         add(panelRelease, MenuStyle.allCases.map { .menuStyle($0.rawValue) })
         add(panelRelease, [.barIcon("browser")])
 
+        // A menu's groups under headings of their own — a badge, a count, a
+        // mark, a button and a right-click menu — and an option's right-click
+        // menu; an option's button says what it does: the release after 0.9.36.
+        add(.next, [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
+                    .rowField(row: "menu.options.button", field: "note")])
+        add(.next, MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) })
+        add(.next, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
+        add(.next, MenuColor.allCases.map { .menuColor($0.rawValue) })
+
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })
@@ -334,6 +346,31 @@ public enum ContractFeatures {
         func state(_ value: StrictJSON.Value?) {
             if let text = value?.string { used.insert(.cardState(text)) }
         }
+        func actions(_ list: [StrictJSON.Value]?) {
+            for action in list ?? [] {
+                for field in present(action.object) { used.insert(.rowField(row: "menu.actions", field: field)) }
+                if let tone = action.object?.first("tone")?.string { used.insert(.tone(tone)) }
+            }
+        }
+        /// A menu's options — their buttons and right-click menus — and the
+        /// headings of their groups.
+        func menuInside(_ menu: StrictJSON.Object?) {
+            for option in menu?.first("options")?.array ?? [] {
+                for field in present(option.object) { used.insert(.rowField(row: "menu.options", field: field)) }
+                for field in present(option.object?.first("button")?.object) {
+                    used.insert(.rowField(row: "menu.options.button", field: field))
+                }
+                actions(option.object?.first("actions")?.array)
+            }
+            for group in menu?.first("groups")?.array ?? [] {
+                for field in present(group.object) { used.insert(.rowField(row: "menu.groups", field: field)) }
+                if let color = group.object?.first("color")?.string { used.insert(.menuColor(color)) }
+                for field in present(group.object?.first("button")?.object) {
+                    used.insert(.rowField(row: "menu.options.button", field: field))
+                }
+                actions(group.object?.first("actions")?.array)
+            }
+        }
         for field in present(card) { used.insert(.cardField(field)) }
         for field in present(card.first("attention")?.object) { used.insert(.rowField(row: "attention", field: field)) }
         state(card.first("state"))
@@ -369,12 +406,7 @@ public enum ContractFeatures {
                     if let tone = inner?.first("tone")?.string { used.insert(.tone(tone)) }
                     if let icon = inner?.first("icon")?.string { used.insert(.barIcon(icon)) }
                     if name == "badge", let details = inner?.first("details")?.array { walk(details) }
-                    for option in inner?.first("options")?.array ?? [] {
-                        for field in present(option.object) { used.insert(.rowField(row: "menu.options", field: field)) }
-                        for field in present(option.object?.first("button")?.object) {
-                            used.insert(.rowField(row: "menu.options.button", field: field))
-                        }
-                    }
+                    menuInside(inner)
                 }
             case "feed":
                 for entry in body?.array ?? [] {
@@ -404,12 +436,7 @@ public enum ContractFeatures {
                         if let icon = mark.string { used.insert(.barIcon(icon)) }
                     }
                     if let style = picker.object?.first("style")?.string { used.insert(.menuStyle(style)) }
-                    for option in picker.object?.first("options")?.array ?? [] {
-                        for field in present(option.object) { used.insert(.rowField(row: "menu.options", field: field)) }
-                        for field in present(option.object?.first("button")?.object) {
-                            used.insert(.rowField(row: "menu.options.button", field: field))
-                        }
-                    }
+                    menuInside(picker.object)
                 }
             default:
                 for field in present(body?.object) { used.insert(.rowField(row: kind, field: field)) }

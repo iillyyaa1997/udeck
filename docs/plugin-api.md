@@ -634,7 +634,32 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   text, the menu's `note` last. Choosing sends `choose`. An option may carry a
   `button` — `{ "id": "close:s-42", "label": "✕" }` — drawn at its end (uDeck
   0.9.14 and later): a click on it sends `press` with the button's `id`, not a
-  `choose`, and the menu stays open. An older uDeck draws the option without it.
+  `choose`, and the menu stays open; its `note` is said when the pointer rests
+  on it (uDeck 0.9.37). An older uDeck draws the option without it.
+* **A menu's `groups`** (uDeck 0.9.37 and later) give the headings of its
+  options' groups more than a name: each `{ "name": … }` heads the options
+  whose `group` is that name, with a `badge` — a letter or two in a rounded
+  square of its `color` (`blue`, `green`, `orange`, `red`, `purple`, `pink`,
+  `teal`, `brown`, `gray`) — the number of its options after the name with
+  `count`, a quiet `mark` after them (`✦ Haiku`), a `button` at its end — a
+  plain sign such as `＋`, no background; a click sends `press` with its `id`
+  and closes the menu — and `actions`, its right-click menu. An option may
+  have `actions` too. An action — `{ "id": "rename:g1", "text": "Rename…" }` —
+  sends `press` with its `id` and closes the menu; the ones with the same
+  `group` go into a submenu of that name, where the first of them stands; one
+  with the tone `crit` is drawn red, after a line. An older uDeck draws the
+  headings as names and no right-click menus, so let everything an action
+  does be done some other way when `minUDeck` allows an older one.
+
+  ```json
+  { "id": "session", "text": "",
+    "options": [ { "id": "s:1", "text": "PoP migration", "group": "Warren",
+                   "actions": [ { "id": "move:1:g2", "text": "uDeck", "group": "Move to…" } ] } ],
+    "groups": [ { "name": "Warren", "badge": "W", "color": "blue", "count": true, "mark": "✦ Haiku",
+                  "button": { "id": "new:g1", "label": "＋", "note": "New chat in Warren" },
+                  "actions": [ { "id": "rename:g1", "text": "Rename…" },
+                               { "id": "drop:g1", "text": "Dissolve", "tone": "crit" } ] } ] }
+  ```
 * `input` with `pickers` is drawn as a panel: the text on top, the menus under
   it beside Stop and Send. While there is a `stop`, a spinner turns beside it.
 * **A picker with a `panel`** (uDeck 0.9.35 and later) opens a panel of
@@ -1150,6 +1175,8 @@ them out. So a card is also bounded by what it asks uDeck to draw:
 | `pickers` in an `input` | 4 |
 | Rows in a picker's `panel` | 16 |
 | `marks` of a picker | 4 |
+| `groups` of a menu | 32 |
+| `actions` of an option or a group | 16 |
 
 "Any single piece of text" is every string uDeck draws, an action's `label` and
 `confirm` and each word of its `run` included. A card is a card, not a control

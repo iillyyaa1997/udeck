@@ -72,6 +72,10 @@ public struct CardLimits: Sendable, Equatable {
     /// Rows of a picker's panel.
     static let panelRows = 16
     static let marks = 4
+    /// A menu's group headings, and what a right-click on an option or a
+    /// heading offers (0.9.37).
+    static let menuGroups = 32
+    static let menuActions = 16
     /// A badge's shorter forms.
     static let badgeForms = 4
     /// The rows a badge shows when clicked, and a meter's parts.
@@ -109,7 +113,27 @@ extension Card {
             if list.count > CardLimits.menuOptions { cut = true }
             return list.prefix(CardLimits.menuOptions).map {
                 MenuOption(id: $0.id, text: trim($0.text), group: $0.group.map(trim), note: $0.note.map(trim),
-                           tone: $0.tone, button: $0.button.map { MenuOptionButton(id: $0.id, label: trim($0.label)) })
+                           tone: $0.tone, button: $0.button.map(optionButton), actions: $0.actions.map(menuActions))
+            }
+        }
+
+        func optionButton(_ button: MenuOptionButton) -> MenuOptionButton {
+            MenuOptionButton(id: button.id, label: trim(button.label), note: button.note.map(trim))
+        }
+
+        func menuActions(_ list: [MenuAction]) -> [MenuAction] {
+            if list.count > CardLimits.menuActions { cut = true }
+            return list.prefix(CardLimits.menuActions).map {
+                MenuAction(id: $0.id, text: trim($0.text), group: $0.group.map(trim), tone: $0.tone)
+            }
+        }
+
+        func menuGroups(_ list: [MenuGroup]) -> [MenuGroup] {
+            if list.count > CardLimits.menuGroups { cut = true }
+            return list.prefix(CardLimits.menuGroups).map {
+                MenuGroup(name: trim($0.name), badge: $0.badge.map { String($0.prefix(2)) }, color: $0.color,
+                          count: $0.count, mark: $0.mark.map(trim), button: $0.button.map(optionButton),
+                          actions: $0.actions.map(menuActions))
             }
         }
 
@@ -125,7 +149,7 @@ extension Card {
                             selected: menu.selected, note: menu.note.map(trim),
                             panel: nested ? nil : menu.panel.map { $0.prefix(CardLimits.panelRows).map { trimMenu($0, nested: true) } },
                             style: menu.style, pin: menu.pin, marks: menu.marks.map { Array($0.prefix(CardLimits.marks)) },
-                            settings: menu.settings)
+                            settings: menu.settings, groups: menu.groups.map(menuGroups))
         }
 
         var trimmed = self

@@ -962,7 +962,8 @@ struct TitleMenu: View {
         .accessibilityIdentifier("row.menu.\(menu.id)")
         .popover(isPresented: $open, arrowEdge: .bottom) {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
-                       theme: theme, press: { send(.press(id: $0)) }) { option in
+                       theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
+                       act: { open = false; send(.press(id: $0)) }) { option in
                 open = false
                 send(.choose(row: row, menu: menu.id, option: option))
             }
@@ -972,6 +973,21 @@ struct TitleMenu: View {
 
 /// Colours and symbols for tones and bar icons.
 enum BarStyle {
+    /// A menu group's badge (0.9.37).
+    static func color(_ color: MenuColor) -> Color {
+        switch color {
+        case .blue: .blue
+        case .green: .green
+        case .orange: .orange
+        case .red: .red
+        case .purple: .purple
+        case .pink: .pink
+        case .teal: .teal
+        case .brown: .brown
+        case .gray: .gray
+        }
+    }
+
     static func color(_ tone: CardTone, _ theme: DeckTheme) -> Color {
         switch tone {
         case .run, .ok: theme.ok
@@ -1234,7 +1250,8 @@ struct MenuPill: View {
         .onChange(of: open) { _, now in if !now { closedAt = ProcessInfo.processInfo.systemUptime } }
         .popover(isPresented: $open, arrowEdge: .bottom) {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
-                       theme: theme, press: { send(.press(id: $0)) }) { option in
+                       theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
+                       act: { open = false; send(.press(id: $0)) }) { option in
                 open = false
                 send(.choose(row: row, menu: menu.id, option: option))
             }
@@ -1358,7 +1375,8 @@ struct MenuPanel: View {
                 // where the choice begins and ends is seen (the operator,
                 // 11-28: «все сливается»).
                 OptionList(options: item.options, selected: item.selected, note: item.note, prefix: "row.menu.\(item.id)",
-                           theme: theme, press: { send(.press(id: $0)) }) { option in
+                           theme: theme, press: { send(.press(id: $0)) }, headings: item.groups,
+                           act: { expanded = nil; send(.press(id: $0)) }) { option in
                     expanded = nil
                     send(.choose(row: row, menu: item.id, option: option))
                 }
@@ -1498,6 +1516,11 @@ struct OptionList: View {
     /// An option's button pressed (`MenuOptionButton`): its id, the list left
     /// open. Nil where nothing could be sent — the place menu, uDeck's own.
     var press: ((String) -> Void)? = nil
+    /// The headings of the options' groups (0.9.37).
+    var headings: [MenuGroup]? = nil
+    /// A heading's button or a right-click action (0.9.37): its id, sent as a
+    /// press with the list closed. Nil where nothing could be sent.
+    var act: ((String) -> Void)? = nil
     let choose: (String) -> Void
 
     var body: some View {
@@ -1509,13 +1532,19 @@ struct OptionList: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                     if let title = group.0, !title.isEmpty {
-                        Text(title).font(theme.smallFont).foregroundStyle(.secondary)
-                            .padding(.horizontal, 8).padding(.top, index == 0 ? 2 : 8).padding(.bottom, 2)
+                        GroupHeading(title: title, heading: headings?.first { $0.name == title }, count: group.1.count,
+                                     prefix: prefix, theme: theme, act: act)
+                            .padding(.top, index == 0 ? 2 : 8).padding(.bottom, 2)
                     }
                     ForEach(group.1, id: \.id) { option in
                         HStack(spacing: 2) {
                             OptionRow(option: option, chosen: option.id == selected, theme: theme) { choose(option.id) }
                                 .accessibilityIdentifier("\(prefix).\(option.id)")
+                                .contextMenu {
+                                    if let actions = option.actions, !actions.isEmpty, let act {
+                                        ActionsMenu(actions: actions, act: act)
+                                    }
+                                }
                             if let button = option.button, let press {
                                 OptionButtonView(button: button, theme: theme) { press(button.id) }
                                     .accessibilityIdentifier("\(prefix).\(option.id).button")
@@ -1538,6 +1567,108 @@ struct OptionList: View {
     }
 }
 
+/// The heading of a menu's group (0.9.37): its name, and with a `MenuGroup` a
+/// badge in its colour, the number of its options, a quiet mark, a plain sign
+/// at its end — `＋`, no background — and a right-click menu.
+private struct GroupHeading: View {
+    let title: String
+    let heading: MenuGroup?
+    let count: Int
+    let prefix: String
+    let theme: DeckTheme
+    let act: ((String) -> Void)?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let badge = heading?.badge, !badge.isEmpty {
+                Text(badge)
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, badge.count > 1 ? 3 : 0)
+                    .frame(minWidth: 15, minHeight: 15)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(BarStyle.color(heading?.color ?? .gray)))
+            }
+            Text(title)
+                .font(heading == nil ? theme.smallFont : theme.smallFont.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if heading?.count == true {
+                Text("· \(count)").font(theme.smallFont).foregroundStyle(theme.dim)
+            }
+            if let mark = heading?.mark, !mark.isEmpty {
+                Text(mark).font(.system(size: 10)).foregroundStyle(Color.purple.opacity(0.85)).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let button = heading?.button, let act {
+                HeadingButton(button: button, theme: theme) { act(button.id) }
+                    .accessibilityIdentifier("\(prefix).group.\(title).button")
+            }
+        }
+        .padding(.leading, 8).padding(.trailing, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let actions = heading?.actions, !actions.isEmpty, let act { ActionsMenu(actions: actions, act: act) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("\(prefix).group.\(title)")
+    }
+}
+
+/// A heading's button: the sign alone, no background — only its colour
+/// changes under the pointer.
+private struct HeadingButton: View {
+    let button: MenuOptionButton
+    let theme: DeckTheme
+    let press: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: press) {
+            Text(button.label)
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(hovering ? Color.accentColor : theme.muted)
+                .frame(minWidth: 20, minHeight: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(button.note ?? "")
+        .accessibilityLabel(button.note ?? button.label)
+    }
+}
+
+/// A right-click menu of actions (0.9.37): the ones with a `group` gathered
+/// into a submenu of that name, where the first of them stands; one that
+/// undoes something red, after a line.
+struct ActionsMenu: View {
+    let actions: [UDeckPluginFormat.MenuAction]
+    let act: (String) -> Void
+
+    var body: some View {
+        let parts = actions.reduce(into: [(String?, [UDeckPluginFormat.MenuAction])]()) { result, action in
+            if let group = action.group, let index = result.firstIndex(where: { $0.0 == group }) {
+                result[index].1.append(action)
+            } else {
+                result.append((action.group, [action]))
+            }
+        }
+        ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+            if let name = part.0 {
+                Menu(name) { ForEach(part.1, id: \.id) { item($0) } }
+            } else {
+                ForEach(part.1, id: \.id) { action in
+                    if action.tone == .crit, index > 0 { Divider() }
+                    item(action)
+                }
+            }
+        }
+    }
+
+    private func item(_ action: UDeckPluginFormat.MenuAction) -> some View {
+        Button(role: action.tone == .crit ? .destructive : nil) { act(action.id) } label: { Text(action.text) }
+    }
+}
+
 /// The small button at an option's end: `✕` to close a session from the list
 /// of them. Pressed, it sends `press` and leaves the list open.
 private struct OptionButtonView: View {
@@ -1557,7 +1688,8 @@ private struct OptionButtonView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .accessibilityLabel(button.label)
+        .help(button.note ?? "")
+        .accessibilityLabel(button.note ?? button.label)
     }
 }
 
@@ -1612,7 +1744,8 @@ struct BarButtonView: View {
             .accessibilityIdentifier("row.button.\(button.id)")
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 OptionList(options: button.options ?? [], selected: nil, note: button.note,
-                           prefix: "row.button.\(button.id)", theme: theme, press: { send(.press(id: $0)) }) { option in
+                           prefix: "row.button.\(button.id)", theme: theme, press: { send(.press(id: $0)) },
+                           act: { open = false; send(.press(id: $0)) }) { option in
                     open = false
                     send(.choose(row: row, menu: button.id, option: option))
                 }

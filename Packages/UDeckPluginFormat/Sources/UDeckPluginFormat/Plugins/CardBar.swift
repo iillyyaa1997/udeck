@@ -34,13 +34,105 @@ public struct MenuOptionButton: Codable, Equatable, Sendable {
     public var id: String
     /// A word or a sign: `✕`.
     public var label: String
+    /// What it does, shown when the pointer rests on it (uDeck 0.9.37).
+    public var note: String?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case id, label }
+    enum CodingKeys: String, CodingKey, CaseIterable { case id, label, note }
 
-    public init(id: String, label: String) {
+    public init(id: String, label: String, note: String? = nil) {
         self.id = id
         self.label = label
+        self.note = note
     }
+}
+
+/// Something to do with an option of a menu or with a group of them, from
+/// its right-click menu (uDeck 0.9.37): it sends `press` with its `id`, and
+/// the menu closes. Actions with the same `group` go together, in order, into
+/// a submenu it names: «Перенести в…».
+public struct MenuAction: Codable, Equatable, Sendable {
+    public var id: String
+    public var text: String
+    /// The submenu it is in.
+    public var group: String?
+    /// `crit` for one that undoes something: drawn red.
+    public var tone: CardTone?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case id, text, group, tone }
+
+    public init(id: String, text: String, group: String? = nil, tone: CardTone? = nil) {
+        self.id = id
+        self.text = text
+        self.group = group
+        self.tone = tone
+    }
+}
+
+/// The heading of a menu's options that share a `group` (uDeck 0.9.37): a
+/// badge in a colour, how many options it heads, a quiet mark, a button at
+/// its end and a right-click menu. A group with no heading of its own is
+/// drawn as before: its name alone.
+public struct MenuGroup: Codable, Equatable, Sendable {
+    /// The options' `group` it heads.
+    public var name: String
+    /// A letter or two in a rounded square of `color`.
+    public var badge: String?
+    public var color: MenuColor?
+    /// Whether the number of its options follows the name: «Warren · 3».
+    public var count: Bool?
+    /// A quiet word after them: «✦ Haiku».
+    public var mark: String?
+    /// A plain sign at the heading's end: `＋`. A click sends `press` with
+    /// its id and closes the menu.
+    public var button: MenuOptionButton?
+    /// Its right-click menu.
+    public var actions: [MenuAction]?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, badge, color, count, mark, button, actions }
+
+    public init(name: String, badge: String? = nil, color: MenuColor? = nil, count: Bool? = nil, mark: String? = nil,
+                button: MenuOptionButton? = nil, actions: [MenuAction]? = nil)
+    {
+        self.name = name
+        self.badge = badge
+        self.color = color
+        self.count = count
+        self.mark = mark
+        self.button = button
+        self.actions = actions
+    }
+
+    /// A colour, button or action that is not one is left out, not the
+    /// heading with it.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(name: try c.decode(String.self, forKey: .name),
+                  badge: try c.decodeIfPresent(String.self, forKey: .badge),
+                  color: try? c.decodeIfPresent(MenuColor.self, forKey: .color),
+                  count: try c.decodeIfPresent(Bool.self, forKey: .count),
+                  mark: try c.decodeIfPresent(String.self, forKey: .mark),
+                  button: try? c.decodeIfPresent(MenuOptionButton.self, forKey: .button),
+                  actions: MenuAction.lenient(c, .actions))
+    }
+}
+
+extension MenuAction {
+    /// The actions under `key` that are ones: a broken one is left out.
+    static func lenient<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, _ key: Key) -> [MenuAction]? {
+        guard let raw = try? container.decodeIfPresent([JSONValueSkippable<MenuAction>].self, forKey: key) else { return nil }
+        return raw.compactMap(\.value)
+    }
+}
+
+/// An element of a list decoded on its own: one that is not a `T` is nil.
+struct JSONValueSkippable<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: any Decoder) throws { value = try? T(from: decoder) }
+}
+
+/// The colours of a group's badge (uDeck 0.9.37).
+public enum MenuColor: String, Codable, Sendable, CaseIterable {
+    case blue, green, orange, red, purple, pink, teal, brown, gray
 }
 
 /// One choice of a menu.
@@ -54,11 +146,13 @@ public struct MenuOption: Codable, Equatable, Sendable {
     public var tone: CardTone?
     /// A button at its end (uDeck 0.9.14).
     public var button: MenuOptionButton?
+    /// Its right-click menu (uDeck 0.9.37).
+    public var actions: [MenuAction]?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case id, text, group, note, tone, button }
+    enum CodingKeys: String, CodingKey, CaseIterable { case id, text, group, note, tone, button, actions }
 
     public init(id: String, text: String, group: String? = nil, note: String? = nil, tone: CardTone? = nil,
-                button: MenuOptionButton? = nil)
+                button: MenuOptionButton? = nil, actions: [MenuAction]? = nil)
     {
         self.id = id
         self.text = text
@@ -66,16 +160,19 @@ public struct MenuOption: Codable, Equatable, Sendable {
         self.note = note
         self.tone = tone
         self.button = button
+        self.actions = actions
     }
 
-    /// A button that is not one is left out, not the option with it.
+    /// A button or an action that is not one is left out, not the option
+    /// with it.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(String.self, forKey: .id), text: try c.decode(String.self, forKey: .text),
                   group: try c.decodeIfPresent(String.self, forKey: .group),
                   note: try c.decodeIfPresent(String.self, forKey: .note),
                   tone: try c.decodeIfPresent(CardTone.self, forKey: .tone),
-                  button: try? c.decodeIfPresent(MenuOptionButton.self, forKey: .button))
+                  button: try? c.decodeIfPresent(MenuOptionButton.self, forKey: .button),
+                  actions: MenuAction.lenient(c, .actions))
     }
 }
 
@@ -110,14 +207,17 @@ public struct CardMenu: Codable, Equatable, Sendable {
     /// Settings: the id of the group of settings to show, empty for the
     /// first (uDeck 0.9.35).
     public var settings: String?
+    /// Headings of its options' groups (uDeck 0.9.37): a badge, a count, a
+    /// mark, a button and a right-click menu each.
+    public var groups: [MenuGroup]?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, text, icon, options, selected, note, panel, style, pin, marks, settings
+        case id, text, icon, options, selected, note, panel, style, pin, marks, settings, groups
     }
 
     public init(id: String, text: String, icon: BarIcon? = nil, options: [MenuOption], selected: String? = nil,
                 note: String? = nil, panel: [CardMenu]? = nil, style: MenuStyle? = nil, pin: Bool? = nil,
-                marks: [BarIcon]? = nil, settings: String? = nil)
+                marks: [BarIcon]? = nil, settings: String? = nil, groups: [MenuGroup]? = nil)
     {
         self.id = id
         self.text = text
@@ -130,6 +230,7 @@ public struct CardMenu: Codable, Equatable, Sendable {
         self.pin = pin
         self.marks = marks
         self.settings = settings
+        self.groups = groups
     }
 
     /// A picker with a panel need not list options of its own.
@@ -147,6 +248,8 @@ public struct CardMenu: Codable, Equatable, Sendable {
         pin = try container.decodeIfPresent(Bool.self, forKey: .pin)
         marks = try container.decodeIfPresent([BarIcon].self, forKey: .marks)
         settings = try container.decodeIfPresent(String.self, forKey: .settings)
+        groups = (try? container.decodeIfPresent([JSONValueSkippable<MenuGroup>].self, forKey: .groups))?
+            .compactMap(\.value)
     }
 }
 
