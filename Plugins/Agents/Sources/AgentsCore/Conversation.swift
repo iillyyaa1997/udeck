@@ -99,10 +99,11 @@ public enum Agent {
         }
     }
 
-    /// The step stopped, the waiting messages sent at once.
-    public func sendNow() {
+    /// The step stopped, the waiting messages sent at once — `together`, as
+    /// one message (Codex starts its next turn with all of them anyway).
+    public func sendNow(together: Bool = false) {
         switch self {
-        case .claude(let session): session.sendNow()
+        case .claude(let session): session.sendNow(together: together)
         case .codex(let session): session.sendNow()
         }
     }

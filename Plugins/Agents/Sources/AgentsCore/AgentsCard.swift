@@ -318,10 +318,16 @@ enum AgentsCard {
         guard count > 0, agent.state == .working else { return nil }
         let said = app.t(russianCount(count, "сообщение ждёт", "сообщения ждут", "сообщений ждут"),
                          count == 1 ? "1 message waits" : "\(count) messages wait")
+        // Several: all of them at once, one message (11-29).
+        let button: JSONValue = count > 1
+            ? ["button": ["id": "waiting:all", "label": .string(app.t("Отправить все сразу", "Send them all now")),
+                          "note": .string(app.t("Остановить шаг и отправить все одним сообщением",
+                                                "Stop the step and send them all as one message"))]]
+            : ["button": ["id": "waiting:now", "label": .string(app.t("Отправить сейчас", "Send now"))]]
         return ["id": "waiting", "items": [
             ["badge": ["text": .string(said), "tone": "info"]],
             ["spacer": true],
-            ["button": ["id": "waiting:now", "label": .string(app.t("Отправить сейчас", "Send now"))]],
+            button,
         ]]
     }
 

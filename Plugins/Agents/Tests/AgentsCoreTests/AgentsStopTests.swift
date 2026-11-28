@@ -330,6 +330,26 @@ struct AgentsSendNowTests {
         await session.close()
     }
 
+    @Test("Claude: «Отправить все сразу» sends what waited as one message")
+    func claudeTogether() async throws {
+        let (session, folder) = try await startFake()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        session.send("[hang] look")
+        try await until("the turn") { session.state == .working }
+        try await Task.sleep(for: .milliseconds(200))
+        session.send("second")
+        session.send("third")
+        #expect(session.waitingMessages.map(\.text) == ["second", "third"])
+        session.sendNow(together: true)
+        try await until("it answered", timeout: .seconds(20)) {
+            for ask in session.asks { session.answer(ask, with: .allow) }
+            return session.state == .idle && users(session.items).contains("second\n\nthird") && session.asks.isEmpty
+        }
+        #expect(users(session.items) == ["[hang] look", "second\n\nthird"])
+        #expect(session.unsentMessages.isEmpty && session.waitingMessages.isEmpty)
+        await session.close()
+    }
+
     @Test("Codex: «Отправить сейчас» ends the turn and what was steered starts the next at once")
     func codexNow() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-now-" + UUID().uuidString)

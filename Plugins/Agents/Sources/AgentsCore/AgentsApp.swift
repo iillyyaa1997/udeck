@@ -500,6 +500,7 @@ public final class AgentsApp {
         if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
+        if id == "waiting:all" { selected?.current.sendNow(together: true); return }
         if id == "unsent:field" { selected?.putUnsentIntoField(); return }
         if pressClose(id) { return }
         if id == "new" { select("new"); return }

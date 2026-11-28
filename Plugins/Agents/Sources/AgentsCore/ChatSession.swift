@@ -207,7 +207,7 @@ public final class ChatSession: Identifiable {
     /// Messages that waited behind a turn stopped at the limit: sent after
     /// it where the session goes on, or unsent when it cannot go on now.
     @ObservationIgnored private var heldAtLimit: [WaitingMessage] = []
-    enum Stop { case person, limit, now }
+    enum Stop { case person, limit, now, together }
 
     /// Messages sent from here that the CLI has not repeated back yet, oldest
     /// first, with the waiting message each is, if it waits: an echo of one
@@ -476,10 +476,13 @@ public final class ChatSession: Identifiable {
     }
 
     /// «Отправить сейчас» (the operator's «1», 11-27): the step the agent is
-    /// on is stopped, and the messages waiting go at once, oldest first.
-    public func sendNow() {
+    /// on is stopped, and the messages waiting go at once, oldest first — the
+    /// first a turn, the rest after its steps. `together` (11-29: «если
+    /// сообщений несколько то чтобы можно было отправить сразу все»): all of
+    /// them one message, read at once.
+    public func sendNow(together: Bool = false) {
         guard !waitingMessages.isEmpty else { return }
-        stop(.now)
+        stop(together && waitingMessages.count > 1 ? .together : .now)
     }
 
     /// The unsent messages sent again, oldest first, as if typed now one
@@ -488,6 +491,25 @@ public final class ChatSession: Identifiable {
         let messages = unsentMessages
         unsentMessages.removeAll()
         resend(messages)
+    }
+
+    /// The messages as one, in their order, a blank line between them: what
+    /// the CLI is told of each, their pictures and files all with it.
+    private func resendTogether(_ messages: [WaitingMessage]) {
+        var shown: [String] = []
+        var told: [String] = []
+        var images: [(mediaType: String, base64: String)] = []
+        var files: [String] = []
+        for message in messages {
+            let sent = outgoing.removeValue(forKey: message.id)
+            shown.append(message.text)
+            told.append(sent?.told ?? message.text)
+            images += sent?.images ?? []
+            files += attachments.removeValue(forKey: message.id) ?? []
+        }
+        let text = shown.joined(separator: "\n\n")
+        let payload = told.joined(separator: "\n\n")
+        send(text, payload: payload == text ? nil : payload, images: images, files: files, again: false)
     }
 
     private func resend(_ messages: [WaitingMessage]) {
@@ -671,7 +693,7 @@ public final class ChatSession: Identifiable {
                 unconfirmed.removeAll()
                 switch stopped {
                 case .limit: heldAtLimit += waitingMessages
-                case .now: now = waitingMessages
+                case .now, .together: now = waitingMessages
                 default: unsentMessages += waitingMessages
                 }
                 waitingMessages.removeAll()
@@ -695,8 +717,9 @@ public final class ChatSession: Identifiable {
                 if limit {
                     onLimit?(resets)
                 } else if !now.isEmpty {
-                    // Stopped to send them: they go now, a turn of their own.
-                    resend(now)
+                    // Stopped to send them: they go now, a turn of their own —
+                    // as one message when asked.
+                    if stopped == .together { resendTogether(now) } else { resend(now) }
                 } else {
                     keepHeldAsUnsent()
                     onTurnFinished?(lastAnswer)
