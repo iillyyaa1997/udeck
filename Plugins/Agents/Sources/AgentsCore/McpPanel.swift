@@ -44,6 +44,12 @@ public struct McpPanel: Sendable, Equatable {
     public var contextTokens: Int
     public var sort = Sort.calls
     public var brokenOnly = false
+    /// Every row shown, not the first `rowsShown`.
+    public var all = false
+
+    /// Server rows shown before «Ещё N»: the list above the field must leave
+    /// the field in sight (11-28: with nine servers it pushed it out).
+    public static let rowsShown = 6
     /// A line after something done: a sign-in page opened.
     public var said: String?
 
@@ -108,7 +114,7 @@ public struct McpPanel: Sendable, Equatable {
 
 extension AgentsCard {
     /// The colours a server's part of the bar and its badge share, in turn.
-    static let mcpTones = ["info", "ok", "warn", "idle"]
+    static let mcpTones = ["info", "ok", "warn"]
 
     static func tokensShort(_ tokens: Int, _ app: AgentsApp) -> String {
         guard tokens >= 1000 else { return "\(tokens)" }
@@ -133,11 +139,25 @@ extension AgentsCard {
         switch server.status {
         case "connected": (app.t("работает", "works"), "ok")
         case "needs-auth": (app.t("нужен вход", "needs a sign-in"), "warn")
-        case "failed": (server.error.map { app.t("не подключился: ", "failed: ") + clipped($0, 80) }
-            ?? app.t("не подключился", "failed"), "crit")
+        case "failed": (mcpReason(server.error, app), "crit")
         case "disabled": (app.t("выключен", "off"), "idle")
         default: (app.t("подключается", "connecting"), "wait")
         }
+    }
+
+    /// Why a server failed, in a few words: the error itself is in the
+    /// badge's details (11-28: a whole error line pushed the row's buttons
+    /// out of the card).
+    static func mcpReason(_ error: String?, _ app: AgentsApp) -> String {
+        let text = (error ?? "").lowercased()
+        if text.contains("enotfound") { return app.t("хост не найден", "host not found") }
+        if text.contains("econnrefused") { return app.t("не принимает соединение", "refuses the connection") }
+        if text.contains("econnreset") || text.contains("closed unexpectedly") { return app.t("соединение сброшено", "connection reset") }
+        if text.contains("403") { return app.t("отказ в доступе (403)", "access denied (403)") }
+        if text.contains("401") { return app.t("нужен вход (401)", "needs a sign-in (401)") }
+        if text.contains("timeout") || text.contains("timed out") { return app.t("не ответил вовремя", "timed out") }
+        if text.contains("enoent") || text.contains("not found") { return app.t("команда не найдена", "command not found") }
+        return app.t("не подключился", "failed")
     }
 
     static func mcpScopeWord(_ scope: String, _ app: AgentsApp) -> String? {
@@ -174,16 +194,9 @@ extension AgentsCard {
         let broken = panel.servers.filter { McpPanel.broken($0.status) }
         var rows: [JSONValue] = []
 
-        var head: [JSONValue] = [["title": ["text": .string(app.t("MCP-серверы", "MCP servers"))]], ["spacer": true]]
-        if broken.contains(where: { $0.status == "failed" }) {
-            head.append(["button": ["id": "mcp:reconnect-all", "label": .string(app.t("Переподключить упавшие", "Reconnect the failed"))]])
-        }
-        head.append(["button": ["id": "mcp:close", "label": "✕", "note": .string(app.t("Закрыть", "Close"))]])
-        rows.append(["bar": ["id": "mcp-head", "items": .array(head)]])
-
-        // The counts.
+        // The title and the counts, in one line.
+        var head: [JSONValue] = [["title": ["text": .string(app.t("MCP-серверы", "MCP servers"))]]]
         func count(_ status: String) -> Int { panel.servers.filter { $0.status == status }.count }
-        var counts: [JSONValue] = []
         let words: [(String, String, String, String, String, String)] = [
             ("connected", "работает", "работают", "works", "work", "ok"),
             ("needs-auth", "ждёт входа", "ждут входа", "needs a sign-in", "need a sign-in", "warn"),
@@ -194,44 +207,60 @@ extension AgentsCard {
             let number = count(status)
             // «1 работает», «21 работает», «2 работают».
             let one = number % 10 == 1 && number % 100 != 11
-            counts.append(["badge": ["text": .string("\(number) " + app.t(one ? ruOne : ruMany, number == 1 ? enOne : enMany)),
-                                     "tone": .string(tone)]])
+            head.append(["badge": ["text": .string("\(number) " + app.t(one ? ruOne : ruMany, number == 1 ? enOne : enMany)),
+                                   "tone": .string(tone)]])
         }
         let allCalls = calls.values.reduce(0) { $0 + $1.count }
-        counts.append(["badge": ["text": .string(app.t("вызовов ", "calls ") + "\(allCalls)"), "tone": "idle"]])
-        rows.append(["bar": ["id": "mcp-sum", "items": .array(counts)]])
+        head.append(["badge": ["text": .string(app.t("вызовов ", "calls ") + "\(allCalls)"), "tone": "idle"]])
+        head.append(["spacer": true])
+        head.append(["button": ["id": "mcp:close", "label": "✕", "note": .string(app.t("Закрыть", "Close"))]])
+        rows.append(["bar": ["id": "mcp-head", "items": .array(head)]])
 
-        // What MCP takes of the context, server by server, each in its colour.
+        // What MCP takes of the context: the three that take most, each in
+        // its colour, the rest together — a line of legend each.
         let costly = working.map { (server: $0, tokens: panel.costs[McpPanel.key($0.name)]?.tokens ?? 0) }
             .filter { $0.tokens > 0 }.sorted { $0.tokens > $1.tokens }
         let mcpTokens = costly.reduce(0) { $0 + $1.tokens }
         var tones: [String: String] = [:]
-        for (index, item) in costly.enumerated() { tones[item.server.name] = mcpTones[min(index, mcpTones.count - 1)] }
+        for (index, item) in costly.prefix(mcpTones.count).enumerated() { tones[item.server.name] = mcpTones[index] }
         if mcpTokens > 0 {
             let whole = max(panel.contextTokens, mcpTokens)
+            var parts: [JSONValue] = costly.prefix(mcpTones.count).map { item in
+                ["value": .number(Double(item.tokens) / Double(mcpTokens)), "label": .string(item.server.name),
+                 "note": .string(tokensShort(item.tokens, app)), "tone": .string(tones[item.server.name] ?? "idle")]
+            }
+            let rest = costly.dropFirst(mcpTones.count)
+            if !rest.isEmpty {
+                let tokens = rest.reduce(0) { $0 + $1.tokens }
+                parts.append(["value": .number(Double(tokens) / Double(mcpTokens)),
+                              "label": .string(app.t("ещё \(rest.count)", "\(rest.count) more")),
+                              "note": .string(tokensShort(tokens, app)), "tone": "idle"])
+            }
             rows.append(["meter": [
                 "value": .number(Double(mcpTokens) / Double(whole)),
                 "label": .string(app.t("MCP в контексте", "MCP in the context")),
                 "caption": .string(tokensShort(mcpTokens, app) + app.t(" из ", " of ") + tokensShort(whole, app)),
-                "parts": .array(costly.map { item in
-                    ["value": .number(Double(item.tokens) / Double(mcpTokens)), "label": .string(item.server.name),
-                     "note": .string(tokensShort(item.tokens, app)), "tone": .string(tones[item.server.name] ?? "idle")]
-                }),
+                "parts": .array(parts),
             ]])
         }
 
-        // How they are sorted and which are shown.
+        // How they are sorted and which are shown; the failed connected again.
         let sortText = panel.sort == .calls ? app.t("по вызовам", "by calls") : app.t("по месту", "by room")
         let showText = panel.brokenOnly ? app.t("не работают", "down") + " \(broken.count)"
             : app.t("все", "all") + " \(panel.servers.count)"
-        rows.append(["bar": ["id": "mcp-view", "items": [
+        var view: [JSONValue] = [
             ["menu": ["id": "mcp-sort", "text": .string(sortText), "selected": .string(panel.sort.rawValue), "options": [
                 ["id": "calls", "text": .string(app.t("По вызовам", "By calls"))],
                 ["id": "place", "text": .string(app.t("По месту в контексте", "By room in the context"))]]]],
             ["menu": ["id": "mcp-show", "text": .string(showText), "selected": .string(panel.brokenOnly ? "broken" : "all"), "options": [
                 ["id": "all", "text": .string(app.t("Все", "All") + " \(panel.servers.count)")],
                 ["id": "broken", "text": .string(app.t("Не работают", "Down") + " \(broken.count)")]]]],
-        ]]])
+            ["spacer": true],
+        ]
+        if broken.contains(where: { $0.status == "failed" }) {
+            view.append(["button": ["id": "mcp:reconnect-all", "label": .string(app.t("Переподключить упавшие", "Reconnect the failed"))]])
+        }
+        rows.append(["bar": ["id": "mcp-view", "items": .array(view)]])
 
         let sorted = working.sorted { a, b in
             let ka = McpPanel.key(a.name), kb = McpPanel.key(b.name)
@@ -240,9 +269,17 @@ extension AgentsCard {
             case .place: return (panel.costs[ka]?.tokens ?? 0, calls[ka]?.count ?? 0) > (panel.costs[kb]?.tokens ?? 0, calls[kb]?.count ?? 0)
             }
         }
-        for server in (panel.brokenOnly ? broken : broken + sorted) {
+        let shown = panel.brokenOnly ? broken : broken + sorted
+        let limit = panel.all ? shown.count : min(shown.count, McpPanel.rowsShown)
+        for server in shown.prefix(limit) {
             rows.append(["bar": mcpServerRow(server, calls[McpPanel.key(server.name)], panel.costs[McpPanel.key(server.name)],
                                              tone: tones[server.name], app)])
+        }
+        if shown.count > limit {
+            rows.append(["bar": ["id": "mcp-more", "items": [["button": [
+                "id": "mcp:more", "label": .string(app.t("Ещё \(shown.count - limit)", "\(shown.count - limit) more"))]]]]])
+        } else if panel.all, shown.count > McpPanel.rowsShown {
+            rows.append(["bar": ["id": "mcp-more", "items": [["button": ["id": "mcp:less", "label": .string(app.t("Свернуть", "Fewer"))]]]]])
         }
         if let said = panel.said { rows.append(["text": .string(said)]) }
         return rows
@@ -273,7 +310,9 @@ extension AgentsCard {
             items.append(["badge": ["text": .string(text), "tone": .string(count == 0 && tokens > 0 ? "warn" : tone ?? "idle"),
                                     "details": .array(details)]])
         } else {
-            items.append(["badge": ["text": .string(word), "tone": .string(statusTone)]])
+            var badge: [String: JSONValue] = ["text": .string(word), "tone": .string(statusTone)]
+            if let error = server.error, !error.isEmpty { badge["details"] = [["text": .string(clipped(error, 600))]] }
+            items.append(["badge": .object(badge)])
         }
         items.append(["spacer": true])
         let name = server.name
@@ -335,6 +374,10 @@ extension AgentsApp {
                 return
             case "close":
                 chat.mcp = nil
+            case "more", "less":
+                chat.mcp?.all = rest == "more"
+                render()
+                return
             case "reconnect-all":
                 for server in chat.mcp?.servers ?? [] where server.status == "failed" {
                     _ = await chat.ask({ ClaudeOutbound.mcpReconnect(id: $0, server: server.name) }, timeout: .seconds(40))

@@ -40,6 +40,41 @@ struct AgentsMcpTests {
         #expect(calls["plane"]?.count == 3 && calls["plane"]?.tools == ["workitem": 2, "cycle": 1])
     }
 
+    @Test("why a server failed, in a few words")
+    func reasons() {
+        let app = AgentsApp(home: FileManager.default.temporaryDirectory) { _ in }
+        #expect(AgentsCard.mcpReason("getaddrinfo ENOTFOUND pc-ilya", app) == "host not found")
+        #expect(AgentsCard.mcpReason("ECONNRESET: The socket connection was closed unexpectedly", app) == "connection reset")
+        #expect(AgentsCard.mcpReason("Server rejected the configured Authorization header (HTTP 403)", app) == "access denied (403)")
+        #expect(AgentsCard.mcpReason(nil, app) == "failed")
+    }
+
+    @Test("nine servers: six rows and «N more», so that the field stays in sight")
+    func many() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mcp-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try Data().write(to: home.appendingPathComponent(".fake-mcp-many"))
+        let app = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"en"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        await app.handle(try JSONValue.object(["event": "submit", "row": "message", "text": "/mcp"]).encodedLine())
+        try await until("the list") { claude.mcp?.servers.count == 9 }
+        let shown = rows(app).compactMap { $0["bar"]?["id"]?.string }.filter { $0.hasPrefix("mcp-s-") }
+        #expect(shown.count == McpPanel.rowsShown)
+        #expect(bar(app, "mcp-more")?["items"]?.array?.first?["button"]?["label"]?.string == "3 more")
+        await app.handle(#"{"event":"press","id":"mcp:more"}"#)
+        try await until("all") { claude.mcp?.all == true }
+        #expect(rows(app).compactMap { $0["bar"]?["id"]?.string }.filter { $0.hasPrefix("mcp-s-") }.count == 9)
+        #expect(bar(app, "mcp-more")?["items"]?.array?.first?["button"]?["id"]?.string == "mcp:less")
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     func rows(_ app: AgentsApp) -> [JSONValue] { AgentsCard.body(app) }
     func bar(_ app: AgentsApp, _ id: String) -> JSONValue? { rows(app).first { $0["bar"]?["id"]?.string == id }?["bar"] }
     func status(_ app: AgentsApp) -> [JSONValue] { bar(app, "status")?["items"]?.array ?? [] }
@@ -70,7 +105,7 @@ struct AgentsMcpTests {
         await app.handle(try JSONValue.object(["event": "submit", "row": "message", "text": "/mcp"]).encodedLine())
         try await until("the list") { claude.mcp?.servers.count == 3 && claude.mcp?.contextTokens ?? 0 > 0 }
         #expect(!status(app).contains { $0["button"]?["id"]?.string == "mcp:open" }, "no button while the list is open")
-        let counts = (bar(app, "mcp-sum")?["items"]?.array ?? []).compactMap { $0["badge"]?["text"]?.string }
+        let counts = (bar(app, "mcp-head")?["items"]?.array ?? []).compactMap { $0["badge"]?["text"]?.string }
         #expect(counts == ["1 works", "1 needs a sign-in", "1 failed", "calls 1"])
         let meter = try #require(rows(app).first { $0["meter"] != nil }?["meter"])
         #expect(meter["caption"]?.string?.hasPrefix("1.3k of") == true, "plane: two loaded tools and its instructions")
@@ -83,7 +118,11 @@ struct AgentsMcpTests {
         // Down ones first, each with its button.
         let ids = rows(app).compactMap { $0["bar"]?["id"]?.string }.filter { $0.hasPrefix("mcp-s-") }
         #expect(ids == ["mcp-s-claude_ai_Gmail", "mcp-s-home-assistant", "mcp-s-plane"])
-        #expect(bar(app, "mcp-s-home-assistant")?["items"]?.array?.contains { $0["button"]?["id"]?.string == "mcp:reconnect:home-assistant" } == true)
+        let failed = try #require(bar(app, "mcp-s-home-assistant")?["items"]?.array)
+        #expect(failed.contains { $0["button"]?["id"]?.string == "mcp:reconnect:home-assistant" })
+        let reason = try #require(failed.first { $0["badge"] != nil }?["badge"])
+        #expect(reason["text"]?.string == "access denied (403)", "a few words; the error itself on a click")
+        #expect(reason["details"]?.array?.first?["text"]?.string == "HTTP 403")
 
         // Off, then on again.
         await app.handle(#"{"event":"press","id":"mcp:off:plane"}"#)

@@ -369,6 +369,14 @@ MCP = {} if os.environ.get("FAKE_CLAUDE_MCP") == "0" else {
 }
 
 
+if os.path.exists(os.path.join(os.getcwd(), ".fake-mcp-many")):
+    # Nine, as on the operator's Mac (11-28): long errors, more than the list shows at once. A file in the folder
+    # the session runs in, as the environment may be one read before the test set anything.
+    for index in range(6):
+        MCP["windows-mcp-%d" % index] = {"status": "failed", "scope": "project", "tools": [],
+                                         "error": "getaddrinfo ENOTFOUND desktop-%d — a long error line that went on" % index}
+
+
 def mcp_list():
     return [{"name": name, "status": server["status"], "scope": server["scope"],
              "tools": [{"name": tool} for tool in server["tools"]], **({"error": server["error"]} if "error" in server else {})}
