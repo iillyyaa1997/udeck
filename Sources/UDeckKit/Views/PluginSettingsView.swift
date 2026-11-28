@@ -6,9 +6,20 @@ import UDeckPluginFormat
 /// headings it gives, and beside a group that asks for one, the card the
 /// plugin draws to show what the group's settings do (0.9.32) — the operator
 /// built such a page as a mock-up and asked for it in Settings (11-28).
-struct PluginSettingsView: View {
+struct PluginSettingsView<After: View>: View {
     let manifest: PluginManifest
     @Bindable var model: DeckModel
+    /// What the page has under the settings («О плагине»): beside the sample
+    /// as well, so that the column the sample stays in sight along is longer
+    /// than the sample (11-28, the lab: taller than the settings alone, it had
+    /// nowhere to stay).
+    let after: After
+
+    init(manifest: PluginManifest, model: DeckModel, @ViewBuilder after: () -> After) {
+        self.manifest = manifest
+        self.model = model
+        self.after = after()
+    }
     @Environment(\.strings) private var strings
     @State private var chosen = ""
     @State private var previewShell = ShellState()
@@ -17,9 +28,11 @@ struct PluginSettingsView: View {
     @State private var placed = CGRect.zero
     @State private var sampleHeight: CGFloat = 0
 
-    /// The sample's width, and the least the settings keep beside it.
-    static let sampleWidth: CGFloat = 320
-    private let layout = BesideOrUnder(leastLeading: 340)
+    /// The sample's width — the card's rows are drawn for it, narrower cut
+    /// them at the left (the lab, 11-28) — and the least the settings keep
+    /// beside it.
+    static var sampleWidth: CGFloat { 340 }
+    private var layout: BesideOrUnder { BesideOrUnder(leastLeading: 340) }
 
     /// The tabs: «General» for settings in no group, when there are any, then
     /// the plugin's groups in its order.
@@ -56,10 +69,14 @@ struct PluginSettingsView: View {
                     preview(previewing)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sampleHeight = $0 }
                         .offset(y: pinned)
+                    after
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(PluginPage.space)) } action: { placed = $0 }
             } else {
-                controls
+                VStack(alignment: .leading, spacing: 20) {
+                    controls
+                    after
+                }
             }
         }
         .onAppear(perform: announce)
@@ -223,34 +240,49 @@ struct PluginSettingsView: View {
 struct BesideOrUnder: Layout {
     var spacing: CGFloat = 16
     var leastLeading: CGFloat = 360
+    /// Between the first view and a third under it.
+    var below: CGFloat = 20
 
+    /// The first view, the second beside it (or under it), and a third, if
+    /// any, under the first — beside the second too, or last of all.
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 2 else { return .zero }
+        guard subviews.count >= 2 else { return .zero }
         let trailing = subviews[1].sizeThatFits(.unspecified)
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let rest = subviews.count > 2 ? subviews[2] : nil
         if beside(width, trailing: trailing.width) {
-            let leading = subviews[0].sizeThatFits(ProposedViewSize(width: width.map { $0 - spacing - trailing.width }, height: nil))
-            return CGSize(width: width ?? leading.width + spacing + trailing.width,
-                          height: max(leading.height, trailing.height))
+            let column = ProposedViewSize(width: width.map { $0 - spacing - trailing.width }, height: nil)
+            let first = subviews[0].sizeThatFits(column)
+            let third = rest?.sizeThatFits(column)
+            let height = first.height + (third.map { below + $0.height } ?? 0)
+            return CGSize(width: width ?? max(first.width, third?.width ?? 0) + spacing + trailing.width,
+                          height: max(height, trailing.height))
         }
-        let leading = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
-        return CGSize(width: width ?? max(leading.width, trailing.width),
-                      height: leading.height + spacing + trailing.height)
+        let column = ProposedViewSize(width: width, height: nil)
+        let first = subviews[0].sizeThatFits(column)
+        let third = rest?.sizeThatFits(column)
+        return CGSize(width: width ?? max(first.width, trailing.width, third?.width ?? 0),
+                      height: first.height + spacing + trailing.height + (third.map { below + $0.height } ?? 0))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
+        guard subviews.count >= 2 else { return }
         let trailing = subviews[1].sizeThatFits(.unspecified)
+        let rest = subviews.count > 2 ? subviews[2] : nil
         if beside(bounds.width, trailing: trailing.width) {
-            subviews[0].place(at: bounds.origin, anchor: .topLeading,
-                              proposal: ProposedViewSize(width: bounds.width - spacing - trailing.width, height: nil))
+            let column = ProposedViewSize(width: bounds.width - spacing - trailing.width, height: nil)
+            let first = subviews[0].sizeThatFits(column)
+            subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: column)
             subviews[1].place(at: CGPoint(x: bounds.maxX - trailing.width, y: bounds.minY), anchor: .topLeading,
                               proposal: ProposedViewSize(trailing))
+            rest?.place(at: CGPoint(x: bounds.minX, y: bounds.minY + first.height + below), anchor: .topLeading, proposal: column)
         } else {
-            let leading = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-            subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
-            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + leading.height + spacing), anchor: .topLeading,
-                              proposal: ProposedViewSize(trailing))
+            let column = ProposedViewSize(width: bounds.width, height: nil)
+            let first = subviews[0].sizeThatFits(column)
+            subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: column)
+            let under = bounds.minY + first.height + spacing
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: under), anchor: .topLeading, proposal: ProposedViewSize(trailing))
+            rest?.place(at: CGPoint(x: bounds.minX, y: under + trailing.height + below), anchor: .topLeading, proposal: column)
         }
     }
 

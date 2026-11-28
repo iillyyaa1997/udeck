@@ -437,28 +437,34 @@ struct InstalledPluginCard: View {
             }
 
             if let manifest, !manifest.settings.isEmpty {
-                PluginSettingsView(manifest: manifest, model: model)
+                PluginSettingsView(manifest: manifest, model: model) { about(manifest) }
+            } else {
+                about(manifest)
             }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(strings(.pluginAboutPart))
-                    .font(.headline)
-                    .id(PluginPage.aboutAnchor)
-                if let description = manifest?.description {
-                    Text(description)
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                InstalledRepositoryControls(model: model, id: plugin.folderName, versionOnDisk: plugin.manifest?.version,
-                                            reveal: { model.revealPlugin(plugin) }) {
-                    if let manifest {
-                        details(manifest)
-                    }
-                }
-                .lookCard()
-            }
-            .padding(.top, 6)
         }
+    }
+
+    /// «О плагине»: what it is, where it came from, its versions, Show in
+    /// Finder and Remove, its last run.
+    private func about(_ manifest: PluginManifest?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(strings(.pluginAboutPart))
+                .font(.headline)
+                .id(PluginPage.aboutAnchor)
+            if let description = manifest?.description {
+                Text(description)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            InstalledRepositoryControls(model: model, id: plugin.folderName, versionOnDisk: plugin.manifest?.version,
+                                        reveal: { model.revealPlugin(plugin) }) {
+                if let manifest {
+                    details(manifest)
+                }
+            }
+            .lookCard()
+        }
+        .padding(.top, 6)
     }
 
     /// Its mark, its name, and in one line what it is and how it is; the
