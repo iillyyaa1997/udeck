@@ -52,6 +52,7 @@ path (`ui.choose_folder`).
 """
 
 import hashlib
+from pathlib import Path
 import json
 import re
 import shlex
@@ -8056,3 +8057,194 @@ def _log_entries(machine, log):
     """The entries of a run log: its lines that are not a run's stderr under one."""
     text = machine.ssh.ask(f"cat {log} 2>/dev/null || true", "reading the run log").stdout
     return [line for line in text.splitlines() if line and not line.startswith("  ")]
+
+AGENTS_ROOT = Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agents"
+
+
+_KEY = """
+tell application "System Events" to tell process %(process)s
+  set frontmost to true
+  key code KEYCODE USING
+end tell
+return "pressed"
+"""
+
+
+def _key(machine, code, step, using=""):
+    script = ui._applescript(_KEY, process=ui.PROCESS).replace("KEYCODE", str(code)).replace(
+        "USING", (" using {" + using + "}") if using else "")
+    ui.ask(machine, script, step)
+
+
+def _rich(machine, check_dir, lab, width, name, settings=None):
+    _prepare(machine, check_dir, lab, main="c1", launch=False)
+    root = shlex.quote(str(AGENTS_ROOT))
+    machine.ssh.run(f"cd {root} && swift build -c release 2>&1 | tail -3", "building the Agents plugin", seconds=900)
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    fake, project = f"{home}/lab-chat/fake-claude.py", f"{home}/Workspace/udeck"
+    machine.ssh.run(
+        f"mkdir -p {UDECK_HOME}/plugins/agents {shlex.quote(project)} ~/lab-chat"
+        f" && cp {root}/agents/manifest.json {root}/agents/manifest.ru.json {UDECK_HOME}/plugins/agents/ && cp {root}/.build/release/agents {UDECK_HOME}/plugins/agents/agents"
+        f" && sed -i '' '/minUDeck/d' {UDECK_HOME}/plugins/agents/manifest.json"
+        f" && cp {root}/Tests/fake-claude.py {shlex.quote(fake)} && printf '# Notes\\n' > {shlex.quote(project)}/notes.md",
+        "installing the Agents plugin, the stand-in CLI and a project")
+    _write(machine, SETTINGS, {"language": "ru", **(settings or {})}, "uDeck in Russian")
+    _write(machine, PLUGIN_SETTINGS, {"version": 1, "disabled": [], "values": {"agents": {"claude": fake, "name_chats": False}}},
+           "pointing Agents at the stand-in")
+    tab = str(uuid.uuid4()).upper()
+    _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Работа", "windows": [
+        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": 11}]}]}, "placing Agents")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    allow = ui.wait_for(machine, "consent.agents.allow", "waiting for Agents to ask", ui.PANEL, seconds=20)
+    machine.click(*allow.middle, "allowing Agents")
+    new = ui.wait_for(machine, "row.button.new", "waiting for the card", ui.PANEL, seconds=40)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "[rich] show me", "asking for a rich answer")
+    ui.press_return(machine, "sending it")
+    machine.sleep(5)
+    machine.screenshot(check_dir, f"{name} 1 the answer drawn")
+    found = ui.walk(machine, "the feed", ui.PANEL)
+    links = [w for w in found if w.role == "AXLink"]
+    print(f"{name} links:", [(w.title, w.value, w.description, w.frame) for w in links][:10])
+    print(f"{name} tables:", [w.identifier for w in found if "feed.table" in w.identifier or "feed.code" in w.identifier])
+    target = next((w for w in links if "notes.md" in (w.title + w.value + w.description) and w.frame), None)
+    if target:
+        x, y, w, h = target.frame
+        machine.click(int(x + w / 2), int(y + h / 2), "the notes.md link")
+        machine.sleep(3)
+        print(f"{name} opened:", machine.ssh.run("pgrep -lf 'TextEdit|Xcode|Code' || true", "what opened").stdout.strip())
+        machine.screenshot(check_dir, f"{name} 2 after the link")
+
+
+def check_agents_rich(machine, check_dir, lab):
+    """An answer with a table, code with Copy, a quote, a rule, nested points and a path link, in a wide card."""
+    _rich(machine, check_dir, lab, 8, "rich")
+
+
+def check_agents_richnarrow(machine, check_dir, lab):
+    """The same answer in a narrow card: the table as a list."""
+    _rich(machine, check_dir, lab, 3, "narrow")
+
+
+def _feed_texts(machine, label):
+    """The feed's paragraphs the panel has drawn now: (text, y), top first."""
+    found = ui.walk(machine, label, ui.PANEL)
+    texts = []
+    for w in found:
+        text = (w.value or w.title or "")
+        if w.role == "AXStaticText" and "Paragraph" in text and w.frame:
+            texts.append((text[:24], int(w.frame[1]), w))
+    return sorted(texts, key=lambda t: t[1]), found
+
+
+def _panel_back(machine, label):
+    """The panel open again: a link opened an editor in front, and the panel went."""
+    try:
+        ui.wait_for(machine, "row.input.message", "the field still there", ui.PANEL, seconds=4)
+    except NotThere:
+        _open_the_panel(machine, label)
+        machine.sleep(2)
+
+
+def _send(machine, text, label):
+    _panel_back(machine, "the panel back for " + label)
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=20)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, text, label)
+    ui.press_return(machine, "sending it")
+
+
+def check_agents_feed(machine, check_dir, lab):
+    """The feed (11-28): two long chats — switching back shows the newest of the first, not a black stretch;
+    scrolled up while the agent writes, what is read stays where it is; at the top, earlier entries come."""
+    _rich(machine, check_dir, lab, 8, "feed")
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    project = f"{home}/Workspace/udeck"
+    _send(machine, "[long 45] first chat", "a long answer in the first chat")
+    machine.sleep(45)
+    machine.screenshot(check_dir, "feed 1 the first chat at its newest")
+    texts, _ = _feed_texts(machine, "the first chat")
+    print("feed first:", [t[:2] for t in texts][-6:])
+
+    # A second chat.
+    new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=10)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    _send(machine, "[long 35] second chat", "a long answer in the second chat")
+    machine.sleep(36)
+    machine.screenshot(check_dir, "feed 2 the second chat at its newest")
+
+    # Back to the first: its newest drawn at once.
+    menu = ui.wait_for(machine, "row.menu.session", "the session menu", ui.PANEL, seconds=10)
+    machine.click(*menu.middle, "the session menu")
+    machine.sleep(2)
+    found = ui.walk(machine, "the session menu open", ui.PANEL)
+    options = [w for w in found if (w.identifier or "").startswith("row.menu.session.s:")]
+    print("feed menu:", [(w.identifier, w.title, w.value) for w in options])
+    # The open sessions in the order they were opened; the rows say nothing to the lab, so the first by place.
+    rows = [w for w in options if not w.identifier.endswith(".button")]
+    first = rows[0] if rows else None
+    expect(first is not None, f"no first chat in the menu: {[w.identifier for w in options]}")
+    fx, fy, fw, fh = first.frame
+    machine.click(int(fx + fw / 2), int(fy + fh / 2), "back to the first chat")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "feed 3 back to the first chat")
+    texts, _ = _feed_texts(machine, "the first chat again")
+    print("feed back:", [t[:2] for t in texts])
+    expect(any("Paragraph 45" in t[0] or "Paragraph 44" in t[0] for t in texts),
+           f"the first chat's newest not drawn after switching back: {[t[0] for t in texts]}")
+
+    # Read above while it writes: what is read stays put.
+    _send(machine, "[long 30] third round", "a long answer to read above")
+    machine.sleep(4)
+    texts, _ = _feed_texts(machine, "the feed while it writes")
+    expect(texts, "no paragraph to scroll by")
+    x, y, w, h = texts[-1][2].frame
+    for _ in range(3):
+        machine.scroll(int(x + w / 2), int(y + h / 2), 500, "reading above")
+        machine.sleep(0.3)
+    machine.sleep(1.5)
+    before, _ = _feed_texts(machine, "what is read")
+    machine.screenshot(check_dir, "feed 4 read above while it writes")
+    machine.sleep(5)
+    after, _ = _feed_texts(machine, "what is read five seconds on")
+    machine.screenshot(check_dir, "feed 5 five seconds on")
+    then = {t[0]: t[1] for t in before}
+    now = {t[0]: t[1] for t in after}
+    common = [k for k in then if k in now]
+    moved = [(k, then[k], now[k]) for k in common if abs(then[k] - now[k]) > 3]
+    print("feed read:", [(k, then[k]) for k in common][:6], "moved:", moved)
+    expect(common and not moved, f"what was read moved while the agent wrote: {moved or 'nothing in common'}")
+
+    # To the top: earlier entries come.
+    for _ in range(14):
+        machine.scroll(int(x + w / 2), int(y + h / 2), 900, "to the top")
+        machine.sleep(0.3)
+    machine.sleep(3)
+    machine.screenshot(check_dir, "feed 6 at the top")
+    top = [((w.value or w.title or ""), w.frame) for w in ui.walk(machine, "the top", ui.PANEL)
+           if "Выше ещё" in (w.value or w.title or "")]
+    print("feed top:", top)
+    for _ in range(14):
+        machine.scroll(int(x + w / 2), int(y + h / 2), 900, "further up")
+        machine.sleep(0.3)
+    machine.sleep(3)
+    machine.screenshot(check_dir, "feed 7 further up")
+    texts, _ = _feed_texts(machine, "the top again")
+    print("feed earliest:", [t[:2] for t in texts][:6])
