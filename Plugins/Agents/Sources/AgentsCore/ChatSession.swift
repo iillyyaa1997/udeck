@@ -107,6 +107,9 @@ public final class ChatSession: Identifiable {
     /// The model asked for here (a `value` of `models`), nil for the CLI's
     /// own choice.
     public internal(set) var chosenModel: String?
+    /// Whether the session drives Chrome (`--chrome`): nil until it first
+    /// starts, then the setting for new sessions decides (11-28).
+    public internal(set) var chrome: Bool?
     /// The effort the session runs with, nil for the CLI's own; a change
     /// starts it again with `--effort`, continuing it.
     public internal(set) var effort: String?

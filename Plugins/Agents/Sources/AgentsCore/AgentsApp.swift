@@ -82,6 +82,8 @@ public final class AgentsApp {
     var names: ChatNames
     /// Messages a Stop left unsent, kept on disk by session.
     var unsent: UnsentStore
+    /// What of the session's panel stands beside it under the field (11-28).
+    var pins: PanelPins
     /// What it decided as it started and stopped (`AgentsLog`).
     lazy var log = AgentsLog(home: home)
     /// The open conversations as last written (`keepOpen`), and whether the
@@ -124,6 +126,7 @@ public final class AgentsApp {
         account = accounts[0]
         names = ChatNames.load(home: home)
         unsent = UnsentStore.load(home: home)
+        pins = PanelPins.load(home: home)
         recentCommands = RecentCommands.load(home: home)
         knownModels[.claude] = Self.claudeAliases
     }
@@ -351,7 +354,7 @@ public final class AgentsApp {
             log.say("restore claude \(sessionID) under \(login.name)")
             // Its own, a moment ago: no other program has it open. With the
             // model and the effort it ran with here.
-            open(saved, account: login, holdIfRecent: false, model: kept.model, effort: kept.effort)
+            open(saved, account: login, holdIfRecent: false, model: kept.model, effort: kept.effort, chrome: kept.chrome)
         } else if let threadID = kept.codex {
             let folder = URL(fileURLWithPath: kept.folder ?? home.path, isDirectory: true)
             let session = CodexSession(folder: folder, title: kept.title, threadID: threadID)
@@ -418,6 +421,25 @@ public final class AgentsApp {
             if let conversation = selected { chooseModel(option, in: conversation) }
         case "effort":
             if let conversation = selected { chooseEffort(option, in: conversation) }
+        case "chrome":
+            // On or off: the session continues with Chrome, or without it.
+            guard let conversation = selected, let session = conversation.claude, conversation.active == .claude else { return }
+            let on = option == "on"
+            guard session.chrome != on else { return }
+            session.chrome = on
+            let note = on ? "chrome:on" : "chrome:off"
+            if session.sessionID == nil, !session.isEnded, session.state != .working, heldBack[conversation.id] == nil {
+                // Nothing said yet, nothing to continue: started again as it is.
+                session.beginRestart(note)
+                Task {
+                    await session.close()
+                    await startClaude(session, resume: nil)
+                    render()
+                }
+            } else {
+                restartClaude(conversation, saying: note)
+            }
+            keepOpen()
         case "me":
             if option.hasPrefix("m:") { choose(menu: "model", option: String(option.dropFirst(2))) }
             if option.hasPrefix("e:") { choose(menu: "effort", option: String(option.dropFirst(2))) }
@@ -464,6 +486,7 @@ public final class AgentsApp {
     private func press(_ id: String) {
         defer { withdrawAnswered() }
         if id == "stop" { selected?.current.interrupt(); return }
+        if id.hasPrefix("pin:") { pins.toggle(String(id.dropFirst(4)), home: home); return }
         if id.hasPrefix("ctx:") { pressContext(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
@@ -535,7 +558,7 @@ public final class AgentsApp {
     /// moment ago may be open in another program, and is held back to be
     /// read first — unless it is this plugin's own (`restore`).
     private func open(_ saved: SavedSession, account: ChatAccount? = nil, holdIfRecent: Bool = true,
-                      model: String? = nil, effort: String? = nil) {
+                      model: String? = nil, effort: String? = nil, chrome: Bool? = nil) {
         if let open = conversations.first(where: { $0.claude?.sessionID == saved.sessionID && !($0.claude?.isEnded ?? true) }) {
             show(open.id)
             return
@@ -546,6 +569,7 @@ public final class AgentsApp {
                                   titleSource: source, resumeID: saved.sessionID)
         session.chosenModel = model
         session.effort = effort
+        session.chrome = chrome
         session.note("loading-history")
         let conversation = adopt(.claude(session))
         showingHistory = false
@@ -767,6 +791,10 @@ public final class AgentsApp {
         // about every operation.
         var arguments = prefix + ClaudeOutbound.arguments(model: session.chosenModel, resume: resume)
         if let effort = session.effort { arguments += ["--effort", effort] }
+        // Chrome, as the session drives it — or, the first time, as the
+        // setting for new sessions says (11-28).
+        if session.chrome == nil { session.chrome = settings.bool("chrome_new", false) }
+        if session.chrome == true { arguments.append("--chrome") }
         // One left by a run of this plugin that died: not a second writer.
         if let resume {
             let stopped = await Orphans.stop(resuming: resume)

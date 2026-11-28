@@ -3,7 +3,7 @@
   "name": "Agents",
   "version": "0.1.0",
   "api": 1,
-  "minUDeck": "0.9.32",
+  "minUDeck": "0.9.35",
   "kind": "resident",
   "description": "Sessions of AI agents on a card: start one in a folder, see it work, answer its questions and permissions, continue any saved one. Runs your own Claude Code and Codex, and moves a conversation between them.",
   "author": "uDeck",
@@ -85,6 +85,13 @@
       "default": true,
       "label": "Make up names for chats",
       "help": "After the first answer the session's own agent names a chat with no name of its own: Haiku for Claude, Codex's model for Codex. A little of the subscription's limit. /rename in the field names one yourself."
+    },
+    {
+      "key": "chrome_new",
+      "type": "bool",
+      "default": false,
+      "label": "Chrome in new Claude sessions",
+      "help": "A new session starts with Claude in Chrome (`claude --chrome`): it can open pages, click and read them in your Chrome. Each session has its own switch in its panel under the field."
     },
     {
       "key": "editor",

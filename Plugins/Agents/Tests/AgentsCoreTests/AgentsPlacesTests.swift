@@ -163,7 +163,7 @@ struct AgentsPlacesTests {
     func kept() throws {
         let id = UUID()
         let kept = Kept(id: id, claude: "abc-123", account: "work", folder: "/tmp/x", title: "Fix it",
-                        model: "claude-opus-5-5[1m]", effort: "xhigh")
+                        model: "claude-opus-5-5[1m]", effort: "xhigh", chrome: true)
         #expect(Kept(kept.text) == kept)
         #expect(Kept(#"{"claude":"abc","model":"opus; rm -rf /","effort":"$(x)"}"#)?.model == nil, "not a model's name")
         #expect(Kept(#"{"claude":"abc","model":"opus; rm -rf /","effort":"$(x)"}"#)?.effort == nil)

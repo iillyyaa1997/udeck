@@ -18,11 +18,13 @@ struct Kept: Equatable {
     /// «Модель как будто сбросилась после перезагрузки»).
     var model: String?
     var effort: String?
+    /// Whether it drove Chrome.
+    var chrome: Bool?
 
     static let limit = 1024
 
     init(id: UUID? = nil, claude: String? = nil, account: String? = nil, codex: String? = nil,
-         folder: String? = nil, title: String? = nil, model: String? = nil, effort: String? = nil) {
+         folder: String? = nil, title: String? = nil, model: String? = nil, effort: String? = nil, chrome: Bool? = nil) {
         self.id = id
         self.claude = claude
         self.account = account
@@ -31,6 +33,7 @@ struct Kept: Equatable {
         self.title = title
         self.model = model
         self.effort = effort
+        self.chrome = chrome
     }
 
     /// Read back; nil for anything else. A session id is a file's name in
@@ -46,6 +49,7 @@ struct Kept: Equatable {
         title = value["title"]?.string
         model = value["model"]?.string.flatMap { Self.isModel($0) ? $0 : nil }
         effort = value["effort"]?.string.flatMap { Self.isName($0) ? $0 : nil }
+        chrome = value["chrome"]?.bool
         guard id != nil || claude != nil || codex != nil else { return nil }
     }
 
@@ -69,6 +73,7 @@ struct Kept: Equatable {
             kept.account = session.account.name
             kept.model = session.chosenModel
             kept.effort = session.effort
+            kept.chrome = session.chrome
         }
         if let thread = conversation.codex?.threadID { kept.codex = thread }
         return kept.text
@@ -85,6 +90,7 @@ struct Kept: Equatable {
             if let title = kept.title { object["title"] = .string(title) }
             if let model = kept.model { object["model"] = .string(model) }
             if let effort = kept.effort { object["effort"] = .string(effort) }
+            if let chrome = kept.chrome { object["chrome"] = .bool(chrome) }
             return (try? JSONValue.object(object).encodedLine()) ?? "{}"
         }
         // The title goes first, then the folder: the session is what counts.

@@ -223,9 +223,11 @@ struct AgentsAccountsTests {
         try await until("idle") { conversation.claude?.state == .idle }
         app.render()
         let pickers = try #require(said.lastCard?["rows"]?.array?.compactMap { $0["input"]?["pickers"]?.array }.first)
-        let menu = try #require(pickers.first { $0["id"]?.string == "account" })
+        // The account is a row of the session's panel since 11-28.
+        let panel = try #require(pickers.first { $0["id"]?.string == "panel" }?["panel"]?.array)
+        let menu = try #require(panel.first { $0["id"]?.string == "account" })
         #expect(menu["selected"]?.string == "auto")
-        #expect(menu["text"]?.string?.hasPrefix("Авто · ") == true)
+        #expect(menu["text"]?.string == "Учётка")
         let options = try #require(menu["options"]?.array)
         #expect(options.compactMap { $0["id"]?.string } == ["auto", "main", "pers2", "pers3", "solo"])
         #expect(options[0]["note"]?.string?.hasPrefix("сейчас ") == true)

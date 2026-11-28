@@ -440,52 +440,79 @@ enum AgentsCard {
             input["suggest"] = .object(suggest)
         }
         guard !held, !agent.isEnded, !compact(app) else { return .object(input) }
-        var pickers: [JSONValue] = []
-        if case .claude(let claude) = agent, app.accounts.count > 1 {
-            pickers.append(accountMenu(claude, app))
+        input["pickers"] = .array(sessionPickers(agent, session, app))
+        return .object(input)
+    }
+
+    /// Under the field (11-28, the operator's «1»): one picker for the
+    /// session — its model and effort in words, what is on as marks —
+    /// opening a panel of its settings, each row pinnable; and beside it,
+    /// those pinned, as pickers of their own. Every new setting is a row of
+    /// the panel, not another picker.
+    static func sessionPickers(_ agent: Agent, _ session: Conversation, _ app: AgentsApp) -> [JSONValue] {
+        var menus: [String: [String: JSONValue]] = [:]
+        var order: [String] = []
+        if case .claude(let claude) = agent, app.accounts.count > 1, case .object(let account) = accountMenu(claude, app) {
+            menus["account"] = account
+            order.append("account")
         }
-        let models = modelOptions(session, app, prefix: narrow(app) ? "m:" : "")
-        let efforts = effortLevels(agent)
-        let current = agent.currentModel.map { agent.provider.rawValue + ":" + $0.value }
         let modelNote = agent.provider == .claude
             ? app.t("Модель Claude — сразу, в этой же сессии. Модель Codex — разговор перейдёт к нему",
                     "A Claude model right away, in this session. A Codex model — the conversation moves to it")
             : app.t("Модель Codex — со следующего сообщения. Модель Claude — разговор перейдёт к нему",
                     "A Codex model from the next message. A Claude model — the conversation moves to it")
-        if narrow(app) {
-            var options = models
-            options += efforts.map { level in
-                ["id": .string("e:" + level),
-                 "text": .string(effortName(level, app) + (level == app.effortShown(agent) ? "  ✓" : "")),
-                 "group": .string(app.t("Усилие", "Effort"))]
-            }
-            var menu: [String: JSONValue] = [
-                "id": "me", "text": .string(shortModel(agent) + " · " + (app.effortShown(agent).map { effortName($0, app) } ?? app.t("усилие", "effort"))),
-                "note": .string(modelNote), "options": .array(options),
-            ]
-            if let current { menu["selected"] = .string("m:" + current) }
-            pickers.append(.object(menu))
-        } else {
-            var menu: [String: JSONValue] = [
-                "id": "model", "icon": "model", "text": .string(agent.modelName ?? app.t("модель", "model")),
-                "note": .string(modelNote), "options": .array(models),
-            ]
-            if let current { menu["selected"] = .string(current) }
-            pickers.append(.object(menu))
-            var effort: [String: JSONValue] = [
-                "id": "effort", "icon": "effort",
-                "text": .string(app.effortShown(agent).map { effortName($0, app) } ?? app.t("усилие", "effort")),
-                "note": .string(agent.provider == .claude
-                    ? app.t("Со следующего сообщения: сессия продолжится с ним", "From the next message: the session continues with it")
-                    : app.t("Со следующего сообщения", "From the next message")),
-                "options": .array(efforts.map { ["id": .string($0), "text": .string(effortName($0, app))] }),
-            ]
-            if let level = app.effortShown(agent) { effort["selected"] = .string(level) }
-            pickers.append(.object(effort))
+        var model: [String: JSONValue] = [
+            "id": "model", "icon": "model", "text": .string(agent.modelName ?? app.t("модель", "model")),
+            "note": .string(modelNote), "options": .array(modelOptions(session, app, prefix: "")),
+        ]
+        if let current = agent.currentModel.map({ agent.provider.rawValue + ":" + $0.value }) { model["selected"] = .string(current) }
+        menus["model"] = model
+        order.append("model")
+        var effort: [String: JSONValue] = [
+            "id": "effort", "icon": "effort",
+            "text": .string(app.effortShown(agent).map { effortName($0, app) } ?? app.t("усилие", "effort")),
+            "note": .string(agent.provider == .claude
+                ? app.t("Со следующего сообщения: сессия продолжится с ним", "From the next message: the session continues with it")
+                : app.t("Со следующего сообщения", "From the next message")),
+            "options": .array(effortLevels(agent).map { ["id": .string($0), "text": .string(effortName($0, app))] }),
+        ]
+        if let level = app.effortShown(agent) { effort["selected"] = .string(level) }
+        menus["effort"] = effort
+        order.append("effort")
+
+        // In the panel a row is named by what it is; its value is the chosen option.
+        let names = ["account": app.t("Учётка", "Account"), "model": app.t("Модель", "Model"), "effort": app.t("Усилие", "Effort")]
+        var panel: [JSONValue] = order.compactMap { id in
+            guard var row = menus[id] else { return nil }
+            row["text"] = .string(names[id] ?? id)
+            row["pin"] = .bool(app.pins.contains(id))
+            return .object(row)
         }
-        input["pickers"] = .array(pickers)
-        return .object(input)
+        var marks: [JSONValue] = []
+        if case .claude(let claude) = agent {
+            panel.append([
+                "id": "chrome", "icon": "browser", "text": .string(app.t("Браузер Chrome", "Chrome browser")), "style": "switch",
+                "options": [["id": "on", "text": .string(app.t("вкл", "on"))], ["id": "off", "text": .string(app.t("выкл", "off"))]],
+                "selected": .string(claude.chrome == true ? "on" : "off"),
+                "note": .string(app.t("Сессия продолжится с ним или без него", "The session continues with it or without it")),
+            ])
+            if claude.chrome == true { marks.append("browser") }
+        }
+
+        let narrowCard = narrow(app)
+        var pickers: [JSONValue] = narrowCard ? [] : order.filter(app.pins.contains).compactMap { menus[$0].map(JSONValue.object) }
+        let summary = narrowCard ? shortModel(agent)
+            : (agent.modelName ?? app.t("модель", "model")) + " · " + (app.effortShown(agent).map { effortName($0, app) } ?? app.t("усилие", "effort"))
+        var chip: [String: JSONValue] = [
+            "id": "panel", "text": .string(summary), "panel": .array(panel), "settings": "",
+            "note": .string(app.t("Модель — сразу; усилие и Chrome — сессия продолжится с ними",
+                                  "The model at once; the effort and Chrome — the session continues with them")),
+        ]
+        if !marks.isEmpty { chip["marks"] = .array(marks) }
+        pickers.append(.object(chip))
+        return pickers
     }
+
 
     /// The active provider's models, then the other's, under its name with
     /// what choosing one means.
@@ -839,6 +866,8 @@ enum AgentsCard {
                              "\(named(parts[0])) ran out of its limit, resets at \(at); it goes on then")
             }
         }
+        if text == "chrome:on" { return app.t("Сессия продолжается с браузером Chrome", "The session continues with Chrome") }
+        if text == "chrome:off" { return app.t("Сессия продолжается без браузера", "The session continues without the browser") }
         if text.hasPrefix("account:") {
             let name = String(text.dropFirst(8))
             let account = app.accounts.first { $0.name == name }
