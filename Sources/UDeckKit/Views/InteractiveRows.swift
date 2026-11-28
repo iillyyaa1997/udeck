@@ -1352,13 +1352,19 @@ struct MenuPanel: View {
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7).fill(expanded == item.id ? theme.subtleFill : Color.clear))
             if item.style == nil, expanded == item.id {
+                // The row's options in a box of their own, under its name:
+                // where the choice begins and ends is seen (the operator,
+                // 11-28: «все сливается»).
                 OptionList(options: item.options, selected: item.selected, note: item.note, prefix: "row.menu.\(item.id)",
                            theme: theme, press: { send(.press(id: $0)) }) { option in
                     expanded = nil
                     send(.choose(row: row, menu: item.id, option: option))
                 }
-                .padding(.leading, 12)
+                .background(RoundedRectangle(cornerRadius: 8).fill(theme.recess))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
+                .padding(.leading, 28).padding(.trailing, 8).padding(.top, 2).padding(.bottom, 6)
             }
         }
     }
