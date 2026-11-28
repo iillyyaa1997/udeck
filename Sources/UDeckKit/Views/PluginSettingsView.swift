@@ -32,6 +32,16 @@ struct PluginSettingsView<After: View>: View {
     /// them at the left (the lab, 11-28) — and the least the settings keep
     /// beside it.
     static var sampleWidth: CGFloat { 340 }
+
+    /// The width the sample is drawn at here: 340 points hold its rows at
+    /// normal density and twelve-point text (the lab); its rows grow with the
+    /// text and its edges with the density — at the operator's cozy 13.5, 340
+    /// cut its chips at both edges (11-28: «Сьехало»).
+    private var sampleWidth: CGFloat {
+        let normal = Density.normal
+        let inner = (Self.sampleWidth - 2 * normal.windowPadding) * max(1, model.settings.resolvedTextSize / normal.bodyFontSize)
+        return (inner + 2 * model.settings.density.windowPadding).rounded(.up)
+    }
     private var layout: BesideOrUnder { BesideOrUnder(leastLeading: 340) }
 
     /// The tabs: «General» for settings in no group, when there are any, then
@@ -92,7 +102,7 @@ struct PluginSettingsView<After: View>: View {
     /// beside it scroll up (11-28: «образец всегда на виду»): never above where
     /// it stands, never past the settings' end — and not at all under them.
     private var pinned: CGFloat {
-        guard layout.beside(placed.width, trailing: Self.sampleWidth) else { return 0 }
+        guard layout.beside(placed.width, trailing: sampleWidth) else { return 0 }
         return min(max(0, 12 - placed.minY), max(0, placed.height - sampleHeight))
     }
 
@@ -219,7 +229,7 @@ struct PluginSettingsView<After: View>: View {
                                                             note: nil, lastSpokeAt: nil),
                              theme: theme, pluginID: manifest.id, model: model, shell: previewShell)
                     .padding(theme.windowPadding)
-                    .frame(width: Self.sampleWidth, alignment: .top)
+                    .frame(width: sampleWidth, alignment: .top)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxHeight: 720, alignment: .top)
                     .background(RoundedRectangle(cornerRadius: theme.windowCornerRadius).fill(theme.windowFill))
@@ -233,11 +243,11 @@ struct PluginSettingsView<After: View>: View {
                 Text(strings(.pluginSettingsPreviewWaits))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .frame(width: Self.sampleWidth, height: 120)
+                    .frame(width: sampleWidth, height: 120)
                     .background(RoundedRectangle(cornerRadius: 10).strokeBorder(.secondary.opacity(0.3)))
             }
         }
-        .frame(width: Self.sampleWidth)
+        .frame(width: sampleWidth)
     }
 }
 

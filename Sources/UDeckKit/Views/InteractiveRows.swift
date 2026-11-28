@@ -798,7 +798,9 @@ struct InputRowView: View {
             HStack(spacing: 6) {
                 if takesFiles { attachButton }
                 suggestButton
-                ForEach(Array(pickers.enumerated()), id: \.offset) { index, picker in
+                // By id: a picker pinned before another must not take the
+                // other's state — its popover open (11-28, the lab).
+                ForEach(Array(pickers.enumerated()), id: \.element.id) { index, picker in
                     MenuPill(menu: picker, row: input.id, theme: theme, send: send, openSettings: openSettings)
                         .layoutPriority(Double(-index))
                 }
