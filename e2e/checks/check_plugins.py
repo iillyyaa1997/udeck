@@ -52,6 +52,7 @@ path (`ui.choose_folder`).
 """
 
 import hashlib
+from pathlib import Path
 import json
 import re
 import shlex
@@ -8056,3 +8057,110 @@ def _log_entries(machine, log):
     """The entries of a run log: its lines that are not a run's stderr under one."""
     text = machine.ssh.ask(f"cat {log} 2>/dev/null || true", "reading the run log").stdout
     return [line for line in text.splitlines() if line and not line.startswith("  ")]
+
+AGENTS_ROOT = Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agents"
+
+
+_KEY = """
+tell application "System Events" to tell process %(process)s
+  set frontmost to true
+  key code KEYCODE USING
+end tell
+return "pressed"
+"""
+
+
+def _key(machine, code, step, using=""):
+    script = ui._applescript(_KEY, process=ui.PROCESS).replace("KEYCODE", str(code)).replace(
+        "USING", (" using {" + using + "}") if using else "")
+    ui.ask(machine, script, step)
+
+
+def _rich(machine, check_dir, lab, width, name, settings=None):
+    _prepare(machine, check_dir, lab, main="c1", launch=False)
+    root = shlex.quote(str(AGENTS_ROOT))
+    machine.ssh.run(f"cd {root} && swift build -c release 2>&1 | tail -3", "building the Agents plugin", seconds=900)
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    fake, project = f"{home}/lab-chat/fake-claude.py", f"{home}/Workspace/udeck"
+    machine.ssh.run(
+        f"mkdir -p {UDECK_HOME}/plugins/agents {shlex.quote(project)} ~/lab-chat"
+        f" && cp {root}/agents/manifest.json {root}/agents/manifest.ru.json {UDECK_HOME}/plugins/agents/ && cp {root}/.build/release/agents {UDECK_HOME}/plugins/agents/agents"
+        f" && sed -i '' '/minUDeck/d' {UDECK_HOME}/plugins/agents/manifest.json"
+        f" && cp {root}/Tests/fake-claude.py {shlex.quote(fake)} && printf '# Notes\\n' > {shlex.quote(project)}/notes.md",
+        "installing the Agents plugin, the stand-in CLI and a project")
+    _write(machine, SETTINGS, {"language": "ru", **(settings or {})}, "uDeck in Russian")
+    _write(machine, PLUGIN_SETTINGS, {"version": 1, "disabled": [], "values": {"agents": {"claude": fake, "name_chats": False}}},
+           "pointing Agents at the stand-in")
+    tab = str(uuid.uuid4()).upper()
+    _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Работа", "windows": [
+        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": 11}]}]}, "placing Agents")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    allow = ui.wait_for(machine, "consent.agents.allow", "waiting for Agents to ask", ui.PANEL, seconds=20)
+    machine.click(*allow.middle, "allowing Agents")
+    new = ui.wait_for(machine, "row.button.new", "waiting for the card", ui.PANEL, seconds=40)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "[rich] show me", "asking for a rich answer")
+    ui.press_return(machine, "sending it")
+    machine.sleep(5)
+    machine.screenshot(check_dir, f"{name} 1 the answer drawn")
+    found = ui.walk(machine, "the feed", ui.PANEL)
+    links = [w for w in found if w.role == "AXLink"]
+    print(f"{name} links:", [(w.title, w.value, w.description, w.frame) for w in links][:10])
+    print(f"{name} tables:", [w.identifier for w in found if "feed.table" in w.identifier or "feed.code" in w.identifier])
+    target = next((w for w in links if "notes.md" in (w.title + w.value + w.description) and w.frame), None)
+    if target:
+        x, y, w, h = target.frame
+        machine.click(int(x + w / 2), int(y + h / 2), "the notes.md link")
+        machine.sleep(3)
+        print(f"{name} opened:", machine.ssh.run("pgrep -lf 'TextEdit|Xcode|Code' || true", "what opened").stdout.strip())
+        machine.screenshot(check_dir, f"{name} 2 after the link")
+
+
+def check_agents_rich(machine, check_dir, lab):
+    """An answer with a table, code with Copy, a quote, a rule, nested points and a path link, in a wide card."""
+    _rich(machine, check_dir, lab, 8, "rich")
+
+
+def check_agents_richnarrow(machine, check_dir, lab):
+    """The same answer in a narrow card: the table as a list."""
+    _rich(machine, check_dir, lab, 3, "narrow")
+
+
+def check_agents_mcp(machine, check_dir, lab):
+    """/mcp in the card (11-28, Q231 «1»): a server down puts «MCP: 2 не работают» among the badges; /mcp opens the
+    list — counts, the bar of what MCP takes of the context, a row per server with its calls and tokens, buttons."""
+    _rich(machine, check_dir, lab, 8, "mcp")
+    try:
+        ui.wait_for(machine, "row.input.message", "the field still there", ui.PANEL, seconds=4)
+    except NotThere:
+        _open_the_panel(machine, "back to the panel")
+        machine.sleep(2)
+    alert = ui.wait_for(machine, "row.button.mcp:open", "the MCP button among the badges", ui.PANEL, seconds=20)
+    print("mcp alert:", alert.title, alert.value, alert.description)
+    machine.screenshot(check_dir, "mcp 1 a server down among the badges")
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=10)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "/mcp", "asking for the list")
+    ui.press_return(machine, "sending it")
+    machine.sleep(4)
+    machine.screenshot(check_dir, "mcp 2 the list")
+    ids = [w.identifier for w in ui.walk(machine, "the list", ui.PANEL) if w.identifier]
+    print("mcp ids:", [i for i in ids if "mcp" in i])
+    expect(any(i.startswith("row.button.mcp:off:") for i in ids), f"no Выключить in the list: {[i for i in ids if 'mcp' in i]}")
+    login = next((i for i in ids if i.startswith("row.button.mcp:login:")), None)
+    expect(login is not None, "no Войти for the server waiting for a sign-in")
+    button = ui.wait_for(machine, login, "Войти", ui.PANEL, seconds=5)
+    machine.click(*button.middle, "Войти")
+    machine.sleep(4)
+    machine.screenshot(check_dir, "mcp 3 after Войти")
