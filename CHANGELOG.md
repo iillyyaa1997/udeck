@@ -8,6 +8,21 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.34] — 2026-11-28
+
+- **Each installed plugin has a page of its own.** Settings → «Плагины» in
+  the sidebar now lists «Все плагины» — the installed ones as tiles, the
+  catalogue, sources and the developers' tab — and a row for each plugin,
+  its page the window's whole width: its name and state in two lines, the
+  «⋯» menu and the switch beside them, what it asks for in one line once
+  you have decided, its settings in boxes with short switches two to a
+  row, and what it is, where it came from, its versions and its last run
+  under them as «О плагине».
+- **A plugin's sample stays in sight** beside its settings while they
+  scroll, and stands under them in a narrow window.
+- Agents (installed separately) keeps the model and the effort you chose
+  for a session when it starts again, and names the model at once.
+
 ## [0.9.33] — 2026-11-28
 
 - **A plugin's settings fit a narrow Settings window.** The live sample
