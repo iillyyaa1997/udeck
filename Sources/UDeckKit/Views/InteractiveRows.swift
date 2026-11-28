@@ -1166,6 +1166,11 @@ struct MenuPill: View {
     /// The plugin's own settings, on a group: the link at a panel's foot.
     var openSettings: ((String) -> Void)? = nil
     @State private var open = false
+    /// When its popover last closed: a click on the picker while it is open
+    /// closes it as the button goes down, and the same click, let go, must
+    /// not open it again (the lab, 11-28: the panel would not close by its
+    /// own picker).
+    @State private var closedAt: TimeInterval = 0
 
     var body: some View {
         if let panel = menu.panel, !panel.isEmpty {
@@ -1178,7 +1183,7 @@ struct MenuPill: View {
     /// A picker opening a panel of settings (0.9.35): its text, the marks of
     /// what is on, and the panel.
     private func panelPill(_ panel: [CardMenu]) -> some View {
-        Button { open.toggle() } label: {
+        Button(action: toggle) {
             HStack(spacing: 5) {
                 if let icon = menu.icon { BarStyle.icon(icon) }
                 if !menu.text.isEmpty { Text(menu.text).lineLimit(1).truncationMode(.tail) }
@@ -1194,6 +1199,7 @@ struct MenuPill: View {
         .buttonStyle(.plain)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("row.menu.\(menu.id)")
+        .onChange(of: open) { _, now in if !now { closedAt = ProcessInfo.processInfo.systemUptime } }
         .popover(isPresented: $open, arrowEdge: .bottom) {
             MenuPanel(menu: menu, rows: panel, row: row, theme: theme, send: send) { group in
                 open = false
@@ -1202,8 +1208,13 @@ struct MenuPill: View {
         }
     }
 
+    private func toggle() {
+        if !open, ProcessInfo.processInfo.systemUptime - closedAt < 0.4 { return }
+        open.toggle()
+    }
+
     private var listPill: some View {
-        Button { open.toggle() } label: {
+        Button(action: toggle) {
             HStack(spacing: 5) {
                 if let icon = menu.icon { BarStyle.icon(icon) }
                 if !menu.text.isEmpty { Text(menu.text).lineLimit(1).truncationMode(.tail) }
@@ -1218,6 +1229,7 @@ struct MenuPill: View {
         .buttonStyle(.plain)
         .fixedSize(horizontal: plain, vertical: true)
         .accessibilityIdentifier("row.menu.\(menu.id)")
+        .onChange(of: open) { _, now in if !now { closedAt = ProcessInfo.processInfo.systemUptime } }
         .popover(isPresented: $open, arrowEdge: .bottom) {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
                        theme: theme, press: { send(.press(id: $0)) }) { option in
