@@ -17,22 +17,25 @@ public enum Suggestions {
     }
 
     /// The trigger the caret stands after, if any: «/co» at the start of the
-    /// text for a tab that is `start`, «@grid» after a space anywhere for one
-    /// that is not. Nothing once a space is typed after it.
+    /// text opens every tab of «/», after text only those that are not
+    /// `start` — a skill named mid-message, not a command, which works only
+    /// first (the operator, 11-28: «когда уже есть текст и я добавляю / … то
+    /// подсказок нет»); «@grid» after a space anywhere. Nothing once a space
+    /// is typed after it.
     public static func token(in text: String, caret: Int, tabs: [SuggestTab]) -> Token? {
         let string = text as NSString
         guard caret >= 0, caret <= string.length else { return nil }
         let before = string.substring(to: caret)
         var found: Token?
         for trigger in Set(tabs.compactMap(\.trigger).filter { !$0.isEmpty }) {
-            let opened = tabs.filter { $0.trigger == trigger }
-            let startOnly = opened.allSatisfy { $0.start == true }
             // The word the caret ends: from the last whitespace before it.
             let wordStart = (before.rangeOfCharacter(from: .whitespacesAndNewlines, options: .backwards)?.upperBound)
                 .map { before.distance(from: before.startIndex, to: $0) } ?? 0
             let word = String(before.dropFirst(wordStart))
             guard word.hasPrefix(trigger) else { continue }
-            if startOnly, !before.prefix(wordStart).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+            let atStart = before.prefix(wordStart).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let opened = tabs.filter { $0.trigger == trigger && (atStart || $0.start != true) }
+            guard !opened.isEmpty else { continue }
             let location = (String(before.prefix(wordStart)) as NSString).length
             let query = String(word.dropFirst(trigger.count))
             let token = Token(trigger: trigger, tabs: opened.map(\.id), query: query,

@@ -108,10 +108,12 @@ enum AgentsSuggest {
         ("rename", "переименовать чат", "rename the chat"),
     ]
 
-    /// The tabs: commands and skills on «/» at the start, files on «@».
+    /// The tabs: commands on «/» at the start — the CLI runs one only there —
+    /// skills on «/» anywhere after a space (11-28: a skill named in the
+    /// middle of a message), files on «@».
     static func tabs(_ app: AgentsApp) -> [JSONValue] {
         [["id": "commands", "title": .string(app.t("Команды", "Commands")), "trigger": "/", "start": true],
-         ["id": "skills", "title": .string(app.t("Скилы", "Skills")), "trigger": "/", "start": true],
+         ["id": "skills", "title": .string(app.t("Скилы", "Skills")), "trigger": "/"],
          ["id": "files", "title": .string(app.t("Файлы", "Files")), "trigger": "@", "search": true]]
     }
 

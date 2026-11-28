@@ -27,6 +27,22 @@ struct SuggestionsTests {
         #expect(Suggestions.token(in: "/co rest", caret: 3, tabs: tabs)?.query == "co")
     }
 
+    @Test("after text, «/» opens only its tabs that are not start-only: a skill named mid-message, not a command")
+    func midText() throws {
+        let anywhere = [SuggestTab(id: "commands", title: "Команды", trigger: "/", start: true),
+                        SuggestTab(id: "skills", title: "Скилы", trigger: "/"),
+                        SuggestTab(id: "files", title: "Файлы", trigger: "@", search: true)]
+        let first = try #require(Suggestions.token(in: "/pl", caret: 3, tabs: anywhere))
+        #expect(Set(first.tabs) == ["commands", "skills"], "at the start both")
+        let text = "А ещё вопрос\n/plan"
+        let caret = (text as NSString).length
+        let later = try #require(Suggestions.token(in: text, caret: caret, tabs: anywhere))
+        #expect(later.tabs == ["skills"] && later.query == "plan")
+        #expect(later.range == NSRange(location: caret - 5, length: 5))
+        #expect(Suggestions.token(in: "see /pl", caret: 7, tabs: anywhere)?.tabs == ["skills"], "after a space too")
+        #expect(Suggestions.token(in: "a/pl", caret: 4, tabs: anywhere) == nil, "inside a word it is not a trigger")
+    }
+
     @Test("ranked: a name that starts with it, a word that does, a name that has it, a line that has it")
     func rank() {
         let items = [SuggestItem(id: "1", tab: "skills", text: "/code-review", detail: "Review the current diff"),
