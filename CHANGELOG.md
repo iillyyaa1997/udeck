@@ -8,6 +8,12 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.36] — 2026-11-28
+
+- **A panel row's choices open in a box of their own**: indented under the
+  row, outlined and set a shade deeper, the row lit while it is open — they
+  ran into the rows around them before.
+
 ## [0.9.35] — 2026-11-28
 
 - **A field's picker can open a panel of settings** — for plugins: each row
