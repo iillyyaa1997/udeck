@@ -52,6 +52,7 @@ path (`ui.choose_folder`).
 """
 
 import hashlib
+from pathlib import Path
 import json
 import re
 import shlex
@@ -8056,3 +8057,160 @@ def _log_entries(machine, log):
     """The entries of a run log: its lines that are not a run's stderr under one."""
     text = machine.ssh.ask(f"cat {log} 2>/dev/null || true", "reading the run log").stdout
     return [line for line in text.splitlines() if line and not line.startswith("  ")]
+
+AGENTS_ROOT = Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agents"
+
+
+_KEY = """
+tell application "System Events" to tell process %(process)s
+  set frontmost to true
+  key code KEYCODE USING
+end tell
+return "pressed"
+"""
+
+
+def _key(machine, code, step, using=""):
+    script = ui._applescript(_KEY, process=ui.PROCESS).replace("KEYCODE", str(code)).replace(
+        "USING", (" using {" + using + "}") if using else "")
+    ui.ask(machine, script, step)
+
+
+def _rich(machine, check_dir, lab, width, name, settings=None):
+    _prepare(machine, check_dir, lab, main="c1", launch=False)
+    root = shlex.quote(str(AGENTS_ROOT))
+    machine.ssh.run(f"cd {root} && swift build -c release 2>&1 | tail -3", "building the Agents plugin", seconds=900)
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    fake, project = f"{home}/lab-chat/fake-claude.py", f"{home}/Workspace/udeck"
+    machine.ssh.run(
+        f"mkdir -p {UDECK_HOME}/plugins/agents {shlex.quote(project)} ~/lab-chat"
+        f" && cp {root}/agents/manifest.json {root}/agents/manifest.ru.json {UDECK_HOME}/plugins/agents/ && cp {root}/.build/release/agents {UDECK_HOME}/plugins/agents/agents"
+        f" && sed -i '' '/minUDeck/d' {UDECK_HOME}/plugins/agents/manifest.json"
+        f" && cp {root}/Tests/fake-claude.py {shlex.quote(fake)} && printf '# Notes\\n' > {shlex.quote(project)}/notes.md",
+        "installing the Agents plugin, the stand-in CLI and a project")
+    _write(machine, SETTINGS, {"language": "ru", **(settings or {})}, "uDeck in Russian")
+    _write(machine, PLUGIN_SETTINGS, {"version": 1, "disabled": [], "values": {"agents": {"claude": fake, "name_chats": False}}},
+           "pointing Agents at the stand-in")
+    tab = str(uuid.uuid4()).upper()
+    _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Работа", "windows": [
+        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": 11}]}]}, "placing Agents")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    allow = ui.wait_for(machine, "consent.agents.allow", "waiting for Agents to ask", ui.PANEL, seconds=20)
+    machine.click(*allow.middle, "allowing Agents")
+    new = ui.wait_for(machine, "row.button.new", "waiting for the card", ui.PANEL, seconds=40)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "[rich] show me", "asking for a rich answer")
+    ui.press_return(machine, "sending it")
+    machine.sleep(5)
+    machine.screenshot(check_dir, f"{name} 1 the answer drawn")
+    found = ui.walk(machine, "the feed", ui.PANEL)
+    links = [w for w in found if w.role == "AXLink"]
+    print(f"{name} links:", [(w.title, w.value, w.description, w.frame) for w in links][:10])
+    print(f"{name} tables:", [w.identifier for w in found if "feed.table" in w.identifier or "feed.code" in w.identifier])
+    target = next((w for w in links if "notes.md" in (w.title + w.value + w.description) and w.frame), None)
+    if target:
+        x, y, w, h = target.frame
+        machine.click(int(x + w / 2), int(y + h / 2), "the notes.md link")
+        machine.sleep(3)
+        print(f"{name} opened:", machine.ssh.run("pgrep -lf 'TextEdit|Xcode|Code' || true", "what opened").stdout.strip())
+        machine.screenshot(check_dir, f"{name} 2 after the link")
+
+
+def check_agents_rich(machine, check_dir, lab):
+    """An answer with a table, code with Copy, a quote, a rule, nested points and a path link, in a wide card."""
+    _rich(machine, check_dir, lab, 8, "rich")
+
+
+def check_agents_richnarrow(machine, check_dir, lab):
+    """The same answer in a narrow card: the table as a list."""
+    _rich(machine, check_dir, lab, 3, "narrow")
+
+
+def check_agents_panel(machine, check_dir, lab):
+    """The session's panel under the field (11-28, Q221 «1»): one picker, «модель · усилие»; its panel of account,
+    model, effort and Chrome; Chrome switched on — the session continued with --chrome, a globe on the picker; the
+    model pinned beside it; the link to the plugin's settings opening Agents' page."""
+    _rich(machine, check_dir, lab, 8, "panel")
+    try:
+        ui.wait_for(machine, "row.input.message", "the field still there", ui.PANEL, seconds=4)
+    except NotThere:
+        _open_the_panel(machine, "back to the panel")
+        machine.sleep(2)
+    chip = ui.wait_for(machine, "row.menu.panel", "the session's picker", ui.PANEL, seconds=20)
+    print("panel chip:", chip.title, chip.value, chip.description, (chip.x, chip.y, chip.width, chip.height))
+    machine.screenshot(check_dir, "panel 1 one picker under the field")
+    machine.click(*chip.middle, "opening the session's panel")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "panel 2 the panel open")
+    walked = ui.walk(machine, "the panel", ui.PANEL)
+    ids = [w.identifier for w in walked if w.identifier]
+    print("panel ids:", [i for i in ids if i.startswith("row.menu.")])
+    for needed in ("row.menu.panel.panel", "row.menu.model", "row.menu.effort", "row.menu.chrome", "row.menu.model.pin",
+                   "row.menu.panel.settings"):
+        expect(needed in ids, f"{needed} not in the panel: {[i for i in ids if i.startswith('row.menu.')]}")
+
+    # A row's list open under it, in a box of its own (11-28: «все сливается»).
+    effort = next(w for w in walked if w.identifier == "row.menu.effort")
+    machine.click(*(int(effort.frame[0] + effort.frame[2] / 2), int(effort.frame[1] + effort.frame[3] / 2)), "opening the effort's list")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "panel 2b a list open in its box")
+    machine.click(*(int(effort.frame[0] + effort.frame[2] / 2), int(effort.frame[1] + effort.frame[3] / 2)), "closing the effort's list")
+    machine.sleep(1)
+    walked = ui.walk(machine, "the panel again", ui.PANEL)
+
+    # Chrome on: the session starts again with --chrome (the stand-in logs its runs into a file that is there).
+    machine.ssh.run("mkdir -p ~/.claude && touch ~/.claude/fake-claude-log", "the stand-in's log", check=False)
+    switch = next(w for w in walked if w.identifier == "row.menu.chrome")
+    machine.click(*(int(switch.frame[0] + switch.frame[2] / 2), int(switch.frame[1] + switch.frame[3] / 2)), "Chrome on")
+    machine.sleep(4)
+    machine.screenshot(check_dir, "panel 3 chrome on")
+    log = machine.ssh.run("cat ~/.claude/fake-claude-log 2>/dev/null | tail -3", "the stand-in's runs", check=False).stdout
+    print("panel runs:", log[-600:])
+
+    # The model pinned: a picker of its own beside the panel's.
+    walked = ui.walk(machine, "the panel after Chrome", ui.PANEL)
+    pin = next((w for w in walked if w.identifier == "row.menu.model.pin"), None)
+    if pin is None:
+        chip = ui.wait_for(machine, "row.menu.panel", "the session's picker again", ui.PANEL, seconds=10)
+        machine.click(*chip.middle, "opening the session's panel again")
+        machine.sleep(2)
+        walked = ui.walk(machine, "the panel again", ui.PANEL)
+        pin = next((w for w in walked if w.identifier == "row.menu.model.pin"), None)
+    expect(pin is not None and pin.frame, "no pin on the model's row")
+    machine.click(*(int(pin.frame[0] + pin.frame[2] / 2), int(pin.frame[1] + pin.frame[3] / 2)), "pinning the model")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "panel 4a pinned with the panel open")
+    # The panel closed by its own picker — an Escape would close uDeck's panel.
+    chip = ui.wait_for(machine, "row.menu.panel", "the session's picker", ui.PANEL, seconds=10)
+    machine.click(*chip.middle, "closing the session's panel")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "panel 4 the model pinned beside it")
+    ids = [w.identifier for w in ui.walk(machine, "the field after the pin", ui.PANEL) if w.identifier]
+    expect("row.menu.model" in ids and "row.menu.panel" in ids, f"the model not pinned beside the panel: {[i for i in ids if i.startswith('row.menu.')]}")
+    chip = ui.wait_for(machine, "row.menu.panel", "the session's picker", ui.PANEL, seconds=10)
+    print("panel chip after:", chip.title, chip.value, chip.description)
+
+    # «По умолчанию…»: Settings on Agents' page.
+    machine.click(*chip.middle, "opening the session's panel for the link")
+    machine.sleep(2)
+    link = ui.wait_for(machine, "row.menu.panel.settings", "the link to the settings", ui.PANEL, seconds=10)
+    machine.click(*link.middle, "the link to Agents' settings")
+    machine.sleep(4)
+    ru = ui.RUSSIAN
+    card = ui.wait_for(machine, "plugins.card.agents", "Agents' page in Settings", ru.settings_window, seconds=20)
+    ui.place_settings(machine, "the operator's size", frame=(60, 40, 1220, 760), window=ru.settings_window)
+    machine.sleep(2)
+    machine.screenshot(check_dir, "panel 5 the link opened agents settings")
+    texts = [w.value or w.title for w in ui.walk(machine, "Agents' page", ru.settings_window) if w.role in ("AXStaticText", "AXCheckBox")]
+    expect(any("Chrome" in (t or "") for t in texts), f"the Chrome setting not on Agents' first tab: {texts[:60]}")
