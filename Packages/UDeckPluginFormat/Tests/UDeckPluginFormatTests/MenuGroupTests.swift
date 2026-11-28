@@ -65,7 +65,7 @@ struct MenuGroupTests {
         #expect(many.options.first?.actions?.count == 16)
     }
 
-    @Test("what they use is dated, and comes with the release after this one")
+    @Test("what they use is dated, and came with 0.9.37")
     func used() throws {
         let object = try #require(StrictJSON.parse(Array(card.utf8)).value?.object)
         let used = ContractFeatures.used(byCard: object)
@@ -77,8 +77,8 @@ struct MenuGroupTests {
             #expect(used.contains(feature), "\(feature)")
         }
         #expect(!used.contains(.menuColor("magenta")), "not a colour of the contract")
-        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "groups")) == .next)
-        #expect(ContractFeatures.release(of: .menuColor("teal")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "groups")) == .released(SemanticVersion(major: 0, minor: 9, patch: 37)))
+        #expect(ContractFeatures.release(of: .menuColor("teal")) == .released(SemanticVersion(major: 0, minor: 9, patch: 37)))
     }
 
     @Test("an option dropped on a group is told with the row, the menu, the option and the group")

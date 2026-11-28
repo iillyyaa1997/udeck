@@ -32,11 +32,11 @@ struct FeedBeforeTests {
         #expect(ResidentEvent.feed(at: .bottom, first: nil).line == #"{"at":"bottom","event":"feed"}"#)
     }
 
-    @Test("what it uses is dated, with the release after this one")
+    @Test("what it uses is dated, with 0.9.37")
     func used() throws {
         let object = try #require(StrictJSON.parse(Array(
             #"{"rows":[{"feed":[{"id":"a","role":"user","text":"hi","before":40}]}]}"#.utf8)).value?.object)
         #expect(ContractFeatures.used(byCard: object).contains(.rowField(row: "feed", field: "before")))
-        #expect(ContractFeatures.release(of: .rowField(row: "feed", field: "before")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "feed", field: "before")) == .released(SemanticVersion(major: 0, minor: 9, patch: 37)))
     }
 }

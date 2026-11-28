@@ -153,9 +153,9 @@ struct ContractFeaturesTests {
         // 0.9.35: a picker's panel, its styles, the browser's icon.
         let panel: Set<ContractFeature> = Set(["panel", "style", "pin", "marks", "settings"].map { .rowField(row: "menu", field: $0) }
             + MenuStyle.allCases.map { .menuStyle($0.rawValue) } + [.barIcon("browser")])
-        // Waiting for the next release: a menu's group headings, right-click
-        // menus, an option button's note.
-        let upcoming: Set<ContractFeature> = Set(
+        // 0.9.37: a menu's group headings, right-click menus and drops, an
+        // option button's note, a feed's earlier entries.
+        let menuGroups: Set<ContractFeature> = Set(
             [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
              .rowField(row: "menu.options.button", field: "note"), .rowField(row: "feed", field: "before")]
                 + MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) }
@@ -163,8 +163,8 @@ struct ContractFeaturesTests {
                 + MenuColor.allCases.map { .menuColor($0.rawValue) })
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
-            case _ where upcoming.contains(feature):
-                #expect(release == .next, "\(feature)")
+            case _ where menuGroups.contains(feature):
+                #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 37)), "\(feature)")
             case _ where panel.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 35)), "\(feature)")
             case _ where groups.contains(feature):
@@ -196,8 +196,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.keys.allSatisfy(upcoming.contains),
-                "nothing but the menu groups and a feed's earlier entries is waiting for a release")
+        #expect(!ContractFeatures.registry.values.contains(.next), "nothing is waiting for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

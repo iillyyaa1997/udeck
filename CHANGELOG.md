@@ -8,6 +8,23 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.37] — 2026-11-28
+
+- **A chat stays where you read**: scrolled up while the agent writes, what
+  you read no longer moves; back at the bottom it follows the newest again.
+- **Another chat opens at its newest message** — it showed an empty, black
+  stretch until scrolled.
+- **Earlier messages come as you scroll up**: a plugin may send only the
+  newest and say how many it holds back — «Выше ещё N записей» — and uDeck
+  asks for them at the top.
+- **«/» after text** opens the suggestions that work there: Agents' skills,
+  named in the middle of a message. Commands stay first-only.
+- For plugins: a menu's groups under headings of their own — a badge in a
+  colour, a count, a mark, a plain «＋», a right-click menu, options dropped
+  on them — and right-click menus on options; the `drop` and `feed` events.
+- Agents (installed separately) sends a long chat in pages: the newest 60,
+  earlier ones as you scroll up, at most 300.
+
 ## [0.9.36] — 2026-11-28
 
 - **A panel row's choices open in a box of their own**: indented under the

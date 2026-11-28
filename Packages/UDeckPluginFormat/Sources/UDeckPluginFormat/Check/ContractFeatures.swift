@@ -151,8 +151,9 @@ public enum ContractFeatures {
     /// feed's tables are the docs'), nor 0.9.28 to 0.9.31; 0.9.32 brings
     /// settings in groups with a preview, a badge's details and a meter's parts;
     /// 0.9.33 and 0.9.34 change nothing in it; 0.9.35 brings a picker's panel;
-    /// 0.9.36 changes nothing in it.
-    static let reviewedAt = "0.9.36"
+    /// 0.9.36 changes nothing in it; 0.9.37 brings a menu's group headings,
+    /// right-click menus and drops, and a feed's earlier entries.
+    static let reviewedAt = "0.9.37"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -270,16 +271,17 @@ public enum ContractFeatures {
         add(panelRelease, [.barIcon("browser")])
 
         // A menu's groups under headings of their own — a badge, a count, a
-        // mark, a button and a right-click menu — and an option's right-click
-        // menu; an option's button says what it does: the release after 0.9.36.
-        add(.next, [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
+        // mark, a button, a right-click menu, options dropped on it — and an
+        // option's right-click menu; an option's button says what it does;
+        // a feed that holds earlier entries back, sent when scrolled to its
+        // top (the `feed` and `drop` events are the docs'): 0.9.37.
+        let menuGroupsRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 37))
+        add(menuGroupsRelease, [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
                     .rowField(row: "menu.options.button", field: "note")])
-        add(.next, MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) })
-        add(.next, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
-        add(.next, MenuColor.allCases.map { .menuColor($0.rawValue) })
-        // A feed that holds earlier entries back, sent when scrolled to its
-        // top (the `feed` event is the docs'): the release after 0.9.36.
-        add(.next, [.rowField(row: "feed", field: "before")])
+        add(menuGroupsRelease, MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) })
+        add(menuGroupsRelease, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
+        add(menuGroupsRelease, MenuColor.allCases.map { .menuColor($0.rawValue) })
+        add(menuGroupsRelease, [.rowField(row: "feed", field: "before")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
