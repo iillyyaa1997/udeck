@@ -79,8 +79,12 @@ struct PluginSettingsView<After: View>: View {
                 }
             }
         }
-        .onAppear(perform: announce)
+        .onAppear {
+            takeRequest()
+            announce()
+        }
         .onChange(of: current) { announce() }
+        .onChange(of: model.requestedSettingGroup) { takeRequest() }
         .onDisappear { model.showSettingsPreview(manifest.id, group: nil) }
     }
 
@@ -90,6 +94,13 @@ struct PluginSettingsView<After: View>: View {
     private var pinned: CGFloat {
         guard layout.beside(placed.width, trailing: Self.sampleWidth) else { return 0 }
         return min(max(0, 12 - placed.minY), max(0, placed.height - sampleHeight))
+    }
+
+    /// The group a card's link asked for, chosen — and the request gone.
+    private func takeRequest() {
+        guard let request = model.requestedSettingGroup, request.plugin == manifest.id else { return }
+        model.requestedSettingGroup = nil
+        if tabs.contains(where: { $0.id == request.group }) { chosen = request.group }
     }
 
     private func announce() {

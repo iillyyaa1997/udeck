@@ -240,6 +240,10 @@ public enum Phrase: Sendable, Equatable {
     case pluginMoreActions
     /// A tile's button that opens the plugin's page.
     case pluginOpenPage
+    /// A picker's panel: the link to the plugin's own settings, and its pins.
+    case menuPanelDefaults
+    case menuPanelPin
+    case menuPanelUnpin
     /// Above the card a plugin draws beside a group of its settings.
     case pluginSettingsPreview
     /// Where that card is while the plugin is not running.

@@ -69,6 +69,9 @@ public struct CardLimits: Sendable, Equatable {
     static let barItems = 16
     static let menuOptions = 100
     static let pickers = 4
+    /// Rows of a picker's panel.
+    static let panelRows = 16
+    static let marks = 4
     /// A badge's shorter forms.
     static let badgeForms = 4
     /// The rows a badge shows when clicked, and a meter's parts.
@@ -111,8 +114,18 @@ extension Card {
         }
 
         func menu(_ menu: CardMenu) -> CardMenu {
-            CardMenu(id: menu.id, text: trim(menu.text), icon: menu.icon, options: options(menu.options),
-                     selected: menu.selected, note: menu.note.map(trim))
+            trimMenu(menu, nested: false)
+        }
+
+        func trimMenu(_ menu: CardMenu, nested: Bool) -> CardMenu {
+            if (menu.panel?.count ?? 0) > CardLimits.panelRows || (menu.marks?.count ?? 0) > CardLimits.marks { cut = true }
+            // One level: a row's own panel is not drawn, and goes.
+            if nested, menu.panel != nil { cut = true }
+            return CardMenu(id: menu.id, text: trim(menu.text), icon: menu.icon, options: options(menu.options),
+                            selected: menu.selected, note: menu.note.map(trim),
+                            panel: nested ? nil : menu.panel.map { $0.prefix(CardLimits.panelRows).map { trimMenu($0, nested: true) } },
+                            style: menu.style, pin: menu.pin, marks: menu.marks.map { Array($0.prefix(CardLimits.marks)) },
+                            settings: menu.settings)
         }
 
         var trimmed = self

@@ -22,6 +22,8 @@ public enum CardTone: String, Codable, Sendable, CaseIterable {
 public enum BarIcon: String, Codable, Sendable, CaseIterable {
     case plus, history, folder, model, effort, account, gear
     case run, wait, done, idle, info
+    /// A web browser the agent drives (uDeck 0.9.34).
+    case browser
 }
 
 /// A small button at the end of a menu's option (uDeck 0.9.14): a click
@@ -89,11 +91,33 @@ public struct CardMenu: Codable, Equatable, Sendable {
     public var selected: String?
     /// One line under the options: what choosing does.
     public var note: String?
+    /// A field's picker whose click opens a panel of settings rather than a
+    /// list (uDeck 0.9.34): each row a menu of its own — its options opening
+    /// under it, as `levels` or as a `switch` — choosing in one sending
+    /// `choose` with the row's id as the menu's. One level: a row's own
+    /// `panel` is not drawn.
+    public var panel: [CardMenu]?
+    /// How a row of a panel is drawn (uDeck 0.9.34).
+    public var style: MenuStyle?
+    /// A row of a panel that can be pinned beside the panel's picker as a
+    /// picker of its own: whether it is (uDeck 0.9.34). A click on the pin
+    /// sends `press` with `pin:<the row's id>`; the plugin then lists the
+    /// menu among the field's pickers, or no longer does.
+    public var pin: Bool?
+    /// Small icons after the picker's text: what is on (uDeck 0.9.34).
+    public var marks: [BarIcon]?
+    /// A link at the panel's foot to the plugin's own settings, in uDeck's
+    /// Settings: the id of the group of settings to show, empty for the
+    /// first (uDeck 0.9.34).
+    public var settings: String?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case id, text, icon, options, selected, note }
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case id, text, icon, options, selected, note, panel, style, pin, marks, settings
+    }
 
     public init(id: String, text: String, icon: BarIcon? = nil, options: [MenuOption], selected: String? = nil,
-                note: String? = nil)
+                note: String? = nil, panel: [CardMenu]? = nil, style: MenuStyle? = nil, pin: Bool? = nil,
+                marks: [BarIcon]? = nil, settings: String? = nil)
     {
         self.id = id
         self.text = text
@@ -101,7 +125,37 @@ public struct CardMenu: Codable, Equatable, Sendable {
         self.options = options
         self.selected = selected
         self.note = note
+        self.panel = panel
+        self.style = style
+        self.pin = pin
+        self.marks = marks
+        self.settings = settings
     }
+
+    /// A picker with a panel need not list options of its own.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        text = try container.decode(String.self, forKey: .text)
+        icon = try container.decodeIfPresent(BarIcon.self, forKey: .icon)
+        panel = try container.decodeIfPresent([CardMenu].self, forKey: .panel)
+        options = try panel == nil ? container.decode([MenuOption].self, forKey: .options)
+            : container.decodeIfPresent([MenuOption].self, forKey: .options) ?? []
+        selected = try container.decodeIfPresent(String.self, forKey: .selected)
+        note = try container.decodeIfPresent(String.self, forKey: .note)
+        style = try container.decodeIfPresent(MenuStyle.self, forKey: .style)
+        pin = try container.decodeIfPresent(Bool.self, forKey: .pin)
+        marks = try container.decodeIfPresent([BarIcon].self, forKey: .marks)
+        settings = try container.decodeIfPresent(String.self, forKey: .settings)
+    }
+}
+
+/// How a row of a picker's panel is drawn (uDeck 0.9.34).
+public enum MenuStyle: String, Codable, Sendable, CaseIterable {
+    /// Its options side by side, one chosen: an effort's levels.
+    case levels
+    /// Two options, the first meaning on: a switch; a click chooses the other.
+    case `switch`
 }
 
 /// The bar's name for what it is about, with a dot of its tone.

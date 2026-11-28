@@ -26,6 +26,8 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
     case actionField(String)
     case tone(String)
     case barIcon(String)
+    /// How a row of a picker's panel is drawn: `levels`, `switch`.
+    case menuStyle(String)
 
     // What a producer is handed, and what a card's action is.
     case environment(String)
@@ -53,6 +55,7 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
         case .actionField(let name): "the action field \"\(name)\""
         case .tone(let tone): "the tone \"\(tone)\""
         case .barIcon(let icon): "the bar icon \"\(icon)\""
+        case .menuStyle(let style): "the menu style \"\(style)\""
         case .environment(let name): "the environment variable \(name)"
         case .actionEnvironment(let name): "the environment variable \(name) in a card's action"
         }
@@ -254,6 +257,13 @@ public enum ContractFeatures {
         add(groupsRelease, [.rowField(row: "bar.badge", field: "details"), .rowField(row: "meter", field: "parts")])
         add(groupsRelease, MeterPart.CodingKeys.allCases.map { .rowField(row: "meter.parts", field: $0.stringValue) })
 
+        // A field's picker opening a panel of settings — rows as lists,
+        // levels or switches, pins, marks, a link to the plugin's settings —
+        // and the browser's icon: the next release.
+        add(.next, ["panel", "style", "pin", "marks", "settings"].map { .rowField(row: "menu", field: $0) })
+        add(.next, MenuStyle.allCases.map { .menuStyle($0.rawValue) })
+        add(.next, [.barIcon("browser")])
+
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })
@@ -383,9 +393,15 @@ public enum ContractFeatures {
                 for item in (suggest?.first("items")?.array ?? []) + (found?.first("items")?.array ?? []) {
                     for field in present(item.object) { used.insert(.rowField(row: "input.suggest.items", field: field)) }
                 }
-                for picker in body?.object?.first("pickers")?.array ?? [] {
+                // A picker, and the rows of its panel: menus too.
+                let pickers = body?.object?.first("pickers")?.array ?? []
+                for picker in pickers + pickers.flatMap({ $0.object?.first("panel")?.array ?? [] }) {
                     for field in present(picker.object) { used.insert(.rowField(row: "menu", field: field)) }
                     if let icon = picker.object?.first("icon")?.string { used.insert(.barIcon(icon)) }
+                    for mark in picker.object?.first("marks")?.array ?? [] {
+                        if let icon = mark.string { used.insert(.barIcon(icon)) }
+                    }
+                    if let style = picker.object?.first("style")?.string { used.insert(.menuStyle(style)) }
                     for option in picker.object?.first("options")?.array ?? [] {
                         for field in present(option.object) { used.insert(.rowField(row: "menu.options", field: field)) }
                         for field in present(option.object?.first("button")?.object) {

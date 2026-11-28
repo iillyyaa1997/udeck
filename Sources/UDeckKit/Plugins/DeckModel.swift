@@ -22,6 +22,13 @@ public final class DeckModel {
     /// The settings group Settings shows with its preview now: asked again
     /// after each change of a setting of that plugin.
     @ObservationIgnored var previewShown: (plugin: PluginIdentifier, group: String)?
+    /// A group of a plugin's settings asked for from its card (a picker's
+    /// panel's link, 0.9.35): the plugin's page opens on it, and takes it.
+    public struct SettingGroupRequest: Equatable, Sendable {
+        public var plugin: PluginIdentifier
+        public var group: String
+    }
+    public var requestedSettingGroup: SettingGroupRequest?
     /// The card a resident plugin printed for one of its places by name
     /// (`CardPlace.view`): what that window, or that place apart, shows
     /// instead of the plugin's card.

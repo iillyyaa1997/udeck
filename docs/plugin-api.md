@@ -637,6 +637,33 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   `choose`, and the menu stays open. An older uDeck draws the option without it.
 * `input` with `pickers` is drawn as a panel: the text on top, the menus under
   it beside Stop and Send. While there is a `stop`, a spinner turns beside it.
+* **A picker with a `panel`** (the release after 0.9.34) opens a panel of
+  settings rather than a list: each row of `panel` is a menu of its own,
+  named by its `text` and showing the text of its `selected` option, drawn by
+  its `style` — none: the value, whose `options` open under the row; `levels`:
+  the options side by side, one chosen; `switch`: two options, the first
+  meaning on, a click choosing the other. Choosing in a row sends `choose`
+  with the row's `id` as the menu's, as a picker of its own would. A row with
+  `pin` (`true` or `false`) has a pin: a click sends `press` with
+  `pin:<the row's id>`, and the plugin decides — listing that menu among the
+  `pickers`, beside the panel's, or no longer. The picker's `marks`, up to
+  four bar icons, are drawn after its text: what is on. With `settings` — the
+  id of one of the plugin's `settingGroups`, or empty for its first — the
+  panel ends with a link that opens uDeck's Settings on the plugin's page, on
+  that group: where its defaults are. One level: a row's own `panel` is not
+  drawn. A picker with a panel needs no `options`. An older uDeck draws it as
+  a plain picker with no options, so give it the panel's most-used rows as
+  pickers of their own when `minUDeck` allows an older one.
+
+  ```json
+  { "id": "panel", "text": "Opus 5.5 · very high", "marks": ["browser"], "settings": "",
+    "note": "The effort and Chrome: the session continues with them",
+    "panel": [
+      { "id": "model", "text": "Model", "pin": false, "selected": "opus",
+        "options": [ { "id": "opus", "text": "Opus 5.5" }, { "id": "sonnet", "text": "Sonnet 5.5" } ] },
+      { "id": "chrome", "text": "Chrome", "icon": "browser", "style": "switch", "selected": "on",
+        "options": [ { "id": "on", "text": "on" }, { "id": "off", "text": "off" } ] } ] }
+  ```
 * A row that takes input keeps its identity from one card to the next by its
   `id`, so what is typed in a field stays when rows appear above it.
 * A `feed` entry may carry `name` — a `tool` entry's operation, short, such as
@@ -659,7 +686,8 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   open: uDeck sends `link` with it.
 * Tones are `run`, `wait`, `idle`, `ok`, `warn`, `crit` and `info`; bar icons
   are `plus`, `history`, `folder`, `model`, `effort`, `account`, `gear`, `run`,
-  `wait`, `done`, `idle` and `info`. Both are closed sets, like the list icons.
+  `wait`, `done`, `idle` and `info`, and `browser` (the release after 0.9.34).
+  Both are closed sets, like the list icons.
 
 Say `"minUDeck": "0.9.4"` when the card uses them.
 
@@ -1120,6 +1148,8 @@ them out. So a card is also bounded by what it asks uDeck to draw:
 | Items in a `bar` | 16 |
 | Options in one menu | 100 |
 | `pickers` in an `input` | 4 |
+| Rows in a picker's `panel` | 16 |
+| `marks` of a picker | 4 |
 
 "Any single piece of text" is every string uDeck draws, an action's `label` and
 `confirm` and each word of its `run` included. A card is a card, not a control

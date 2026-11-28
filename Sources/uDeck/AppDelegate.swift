@@ -175,6 +175,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             settings.show(after: controller.closeForAWindowOfUDeck())
         }
+        controller.shell.onOpenPluginSettings = { [weak self] id, group in
+            guard let self else { return }
+            settings.showPlugin(id, group: group, after: controller.closeForAWindowOfUDeck())
+        }
         // A notification about an update speaks uDeck's language, and a click
         // on it opens the updates in Settings → General.
         updater.notifier.strings = { [model] in model.strings }

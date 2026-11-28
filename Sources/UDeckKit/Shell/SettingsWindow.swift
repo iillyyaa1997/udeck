@@ -206,6 +206,19 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         show(after: handover)
     }
 
+    /// Opens the window on a plugin's own page, on the group of its settings
+    /// asked for — what a picker's panel's link to the plugin's settings
+    /// opens (`CardMenu.settings`, 0.9.35).
+    public func showPlugin(_ id: PluginIdentifier, group: String, after handover: SettingsHandover? = nil) {
+        if let folder = model.plugins.first(where: { $0.manifest?.id == id })?.folderName {
+            navigation.section = .plugins
+            navigation.pluginPage = folder
+            navigation.selectedPlugin = folder
+            model.requestedSettingGroup = DeckModel.SettingGroupRequest(plugin: id, group: group)
+        }
+        show(after: handover)
+    }
+
     private func present(_ handover: SettingsHandover?) {
         let wasShown = isShown
         applyAppearance()

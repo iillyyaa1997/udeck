@@ -245,7 +245,8 @@ struct CardBodyView: View {
             AskRowView(ask: ask, theme: theme, send: send)
         case .input(let input):
             InputRowView(input: input, theme: theme, send: send,
-                         draftKey: (windowID?.uuidString ?? "") + "/" + pluginID.rawValue)
+                         draftKey: (windowID?.uuidString ?? "") + "/" + pluginID.rawValue,
+                         openSettings: { [pluginID, shell] group in shell.onOpenPluginSettings(pluginID, group) })
         case .bar(let bar):
             BarRowView(bar: bar, theme: theme, send: send) { rows in
                 AnyView(VStack(alignment: .leading, spacing: theme.rowSpacing) {

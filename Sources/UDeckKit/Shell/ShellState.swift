@@ -114,6 +114,9 @@ public final class ShellState {
     public var onToggleFullscreen: () -> Void = {}
     public var onCollapse: () -> Void = {}
     public var onOpenSettings: () -> Void = {}
+    /// A plugin's own settings, on a group of them (a picker's panel's link,
+    /// `CardMenu.settings`): Settings opened on the plugin's page.
+    public var onOpenPluginSettings: (PluginIdentifier, String) -> Void = { _, _ in }
 
     public init() {}
 }

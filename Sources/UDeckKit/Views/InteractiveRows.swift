@@ -473,6 +473,8 @@ struct InputRowView: View {
     let send: (ResidentEvent) -> Void
     /// Whose field this is — the card's window and the row — for `Drafts`.
     var draftKey: String = ""
+    /// The plugin's own settings, on a group: a picker's panel's link.
+    var openSettings: ((String) -> Void)? = nil
     @Environment(\.strings) private var strings
 
     /// What is typed here, kept outside the view (`Drafts`).
@@ -797,7 +799,7 @@ struct InputRowView: View {
                 if takesFiles { attachButton }
                 suggestButton
                 ForEach(Array(pickers.enumerated()), id: \.offset) { index, picker in
-                    MenuPill(menu: picker, row: input.id, theme: theme, send: send)
+                    MenuPill(menu: picker, row: input.id, theme: theme, send: send, openSettings: openSettings)
                         .layoutPriority(Double(-index))
                 }
                 Spacer(minLength: 4)
@@ -992,6 +994,7 @@ enum BarStyle {
         case .done: "checkmark"
         case .idle: "moon"
         case .info: "info.circle"
+        case .browser: "globe"
         }
     }
 
@@ -1160,9 +1163,46 @@ struct MenuPill: View {
     let theme: DeckTheme
     let send: (ResidentEvent) -> Void
     var plain = false
+    /// The plugin's own settings, on a group: the link at a panel's foot.
+    var openSettings: ((String) -> Void)? = nil
     @State private var open = false
 
     var body: some View {
+        if let panel = menu.panel, !panel.isEmpty {
+            panelPill(panel)
+        } else {
+            listPill
+        }
+    }
+
+    /// A picker opening a panel of settings (0.9.35): its text, the marks of
+    /// what is on, and the panel.
+    private func panelPill(_ panel: [CardMenu]) -> some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: 5) {
+                if let icon = menu.icon { BarStyle.icon(icon) }
+                if !menu.text.isEmpty { Text(menu.text).lineLimit(1).truncationMode(.tail) }
+                ForEach(Array((menu.marks ?? []).enumerated()), id: \.offset) { _, mark in BarStyle.icon(mark) }
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+            }
+            .font(theme.smallFont)
+            .foregroundStyle(theme.text)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(open ? theme.selection : theme.subtleFill))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("row.menu.\(menu.id)")
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            MenuPanel(menu: menu, rows: panel, row: row, theme: theme, send: send) { group in
+                open = false
+                openSettings?(group)
+            }
+        }
+    }
+
+    private var listPill: some View {
         Button { open.toggle() } label: {
             HStack(spacing: 5) {
                 if let icon = menu.icon { BarStyle.icon(icon) }
@@ -1185,6 +1225,139 @@ struct MenuPill: View {
                 send(.choose(row: row, menu: menu.id, option: option))
             }
         }
+    }
+}
+
+/// A picker's panel (0.9.35): each row a setting — a list opening under it,
+/// levels side by side, or a switch — with a pin where it can stand beside
+/// the panel's picker on its own, and at the foot what choosing does and the
+/// link to the plugin's own settings. One level: a row's own panel is not
+/// drawn.
+struct MenuPanel: View {
+    let menu: CardMenu
+    let rows: [CardMenu]
+    let row: String
+    let theme: DeckTheme
+    let send: (ResidentEvent) -> Void
+    let openSettings: (String) -> Void
+    @Environment(\.strings) private var strings
+    /// The row whose list is open under it.
+    @State private var expanded: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !menu.text.isEmpty {
+                Text(menu.text)
+                    .font(theme.smallFont.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 4)
+            }
+            ForEach(rows, id: \.id) { item in
+                line(item)
+            }
+            let note = menu.note.flatMap { $0.isEmpty ? nil : $0 }
+            if note != nil || menu.settings != nil {
+                Divider().padding(.vertical, 4)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let note {
+                        Text(note).font(theme.smallFont).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 6)
+                    if let group = menu.settings {
+                        Button { openSettings(group) } label: {
+                            Label(strings(.menuPanelDefaults), systemImage: "gearshape").font(theme.smallFont)
+                        }
+                        .buttonStyle(.link)
+                        .accessibilityIdentifier("row.menu.\(menu.id).settings")
+                    }
+                }
+                .padding(.horizontal, 8).padding(.bottom, 2)
+            }
+        }
+        .padding(6)
+        .frame(width: 360)
+        .accessibilityIdentifier("row.menu.\(menu.id).panel")
+        .onDisappear { PopoverPresence.closedAt = ProcessInfo.processInfo.systemUptime }
+    }
+
+    @ViewBuilder
+    private func line(_ item: CardMenu) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                label(item)
+                Spacer(minLength: 8)
+                switch item.style {
+                case .levels?:
+                    Picker("", selection: Binding(
+                        get: { item.selected ?? "" },
+                        set: { send(.choose(row: row, menu: item.id, option: $0)) }
+                    )) {
+                        ForEach(item.options, id: \.id) { option in Text(option.text).tag(option.id) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .fixedSize()
+                    .accessibilityIdentifier("row.menu.\(item.id)")
+                case .switch?:
+                    Toggle("", isOn: Binding(
+                        get: { item.selected != nil && item.selected == item.options.first?.id },
+                        set: { on in
+                            guard item.options.count >= 2 else { return }
+                            send(.choose(row: row, menu: item.id, option: on ? item.options[0].id : item.options[1].id))
+                        }
+                    ))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .controlSize(.mini)
+                    .accessibilityIdentifier("row.menu.\(item.id)")
+                case nil:
+                    Button { expanded = expanded == item.id ? nil : item.id } label: {
+                        HStack(spacing: 4) {
+                            Text(item.options.first { $0.id == item.selected }?.text ?? "")
+                                .lineLimit(1).truncationMode(.tail)
+                            Image(systemName: expanded == item.id ? "chevron.up" : "chevron.right")
+                                .font(.system(size: 9, weight: .semibold))
+                        }
+                        .font(theme.smallFont)
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("row.menu.\(item.id)")
+                }
+                if let pinned = item.pin {
+                    Button { send(.press(id: "pin:" + item.id)) } label: {
+                        Image(systemName: pinned ? "pin.fill" : "pin")
+                            .font(.system(size: 10))
+                            .foregroundStyle(pinned ? Color.accentColor : theme.muted)
+                            .frame(width: 18, height: 18)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(strings(pinned ? .menuPanelUnpin : .menuPanelPin))
+                    .accessibilityIdentifier("row.menu.\(item.id).pin")
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            if item.style == nil, expanded == item.id {
+                OptionList(options: item.options, selected: item.selected, note: item.note, prefix: "row.menu.\(item.id)",
+                           theme: theme, press: { send(.press(id: $0)) }) { option in
+                    expanded = nil
+                    send(.choose(row: row, menu: item.id, option: option))
+                }
+                .padding(.leading, 12)
+            }
+        }
+    }
+
+    private func label(_ item: CardMenu) -> some View {
+        HStack(spacing: 6) {
+            if let icon = item.icon { BarStyle.icon(icon) }
+            Text(item.text).lineLimit(1)
+        }
+        .font(.system(size: 13))
     }
 }
 
