@@ -14,6 +14,14 @@ public enum FeedLayout {
             case .tools(let entries): "tools-" + (entries.first?.id ?? "")
             }
         }
+
+        /// The entries it draws.
+        public var entries: [FeedEntry] {
+            switch self {
+            case .entry(let entry): [entry]
+            case .tools(let entries): entries
+            }
+        }
     }
 
     public static func items(_ entries: [FeedEntry]) -> [Item] {

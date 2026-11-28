@@ -223,13 +223,19 @@ extension Card {
                 // The newest are what matters; an answer may be long, so its
                 // own bound is far above a label's.
                 if entries.count > CardLimits.feedEntries { cut = true }
-                return .feed(entries.suffix(CardLimits.feedEntries).map {
+                // The ones left out come before the first kept, for a plugin
+                // that says how many it holds back (0.9.37).
+                let dropped = max(0, entries.count - CardLimits.feedEntries)
+                let held = entries.first?.before.map { max(0, $0) + dropped }
+                var kept = entries.suffix(CardLimits.feedEntries).map {
                     if ($0.files?.count ?? 0) > CardLimits.feedFiles { cut = true }
                     return FeedEntry(id: $0.id, role: $0.role, text: long($0.text), detail: $0.detail.map(long),
                                      streaming: $0.streaming, error: $0.error, name: $0.name.map(trim),
                                      label: $0.label.map(trim),
                                      files: $0.files.map { Array($0.prefix(CardLimits.feedFiles).map(trim)) })
-                })
+                }
+                if !kept.isEmpty { kept[0].before = held }
+                return .feed(kept)
 
             case .ask(let ask):
                 if ask.buttons.count > limits.actions { cut = true }

@@ -452,6 +452,17 @@ def play(text, pictures):
         # An answer with what a feed draws besides text (uDeck 0.9.27): a table, code, a quote, a rule, a path.
         say(RICH)
         return take_waiting()
+    if "[long " in text:
+        # A long answer (11-28): «[long 40]» — paragraphs, each followed by a read, for a feed to scroll through
+        # while it is written.
+        count = int(text.split("[long ", 1)[1].split("]", 1)[0])
+        for index in range(count):
+            say("Paragraph %d of %d: words enough to take two lines in a card, so that the feed has height to it "
+                "and something to read above the newest entry." % (index + 1, count))
+            tool_id = "toolu_l%d_%d" % (n, index)
+            tool_call(tool_id, "Read", {"file_path": "/tmp/notes-%d.md" % index})
+            tool_result(tool_id, "line one\nline two")
+        return take_waiting()
     if "question" in text.lower() or "вопрос" in text.lower():
         tool_id = "toolu_q%d" % n
         questions = [{"question": "Which colour should the badge be?", "header": "Colour", "multiSelect": False,

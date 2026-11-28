@@ -234,12 +234,20 @@ public struct FeedEntry: Codable, Equatable, Sendable {
     /// pictures drawn above it — one larger — any other file as its icon and
     /// name; a click opens them in Quick Look.
     public var files: [String]?
+    /// On the first entry the plugin sends (uDeck 0.9.37): how many come
+    /// before it that it holds back. Scrolled to the top, the feed asks for
+    /// them with the `feed` event.
+    public var before: Int?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case id, role, text, detail, streaming, error, name, label, files }
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case id, role, text, detail, streaming, error, name, label, files, before
+    }
 
     public init(id: String, role: Role, text: String, detail: String? = nil, streaming: Bool? = nil,
-                error: Bool? = nil, name: String? = nil, label: String? = nil, files: [String]? = nil)
+                error: Bool? = nil, name: String? = nil, label: String? = nil, files: [String]? = nil,
+                before: Int? = nil)
     {
+        self.before = before
         self.files = files
         self.id = id
         self.role = role

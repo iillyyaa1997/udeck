@@ -864,6 +864,8 @@ public enum Phrase: Sendable, Equatable {
     /// one is doing.
     case feedActions(count: Int)
     case feedActionRunning
+    /// The line at a feed's top while earlier entries are held back (0.9.37).
+    case feedEarlier(count: Int)
     case feedActionFailed
     /// A code block's Copy, and what it says once it has copied.
     case feedCopy

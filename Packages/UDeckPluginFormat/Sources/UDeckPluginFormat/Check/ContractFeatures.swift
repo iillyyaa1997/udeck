@@ -277,6 +277,9 @@ public enum ContractFeatures {
         add(.next, MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) })
         add(.next, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
         add(.next, MenuColor.allCases.map { .menuColor($0.rawValue) })
+        // A feed that holds earlier entries back, sent when scrolled to its
+        // top (the `feed` event is the docs'): the release after 0.9.36.
+        add(.next, [.rowField(row: "feed", field: "before")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

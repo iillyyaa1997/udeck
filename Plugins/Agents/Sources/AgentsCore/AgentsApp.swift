@@ -19,6 +19,9 @@ public final class AgentsApp {
         public var kind = "card"
         /// The session whose ✕ was pressed here: the card asks first.
         public var confirmingClose: UUID?
+        /// While the person reads its feed above the newest entries: the
+        /// session, and the index of the first entry sent (uDeck 0.9.37).
+        public var feedFrom: (session: UUID, start: Int)?
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -194,6 +197,10 @@ public final class AgentsApp {
             // Changed in Settings while Agents runs (uDeck 0.9.32).
             settingsTold = event["settings"]
             updateKeepAwake()
+        case "feed":
+            // Scrolled away from the newest, to the top, or back (uDeck 0.9.37).
+            feedScrolled(at: event["at"]?.string ?? "", first: event["id"]?.string)
+            return
         case "preview":
             // Settings shows a group of them with what it does beside it.
             if let group = event["id"]?.string, let card = AgentsPreview.card(group, self) {

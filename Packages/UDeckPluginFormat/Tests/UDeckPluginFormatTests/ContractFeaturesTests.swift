@@ -157,7 +157,7 @@ struct ContractFeaturesTests {
         // menus, an option button's note.
         let upcoming: Set<ContractFeature> = Set(
             [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
-             .rowField(row: "menu.options.button", field: "note")]
+             .rowField(row: "menu.options.button", field: "note"), .rowField(row: "feed", field: "before")]
                 + MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) }
                 + MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) }
                 + MenuColor.allCases.map { .menuColor($0.rawValue) })
@@ -197,7 +197,7 @@ struct ContractFeaturesTests {
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
         #expect(ContractFeatures.registry.filter { $0.value == .next }.keys.allSatisfy(upcoming.contains),
-                "nothing but the menu groups is waiting for a release")
+                "nothing but the menu groups and a feed's earlier entries is waiting for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

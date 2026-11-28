@@ -757,6 +757,12 @@ struct Russian: Vocabulary {
             default: "\(count) действий"
             }
         case .feedActionRunning: "работает"
+        case .feedEarlier(let count):
+            switch count % 10 {
+            case 1 where count % 100 != 11: "Выше ещё \(count) запись"
+            case 2...4 where !(12...14).contains(count % 100): "Выше ещё \(count) записи"
+            default: "Выше ещё \(count) записей"
+            }
         case .feedActionFailed: "ошибка"
         case .feedCopy: "копировать"
         case .feedCopied: "скопировано"

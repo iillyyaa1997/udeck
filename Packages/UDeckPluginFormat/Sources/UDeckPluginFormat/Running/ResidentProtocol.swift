@@ -208,6 +208,11 @@ public enum ResidentEvent: Equatable, Sendable {
     /// a `preview` card. Asked again after every change of a setting, right
     /// after the `settings` event that says it (0.9.32).
     case preview(group: String)
+    /// The person scrolled a feed (0.9.37): to its top — `first`, the first
+    /// entry drawn, says `before` that some come before it: send them — away
+    /// from its newest entry — keep what is drawn where it is, adding new
+    /// entries after it without dropping any — or back to the newest.
+    case feed(at: FeedEdge, first: String?)
 
     /// Which place an event is about, and what uDeck knows of it.
     public struct About: Equatable, Sendable {
@@ -225,6 +230,11 @@ public enum ResidentEvent: Equatable, Sendable {
             self.place = place
             self.keep = keep
         }
+    }
+
+    /// Where a feed was scrolled to (0.9.37).
+    public enum FeedEdge: String, Sendable, CaseIterable {
+        case top, middle, bottom
     }
 
     private struct Wire: Encodable {
@@ -246,6 +256,7 @@ public enum ResidentEvent: Equatable, Sendable {
         var files: [String]?
         var keys: [String]?
         var settings: [String: SettingValue]?
+        var at: String?
     }
 
     /// The event as one line for the plugin's stdin.
@@ -278,6 +289,9 @@ public enum ResidentEvent: Equatable, Sendable {
             wire.settings = values
         case .preview(let group):
             wire = Wire(event: "preview", id: group)
+        case .feed(let at, let first):
+            wire = Wire(event: "feed", id: first)
+            wire.at = at.rawValue
         }
         if let place {
             wire.view = place.view

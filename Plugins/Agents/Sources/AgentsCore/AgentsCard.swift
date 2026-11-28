@@ -167,13 +167,22 @@ enum AgentsCard {
         var rows: [JSONValue] = compact(app) ? [] : [status(session, app)] + contextRows(session, app) + app.keepAwakeRows()
         // The card is sent whole on every change, five times a second while
         // words stream in, and uDeck lays all of it out: the newest entries
-        // only, and no entry longer than a screenful.
-        let keep = app.size.rows <= 4 ? 30 : 60
-        rows.append(["feed": .array(session.feed.suffix(keep).map {
+        // only — more while the person reads above them (`feedStart`) — and
+        // no entry longer than a screenful.
+        let feed = session.feed
+        let start = app.feedStart(session, count: feed.count)
+        var entries = feed[start...].map {
             feedEntry($0.item, app, label: $0.label, files: $0.item.uuid.flatMap { session.files(of: $0) },
                       folder: session.folder, track: session.claude?.contextTrack,
                       window: session.claude?.context?.window)
-        })])
+        }
+        // How many come before, for uDeck to ask for on a scroll to the top (0.9.37).
+        let before = app.feedBefore(start, count: feed.count)
+        if before > 0, case .object(var first)? = entries.first {
+            first["before"] = .number(Double(before))
+            entries[0] = .object(first)
+        }
+        rows.append(["feed": .array(entries)])
         let held = app.heldBack[session.id] != nil
         if held { rows.append(["ask": heldRow(session, app)]) }
         if let closing = closeAsk(app) { rows.append(["ask": closing]) }

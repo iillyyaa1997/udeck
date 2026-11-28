@@ -231,7 +231,7 @@ struct CardBodyView: View {
         case .chips(let items):
             ChipsRowView(items: items, theme: theme, send: send)
         case .feed(let entries):
-            FeedRowView(entries: entries, theme: theme)
+            FeedRowView(entries: entries, theme: theme, send: send)
                 // A web page's link opens in the browser; any other — a file
                 // the plugin linked — is the plugin's to open (0.9.27).
                 .environment(\.openURL, OpenURLAction { url in

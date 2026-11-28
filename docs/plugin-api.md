@@ -336,6 +336,13 @@ What uDeck writes:
 * `preview` — Settings shows a group of your settings that asks for a
   preview: the group as `id`. Answer with `{"preview":{"group":…,"card":{…}}}`
   — see [Settings in groups](#settings-in-groups-with-a-preview).
+* `feed` — the person scrolled your `feed` (uDeck 0.9.37 and later), `at`:
+  `top` — to its top, and `id`, the first entry drawn, says `before` that
+  some come before it: send a page of them; `middle` — away from the newest
+  entry: keep the entries you send starting where they start, adding new ones
+  after them without dropping any above, or what is read moves under the
+  eyes; `bottom` — back at the newest: send the newest alone again. Told once
+  for each place they reach, and only of the person's scrolling.
 
 #### Each thing in a place of its own
 
@@ -709,6 +716,14 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   shows those as their text. A link to a web page opens in the browser; any
   other link — a `file:` one, say, with `#L12` for a line — is the plugin's to
   open: uDeck sends `link` with it.
+* A feed follows its newest entry while the person is at it, and stays where
+  they read once they scroll up (macOS 15 and later). A long conversation need
+  not be sent whole: give the first entry you send `before` — how many earlier
+  ones you hold back (uDeck 0.9.37 and later) — and the feed says so at its
+  top and asks for them with the `feed` event when it is scrolled there. Past
+  its limit of 300 entries uDeck keeps the newest and counts the ones it left
+  out in `before`. A feed whose entries are all new — another conversation
+  shown — starts again at its newest entry.
 * Tones are `run`, `wait`, `idle`, `ok`, `warn`, `crit` and `info`; bar icons
   are `plus`, `history`, `folder`, `model`, `effort`, `account`, `gear`, `run`,
   `wait`, `done`, `idle` and `info`, and `browser` (uDeck 0.9.35 and later).
