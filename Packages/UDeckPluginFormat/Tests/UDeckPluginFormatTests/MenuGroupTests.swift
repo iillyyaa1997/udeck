@@ -15,7 +15,7 @@ struct MenuGroupTests {
                     {"id":"nope","group":"broken"}]},
         {"id":"s:2","text":"Plugins","group":"uDeck"}],
       "groups":[
-        {"name":"Warren","badge":"Warren","color":"blue","count":true,"mark":"✦ Haiku",
+        {"name":"Warren","badge":"Warren","color":"blue","count":true,"mark":"✦ Haiku","drop":true,
          "button":{"id":"new:g1","label":"＋","note":"New chat in Warren"},
          "actions":[{"id":"new:g1","text":"New chat here"},{"id":"rename:g1","text":"Rename…"},
                     {"id":"color:g1:green","text":"Green","group":"Colour"},{"id":"drop:g1","text":"Dissolve","tone":"crit"}]},
@@ -39,6 +39,8 @@ struct MenuGroupTests {
         #expect(groups[0].button == MenuOptionButton(id: "new:g1", label: "＋", note: "New chat in Warren"))
         #expect(groups[0].actions?.map(\.id) == ["new:g1", "rename:g1", "color:g1:green", "drop:g1"])
         #expect(groups[0].actions?.last?.tone == .crit)
+        #expect(groups[0].drop == true)
+        #expect(groups[1].drop == nil)
         #expect(groups[1].color == nil, "an unknown colour")
         #expect(groups[1].button == nil, "a button with no id")
         let first = try #require(menu.options.first)
@@ -77,6 +79,17 @@ struct MenuGroupTests {
         #expect(!used.contains(.menuColor("magenta")), "not a colour of the contract")
         #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "groups")) == .next)
         #expect(ContractFeatures.release(of: .menuColor("teal")) == .next)
+    }
+
+    @Test("an option dropped on a group is told with the row, the menu, the option and the group")
+    func dropped() {
+        #expect(ResidentEvent.drop(row: "head", menu: "session", option: "s:1", group: "Warren").line
+                == #"{"event":"drop","id":"Warren","menu":"session","option":"s:1","row":"head"}"#)
+        let drawn = try? JSONDecoder().decode(Card.self, from: Data(card.utf8)).withinDrawingLimits()
+        guard case .bar(let bar)? = drawn?.rows.first, case .menu(let menu) = bar.items.first else {
+            Issue.record("no menu"); return
+        }
+        #expect(menu.groups?.first?.drop == true, "kept within limits")
     }
 
     @Test("a picker under a field may have them too")

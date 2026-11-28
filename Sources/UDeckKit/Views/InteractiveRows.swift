@@ -1070,7 +1070,8 @@ struct TitleMenu: View {
         .popover(isPresented: $open, arrowEdge: .bottom) {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
                        theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
-                       act: { open = false; send(.press(id: $0)) }) { option in
+                       act: { open = false; send(.press(id: $0)) },
+                       drop: { send(.drop(row: row, menu: menu.id, option: $0, group: $1)) }) { option in
                 open = false
                 send(.choose(row: row, menu: menu.id, option: option))
             }
@@ -1358,7 +1359,8 @@ struct MenuPill: View {
         .popover(isPresented: $open, arrowEdge: .bottom) {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
                        theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
-                       act: { open = false; send(.press(id: $0)) }) { option in
+                       act: { open = false; send(.press(id: $0)) },
+                       drop: { send(.drop(row: row, menu: menu.id, option: $0, group: $1)) }) { option in
                 open = false
                 send(.choose(row: row, menu: menu.id, option: option))
             }
@@ -1628,6 +1630,9 @@ struct OptionList: View {
     /// A heading's button or a right-click action (0.9.37): its id, sent as a
     /// press with the list closed. Nil where nothing could be sent.
     var act: ((String) -> Void)? = nil
+    /// An option dragged onto a group that takes it (`MenuGroup.drop`,
+    /// 0.9.37): the option's id and the group's name; the list stays open.
+    var drop: ((String, String) -> Void)? = nil
     let choose: (String) -> Void
 
     var body: some View {
@@ -1635,12 +1640,17 @@ struct OptionList: View {
             if let last = result.last, last.0 == option.group { result[result.count - 1].1.append(option) }
             else { result.append((option.group, [option])) }
         }
+        // Options may be dragged only where some group takes them.
+        let dragging = drop != nil && (headings ?? []).contains { $0.drop == true }
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    let heading = group.0.flatMap { title in headings?.first { $0.name == title } }
+                    let target = heading?.drop == true ? heading?.name : nil
                     if let title = group.0, !title.isEmpty {
-                        GroupHeading(title: title, heading: headings?.first { $0.name == title }, count: group.1.count,
+                        GroupHeading(title: title, heading: heading, count: group.1.count,
                                      prefix: prefix, theme: theme, act: act)
+                            .modifier(DropOnGroup(group: target, theme: theme, drop: drop))
                             .padding(.top, index == 0 ? 2 : 8).padding(.bottom, 2)
                     }
                     ForEach(group.1, id: \.id) { option in
@@ -1652,11 +1662,13 @@ struct OptionList: View {
                                         ActionsMenu(actions: actions, act: act)
                                     }
                                 }
+                                .modifier(DragOption(id: option.id, text: option.text, on: dragging))
                             if let button = option.button, let press {
                                 OptionButtonView(button: button, theme: theme) { press(button.id) }
                                     .accessibilityIdentifier("\(prefix).\(option.id).button")
                             }
                         }
+                        .modifier(DropOnGroup(group: target, theme: theme, drop: drop))
                     }
                 }
                 if let note, !note.isEmpty {
@@ -1718,6 +1730,48 @@ private struct GroupHeading: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("\(prefix).group.\(title)")
+    }
+}
+
+/// An option that can be dragged onto another group (0.9.37): its id goes
+/// with it, its text is what is seen moving.
+private struct DragOption: ViewModifier {
+    let id: String
+    let text: String
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.draggable(id) {
+                Text(text).font(.system(size: 13)).padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25)))
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// A group's heading or option an option may be dropped on (0.9.37): lit
+/// while one is over it.
+private struct DropOnGroup: ViewModifier {
+    let group: String?
+    let theme: DeckTheme
+    let drop: ((String, String) -> Void)?
+    @State private var over = false
+
+    func body(content: Content) -> some View {
+        if let group, let drop {
+            content
+                .background(RoundedRectangle(cornerRadius: 6).fill(over ? Color.accentColor.opacity(0.16) : Color.clear))
+                .dropDestination(for: String.self) { items, _ in
+                    guard let id = items.first else { return false }
+                    drop(id, group)
+                    return true
+                } isTargeted: { over = $0 }
+        } else {
+            content
+        }
     }
 }
 

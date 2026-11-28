@@ -336,6 +336,9 @@ What uDeck writes:
 * `preview` — Settings shows a group of your settings that asks for a
   preview: the group as `id`. Answer with `{"preview":{"group":…,"card":{…}}}`
   — see [Settings in groups](#settings-in-groups-with-a-preview).
+* `drop` — an option of a menu was dragged onto a group whose heading says
+  `drop` (uDeck 0.9.37 and later): the row's `id`, the menu's `id`, the
+  option's `id` and the group's name as `id`.
 * `feed` — the person scrolled your `feed` (uDeck 0.9.37 and later), `at`:
   `top` — to its top, and `id`, the first entry drawn, says `before` that
   some come before it: send a page of them; `middle` — away from the newest
@@ -654,9 +657,12 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   have `actions` too. An action — `{ "id": "rename:g1", "text": "Rename…" }` —
   sends `press` with its `id` and closes the menu; the ones with the same
   `group` go into a submenu of that name, where the first of them stands; one
-  with the tone `crit` is drawn red, after a line. An older uDeck draws the
-  headings as names and no right-click menus, so let everything an action
-  does be done some other way when `minUDeck` allows an older one.
+  with the tone `crit` is drawn red, after a line. A group with `drop` takes
+  the menu's options dragged onto its heading or its options: uDeck sends
+  `{"event":"drop","row":…,"menu":…,"option":…,"id":"<the group's name>"}`
+  and the menu stays open. An older uDeck draws the headings as names, with
+  no right-click menus and nothing to drag, so let everything an action or a
+  drop does be done some other way when `minUDeck` allows an older one.
 
   ```json
   { "id": "session", "text": "",

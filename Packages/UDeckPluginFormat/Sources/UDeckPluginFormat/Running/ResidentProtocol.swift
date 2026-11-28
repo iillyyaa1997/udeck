@@ -213,6 +213,9 @@ public enum ResidentEvent: Equatable, Sendable {
     /// from its newest entry — keep what is drawn where it is, adding new
     /// entries after it without dropping any — or back to the newest.
     case feed(at: FeedEdge, first: String?)
+    /// An option of a menu was dragged onto a group that takes it (0.9.37):
+    /// the row, the menu, the option and the group's name.
+    case drop(row: String, menu: String, option: String, group: String)
 
     /// Which place an event is about, and what uDeck knows of it.
     public struct About: Equatable, Sendable {
@@ -292,6 +295,8 @@ public enum ResidentEvent: Equatable, Sendable {
         case .feed(let at, let first):
             wire = Wire(event: "feed", id: first)
             wire.at = at.rawValue
+        case .drop(let row, let menu, let option, let group):
+            wire = Wire(event: "drop", id: group, row: row, menu: menu, option: option)
         }
         if let place {
             wire.view = place.view

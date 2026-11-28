@@ -87,11 +87,15 @@ public struct MenuGroup: Codable, Equatable, Sendable {
     public var button: MenuOptionButton?
     /// Its right-click menu.
     public var actions: [MenuAction]?
+    /// An option of the menu may be dragged onto it — its heading or one of
+    /// its options — and dropped: uDeck sends `drop` with the option and
+    /// this group's name; the menu stays open.
+    public var drop: Bool?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case name, badge, color, count, mark, button, actions }
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, badge, color, count, mark, button, actions, drop }
 
     public init(name: String, badge: String? = nil, color: MenuColor? = nil, count: Bool? = nil, mark: String? = nil,
-                button: MenuOptionButton? = nil, actions: [MenuAction]? = nil)
+                button: MenuOptionButton? = nil, actions: [MenuAction]? = nil, drop: Bool? = nil)
     {
         self.name = name
         self.badge = badge
@@ -100,6 +104,7 @@ public struct MenuGroup: Codable, Equatable, Sendable {
         self.mark = mark
         self.button = button
         self.actions = actions
+        self.drop = drop
     }
 
     /// A colour, button or action that is not one is left out, not the
@@ -112,7 +117,8 @@ public struct MenuGroup: Codable, Equatable, Sendable {
                   count: try c.decodeIfPresent(Bool.self, forKey: .count),
                   mark: try c.decodeIfPresent(String.self, forKey: .mark),
                   button: try? c.decodeIfPresent(MenuOptionButton.self, forKey: .button),
-                  actions: MenuAction.lenient(c, .actions))
+                  actions: MenuAction.lenient(c, .actions),
+                  drop: try c.decodeIfPresent(Bool.self, forKey: .drop))
     }
 }
 

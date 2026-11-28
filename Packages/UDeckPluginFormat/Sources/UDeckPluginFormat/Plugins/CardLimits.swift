@@ -133,7 +133,7 @@ extension Card {
             return list.prefix(CardLimits.menuGroups).map {
                 MenuGroup(name: trim($0.name), badge: $0.badge.map { String($0.prefix(2)) }, color: $0.color,
                           count: $0.count, mark: $0.mark.map(trim), button: $0.button.map(optionButton),
-                          actions: $0.actions.map(menuActions))
+                          actions: $0.actions.map(menuActions), drop: $0.drop)
             }
         }
 
