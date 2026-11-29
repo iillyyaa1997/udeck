@@ -25,7 +25,10 @@ public final class AgentsApp {
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
-    public internal(set) var places: [String: Place] = ["": Place()]
+    public internal(set) var places: [String: Place] = ["": Place()] {
+        // Shown somewhere: its answer is seen.
+        didSet { for place in places.values { if let id = place.selection { unseen.remove(id) } } }
+    }
     /// The place an event came from, or the card is drawn for, now.
     public internal(set) var here = ""
     /// Commands and skills used lately, newest first, by provider: the
@@ -51,6 +54,11 @@ public final class AgentsApp {
     lazy var chatLooks = ChatLooks.load(home: home)
     var groupTallies: [UUID: GroupTally] = [:]
     var groupPending: [UUID: (key: String, name: String)] = [:]
+    /// Sessions whose turn ended while no place showed them: their answer
+    /// not seen yet — they wait for the person (11-29, Q239).
+    var unseen: Set<UUID> = []
+    /// The state each session is in, and since when (`SessionStates`).
+    var stateSince: [UUID: (state: SessionState, at: Date)] = [:]
     let placeFinder = PlaceFinder()
     /// Closing every session on the way out: their tasks ending then are not
     /// forgotten.
@@ -339,6 +347,8 @@ public final class AgentsApp {
         heldBack[id] = nil
         groupTallies[id] = nil
         groupPending[id] = nil
+        unseen.remove(id)
+        stateSince[id] = nil
         restartAfterTurn[id] = nil
         waitingForLimit.removeValue(forKey: id)?.cancel()
         for name in places.keys.sorted() where places[name]?.selection == id {
@@ -441,7 +451,7 @@ public final class AgentsApp {
     /// button, or the field's account, model and effort.
     private func choose(menu: String, option: String) {
         switch menu {
-        case "session", "new":
+        case "session", "new", "states":
             select(option)
         case "mcp-sort", "mcp-show":
             chooseMcp(menu: menu, option: option)
@@ -681,6 +691,7 @@ public final class AgentsApp {
         func finished(_ words: String) {
             notify(id, title: t("Готово — ", "Done — ") + conversation.title, body: words, actions: [],
                    reply: ["button": .string(t("Ответить", "Reply")), "placeholder": .string(t("Сообщение", "Message"))])
+            if !places.values.contains(where: { $0.selection == id }) { unseen.insert(id) }
             if let note = restartAfterTurn.removeValue(forKey: id) { restartClaude(conversation, saying: note) }
             nameAfterTurn(conversation)
         }
@@ -991,6 +1002,7 @@ public final class AgentsApp {
         keepUnsent()
         keepOpen()
         updateKeepAwake()
+        noteStates()
         let current = here
         defer { here = current }
         for name in places.keys.sorted() {

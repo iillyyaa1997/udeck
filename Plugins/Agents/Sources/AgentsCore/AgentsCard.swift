@@ -77,15 +77,9 @@ enum AgentsCard {
                 items.append(["tag": .string(session.active.name)])
             }
         }
-        let others = app.conversations.filter { $0.id != session?.id }
-        let waiting = others.filter { $0.current.waiting > 0 }.count
-        if narrow(app) {
-            if waiting > 0 { items.append(["badge": ["text": .string("\(waiting)"), "tone": "wait", "icon": "wait"]]) }
-        } else if !others.isEmpty {
-            let text = waiting > 0 ? app.t("ещё \(others.count) · \(waiting) ждёт", "\(others.count) more · \(waiting) waiting")
-                : app.t("ещё \(others.count)", "\(others.count) more")
-            items.append(["badge": ["text": .string(text), "tone": .string(waiting > 0 ? "wait" : "idle")]])
-        }
+        // Every session by state, three numbers (11-29) — «ещё 7» said how
+        // many, not what they need.
+        if let states = statesBadge(app) { items.append(states) }
         items.append(["spacer": true])
         if let session, !narrow(app) { items.append(app.lookButton(session)) }
         items.append(["button": [
@@ -967,7 +961,8 @@ enum AgentsCard {
 
     static func stateWord(_ session: Conversation, _ app: AgentsApp) -> String {
         if app.heldBack[session.id] != nil { return app.t("просмотр", "view only") }
-        if session.current.waiting > 0 { return app.t("ждёт", "waiting") }
+        // The words of the counter's menu (11-29): a new answer not seen waits too.
+        if app.sessionState(session) == .waiting { return app.t("ждёт тебя", "waiting for you") }
         switch session.current.state {
         case .starting: return app.t("запускается", "starting")
         case .working: return app.t("работает", "working")
@@ -978,7 +973,7 @@ enum AgentsCard {
 
     static func tone(_ session: Conversation, _ app: AgentsApp) -> String {
         if app.heldBack[session.id] != nil { return "warn" }
-        if session.current.waiting > 0 { return "wait" }
+        if app.sessionState(session) == .waiting { return "wait" }
         switch session.current.state {
         case .working, .starting: return "run"
         case .idle: return "idle"
