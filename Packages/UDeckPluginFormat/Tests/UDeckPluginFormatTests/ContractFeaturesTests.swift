@@ -65,6 +65,7 @@ struct ContractFeaturesTests {
         features += CardAction.CodingKeys.allCases.map { .actionField($0.stringValue) }
         features += CardAttention.CodingKeys.allCases.map { .rowField(row: "attention", field: $0.stringValue) }
         features += CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) }
+        features += BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) }
         return features
     }
 
@@ -162,9 +163,12 @@ struct ContractFeaturesTests {
                 + MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) }
                 + MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) }
                 + MenuColor.allCases.map { .menuColor($0.rawValue) })
-        // The release after 0.9.38: a card's look, the colour setting.
-        let look: Set<ContractFeature> = Set([.cardField("look"), .settingType("color")]
-            + CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) })
+        // The release after 0.9.38: a card's look, the colour setting, a
+        // badge of parts and the menu it opens.
+        let look: Set<ContractFeature> = Set([.cardField("look"), .settingType("color"),
+                                              .rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu")]
+            + CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) }
+            + BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
             case _ where look.contains(feature):

@@ -301,11 +301,25 @@ public struct BarBadge: Codable, Equatable, Sendable {
     /// badge stands for, said in full — any rows a card has, buttons in them
     /// sending their events as on the card. A badge inside them shows none.
     public var details: [CardRow]?
+    /// Drawn as one capsule of parts, each tinted by its own tone, in place
+    /// of the text (the release after 0.9.38): three numbers side by side —
+    /// working, waiting, ready (the operator, 11-29: «3 числа, красиво и
+    /// аккуратно»). Up to four are kept; the text is what an older uDeck
+    /// shows, and what is said aloud.
+    public var parts: [BadgePart]?
+    /// A menu a click on the badge opens (the release after 0.9.38) — as a
+    /// bar's `menu` opens, choosing sending `choose` with its id: what the
+    /// short badge stands for, one click from each of its things. With it,
+    /// `details` are not shown.
+    public var menu: CardMenu?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case text, tone, icon, fill, busy, shorter, details }
+    public static let partsKept = 4
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case text, tone, icon, fill, busy, shorter, details, parts, menu }
 
     public init(text: String, tone: CardTone? = nil, icon: BarIcon? = nil, fill: Double? = nil,
-                busy: Bool? = nil, shorter: [String]? = nil, details: [CardRow]? = nil)
+                busy: Bool? = nil, shorter: [String]? = nil, details: [CardRow]? = nil,
+                parts: [BadgePart]? = nil, menu: CardMenu? = nil)
     {
         self.text = text
         self.tone = tone
@@ -314,6 +328,8 @@ public struct BarBadge: Codable, Equatable, Sendable {
         self.busy = busy
         self.shorter = shorter
         self.details = details.flatMap { $0.isEmpty ? nil : $0 }
+        self.parts = parts.flatMap { $0.isEmpty ? nil : Array($0.prefix(Self.partsKept)) }
+        self.menu = menu
     }
 
     public init(from decoder: any Decoder) throws {
@@ -325,12 +341,36 @@ public struct BarBadge: Codable, Equatable, Sendable {
             fill: try c.decodeIfPresent(Double.self, forKey: .fill),
             busy: try c.decodeIfPresent(Bool.self, forKey: .busy),
             shorter: try c.decodeIfPresent([String].self, forKey: .shorter),
-            details: try c.decodeIfPresent([CardRow].self, forKey: .details)
+            details: try c.decodeIfPresent([CardRow].self, forKey: .details),
+            parts: try c.decodeIfPresent([BadgePart].self, forKey: .parts),
+            menu: try c.decodeIfPresent(CardMenu.self, forKey: .menu)
         )
     }
 
     /// The forms to show, longest first: the text, then its shorter ones.
     public var forms: [String] { [text] + (shorter ?? []).filter { !$0.isEmpty } }
+}
+
+/// One part of a badge drawn as a capsule of parts: a number with its sign,
+/// tinted by its tone; `quiet` — a zero — drawn faint, so that the three
+/// stay where they are and none is read as there.
+public struct BadgePart: Codable, Equatable, Sendable {
+    public var text: String
+    public var tone: CardTone?
+    public var icon: BarIcon?
+    /// Something is going on: a ✻ turns before the text, as a busy badge's.
+    public var busy: Bool?
+    public var quiet: Bool?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case text, tone, icon, busy, quiet }
+
+    public init(text: String, tone: CardTone? = nil, icon: BarIcon? = nil, busy: Bool? = nil, quiet: Bool? = nil) {
+        self.text = text
+        self.tone = tone
+        self.icon = icon
+        self.busy = busy
+        self.quiet = quiet
+    }
 }
 
 /// A small button: an icon, a label or both. Pressing it sends a `press`

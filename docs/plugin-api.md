@@ -617,6 +617,13 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
     { "badge": { "text": "Working 0:42", "tone": "run", "icon": "run" } },
     { "badge": { "text": "context 14%", "tone": "info", "fill": 0.14 } } ] } }
 
+{ "badge": { "text": "Working: 2 · Waiting for you: 1 · Ready: 4", "tone": "wait",
+    "parts": [ { "text": "2", "tone": "run", "busy": true }, { "text": "1", "tone": "wait", "icon": "wait" },
+               { "text": "4", "tone": "idle", "icon": "done" } ],
+    "menu": { "id": "states", "text": "", "groups": [ { "name": "Waiting for you", "count": true } ],
+              "options": [ { "id": "s-41", "text": "release notes", "group": "Waiting for you",
+                             "note": "A question · 3 min", "tone": "wait" } ] } } }
+
 { "input": { "id": "message", "stop": "stop", "pickers": [
     { "id": "model", "text": "Opus 5.5", "icon": "model", "selected": "opus",
       "note": "Right away, in this session",
@@ -634,7 +641,15 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   edge — up to four are kept; with `details`, uDeck 0.9.32 and later, a
   list of rows — any a card has, up to 24 — that a click on the badge shows
   beside it: what a short badge stands for, said in full, with buttons that
-  send their events as on the card; a badge among them shows none), a `button`
+  send their events as on the card; a badge among them shows none; with
+  `parts`, the uDeck release after 0.9.38, it is drawn as one capsule of up to
+  four parts in place of its text — each `{ "text", "tone", "icon", "busy",
+  "quiet" }`, tinted by its tone, its icon (or a turning ✻ for `busy`) in the
+  tone's colour, a `quiet` one — a zero — faint, so the parts keep their
+  places; the `text` is read aloud and is what an older uDeck shows; with
+  `menu`, the same release, a click opens that menu — options, groups and
+  all, as a bar's `menu` opens — and choosing sends `choose` with the menu's
+  `id`; `details` are then not shown), a `button`
   (an icon, a `label` or both; a click sends `press` with its `id`, and with
   `options` it opens them as a menu and sends `choose`), and a `spacer`, after
   which everything sits at the right edge. The title gives way first when the

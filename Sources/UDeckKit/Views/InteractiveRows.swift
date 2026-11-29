@@ -1021,7 +1021,9 @@ struct BarRowView: View {
                 case .item(.badge(let badge)):
                     // One with shorter forms takes the width there is and picks
                     // the form that fits it; one without is as wide as its text.
-                    if let rows = badge.details, let details {
+                    if let menu = badge.menu {
+                        MenuBadge(badge: badge, menu: menu, row: bar.id, theme: theme, send: send)
+                    } else if let rows = badge.details, let details {
                         DetailedBadge(badge: badge, theme: theme, rows: rows, row: bar.id, draw: details)
                             .layoutPriority(badge.forms.count > 1 ? 1 : 0)
                     } else if badge.forms.count > 1 {
@@ -1171,8 +1173,16 @@ struct BadgeView: View {
     let theme: DeckTheme
 
     var body: some View {
+        if let parts = badge.parts, !parts.isEmpty {
+            BadgeParts(parts: parts, said: badge.text, theme: theme)
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         let tone = badge.tone.map { BarStyle.color($0, theme) } ?? theme.muted
-        HStack(spacing: 5) {
+        return HStack(spacing: 5) {
             if badge.busy == true {
                 BusyGlyph(size: theme.textSize - 1.5,
                           color: NSColor(badge.tone == nil || badge.tone == .idle ? theme.muted : theme.text))
@@ -1209,6 +1219,93 @@ struct BadgeView: View {
                 .clipShape(Capsule())
             }
         )
+    }
+}
+
+/// A badge drawn as one capsule of parts (after 0.9.38): each part its tone's
+/// tint, its sign in the tone's colour and its number in the text's; a quiet
+/// one — a zero — faint, so that the parts stay where they are. Read aloud
+/// as the badge's text.
+struct BadgeParts: View {
+    let parts: [BadgePart]
+    let said: String
+    let theme: DeckTheme
+
+    var body: some View {
+        HStack(spacing: 1) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                piece(part)
+            }
+        }
+        .font(theme.smallFont)
+        .clipShape(Capsule())
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(said)
+    }
+
+    private func piece(_ part: BadgePart) -> some View {
+        let tone = part.tone.map { BarStyle.color($0, theme) } ?? theme.muted
+        let quiet = part.quiet == true
+        return HStack(spacing: 4) {
+            if part.busy == true {
+                // A zero keeps its sign, standing still.
+                if quiet {
+                    Text("✻").foregroundStyle(theme.muted)
+                } else {
+                    BusyGlyph(size: theme.textSize - 1.5, color: NSColor(tone))
+                }
+            }
+            if let icon = part.icon {
+                BarStyle.icon(icon, 9).foregroundStyle(quiet ? theme.muted : tone)
+            }
+            Text(part.text).lineLimit(1).monospacedDigit()
+                .foregroundStyle(quiet ? theme.muted : theme.text)
+        }
+        .opacity(quiet ? 0.55 : 1)
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background(tone.opacity(quiet ? 0.07 : 0.2))
+    }
+}
+
+/// A badge whose click opens a menu (after 0.9.38): what the short badge
+/// stands for, each thing one click away — choosing sends `choose` with the
+/// menu's id, as a bar's menu does.
+struct MenuBadge: View {
+    let badge: BarBadge
+    let menu: CardMenu
+    let row: String
+    let theme: DeckTheme
+    let send: (ResidentEvent) -> Void
+    @State private var open = false
+    @State private var hovering = false
+    /// When its popover last closed: the click that closes it must not open
+    /// it again as it is let go (as a menu pill's).
+    @State private var closedAt: TimeInterval = 0
+
+    var body: some View {
+        Button {
+            if !open, ProcessInfo.processInfo.systemUptime - closedAt < 0.4 { return }
+            open.toggle()
+        } label: {
+            BadgeView(badge: badge, theme: theme)
+                .overlay(Capsule().strokeBorder(theme.line.opacity(open || hovering ? 1 : 0)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { hovering = $0 }
+        .help(badge.text)
+        .accessibilityIdentifier("row.\(row).badge.menu")
+        .onChange(of: open) { _, now in if !now { closedAt = ProcessInfo.processInfo.systemUptime } }
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
+                       theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
+                       act: { open = false; send(.press(id: $0)) }) { option in
+                open = false
+                send(.choose(row: row, menu: menu.id, option: option))
+            }
+        }
     }
 }
 

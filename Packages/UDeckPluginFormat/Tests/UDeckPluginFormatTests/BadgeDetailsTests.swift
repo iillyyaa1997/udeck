@@ -73,6 +73,57 @@ struct BadgeDetailsTests {
     }
 }
 
+/// A badge drawn as a capsule of parts, and the menu its click opens (the
+/// release after 0.9.38): Agents' sessions by state, «2 · 1 · 4».
+@Suite("A badge of parts, and its menu")
+struct BadgePartsTests {
+    let card = """
+    {"rows":[{"bar":{"id":"head","items":[{"badge":{"text":"Working: 2 · Waiting for you: 1 · Ready: 0","tone":"wait",
+      "parts":[{"text":"2","tone":"run","busy":true},{"text":"1","tone":"wait","icon":"wait"},
+               {"text":"0","tone":"idle","icon":"done","quiet":true},{"text":"4"},{"text":"5"}],
+      "menu":{"id":"states","text":"","options":[{"id":"s:1","text":"Release notes","group":"Waiting for you",
+                                                 "note":"A question · 3 min","tone":"wait"}],
+              "groups":[{"name":"Waiting for you","count":true}]}}}]}}]}
+    """
+
+    func badge(_ card: Card) throws -> BarBadge {
+        guard case .bar(let bar) = card.rows.first, case .badge(let badge)? = bar.items.first else {
+            throw CardTestError("no badge")
+        }
+        return badge
+    }
+
+    @Test("its parts — a text, a tone, an icon, busy, quiet — at most four, and its menu, drawn within limits")
+    func read() throws {
+        let card = try JSONDecoder().decode(Card.self, from: Data(card.utf8))
+        for badge in [try badge(card), try badge(card.withinDrawingLimits())] {
+            let parts = try #require(badge.parts)
+            #expect(parts.map(\.text) == ["2", "1", "0", "4"], "at most four")
+            #expect(parts.map(\.tone) == [.run, .wait, .idle, nil])
+            #expect(parts.map(\.icon) == [nil, .wait, .done, nil])
+            #expect(parts.map { $0.busy == true } == [true, false, false, false])
+            #expect(parts.map { $0.quiet == true } == [false, false, true, false])
+            #expect(badge.menu?.id == "states")
+            #expect(badge.menu?.options.map(\.note) == ["A question · 3 min"])
+            #expect(badge.menu?.groups?.map(\.name) == ["Waiting for you"])
+        }
+        #expect(BarBadge(text: "x", parts: []).parts == nil, "no parts, none")
+    }
+
+    @Test("what a card uses in a badge's parts and menu is dated, the release after 0.9.38")
+    func used() throws {
+        let object = try #require(StrictJSON.parse(Array(card.utf8)).value?.object)
+        let used = ContractFeatures.used(byCard: object)
+        for feature: ContractFeature in [.rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu"),
+                                         .rowField(row: "bar.badge.parts", field: "quiet"), .rowField(row: "menu", field: "groups"),
+                                         .rowField(row: "menu.groups", field: "count"), .barIcon("done")] {
+            #expect(used.contains(feature), "\(feature)")
+        }
+        #expect(ContractFeatures.release(of: .rowField(row: "bar.badge.parts", field: "busy")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "bar.badge", field: "menu")) == .next)
+    }
+}
+
 struct CardTestError: Error, CustomStringConvertible {
     let description: String
     init(_ description: String) { self.description = description }

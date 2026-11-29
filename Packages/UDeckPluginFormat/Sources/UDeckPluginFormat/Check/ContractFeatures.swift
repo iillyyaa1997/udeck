@@ -288,6 +288,10 @@ public enum ContractFeatures {
         // setting type for a colour (Q202, Q204, Q210): the release after 0.9.38.
         add(.next, [.cardField("look"), .settingType("color")])
         add(.next, CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) })
+        // A badge drawn as a capsule of parts, and a menu it opens: the
+        // counts of the sessions by state, each one a click away (11-29).
+        add(.next, [.rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu")])
+        add(.next, BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
@@ -418,6 +422,16 @@ public enum ContractFeatures {
                     if let tone = inner?.first("tone")?.string { used.insert(.tone(tone)) }
                     if let icon = inner?.first("icon")?.string { used.insert(.barIcon(icon)) }
                     if name == "badge", let details = inner?.first("details")?.array { walk(details) }
+                    if name == "badge" {
+                        for part in inner?.first("parts")?.array ?? [] {
+                            for field in present(part.object) { used.insert(.rowField(row: "bar.badge.parts", field: field)) }
+                            if let tone = part.object?.first("tone")?.string { used.insert(.tone(tone)) }
+                            if let icon = part.object?.first("icon")?.string { used.insert(.barIcon(icon)) }
+                        }
+                        let menu = inner?.first("menu")?.object
+                        for field in present(menu) { used.insert(.rowField(row: "menu", field: field)) }
+                        menuInside(menu)
+                    }
                     menuInside(inner)
                 }
             case "feed":

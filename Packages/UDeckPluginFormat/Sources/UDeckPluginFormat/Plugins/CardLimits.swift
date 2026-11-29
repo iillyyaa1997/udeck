@@ -292,7 +292,12 @@ extension Card {
                                         details: nested ? nil : badge.details.map {
                                             if $0.count > CardLimits.badgeDetails { cut = true }
                                             return $0.prefix(CardLimits.badgeDetails).map { trimRow($0, nested: true) }
-                                        }))
+                                        },
+                                        parts: badge.parts.map {
+                                            $0.map { BadgePart(text: trim($0.text), tone: $0.tone, icon: $0.icon,
+                                                               busy: $0.busy, quiet: $0.quiet) }
+                                        },
+                                        menu: badge.menu.map(menu)))
                     case .menu(let value): .menu(menu(value))
                     case .button(let button):
                         .button(BarButton(id: button.id, icon: button.icon, label: button.label.map(trim),
