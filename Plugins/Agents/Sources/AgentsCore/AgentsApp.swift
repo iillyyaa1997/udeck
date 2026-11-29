@@ -225,6 +225,11 @@ public final class AgentsApp {
             if event["menu"]?.string == "session" {
                 dropped(option: event["option"]?.string ?? "", onto: event["id"]?.string ?? "")
             }
+        case "move":
+            // A group heading dragged onto another (uDeck after 0.9.38).
+            if event["menu"]?.string == "session" {
+                movedGroup(event["id"]?.string ?? "", before: event["to"]?.string ?? "")
+            }
         case "preview":
             // Settings shows a group of them with what it does beside it.
             if let group = event["id"]?.string, let card = AgentsPreview.card(group, self) {

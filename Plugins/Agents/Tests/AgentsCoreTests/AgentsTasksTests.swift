@@ -37,8 +37,10 @@ struct AgentsTasksTests {
         try await until("the task") { claude.state == .idle && claude.backgroundTasks.count == 1 }
 
         let badge = try #require(status(app).first { $0["badge"]?["text"]?.string == "◉ Background: 1" }?["badge"])
-        let row = try #require(badge["details"]?.array?.first?["bar"]?["items"]?.array)
-        #expect(row.first?["title"]?["text"]?.string == "Listens to the chat")
+        let details = try #require(badge["details"]?.array)
+        #expect(details.first?["text"]?.string == "Listens to the chat", "what it is, on a line of its own")
+        let row = try #require(details.dropFirst().first?["bar"]?["items"]?.array)
+        #expect(row.first?["tag"]?.string == "shell")
         #expect(row.contains { $0["button"]?["id"]?.string == "task:stop:bg1" })
         let id = try #require(claude.sessionID)
         #expect(LiveTasks.load(home: home).sessions[id]?.map(\.id) == ["bg1"], "kept on disk")

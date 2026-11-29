@@ -52,6 +52,18 @@ public struct SessionGroups: Codable, Equatable, Sendable {
     public var groups: [String: Group] = [:]
     /// By the session's name key (`ChatNames.key`).
     public var placed: [String: Placement] = [:]
+    /// The groups in the person's order, dragged by their headings (11-29);
+    /// the rest after them, as their first session comes.
+    public var order: [String]? = nil
+
+    /// `moved` put before `before`, in `shown` — the order the menu shows now.
+    public mutating func move(_ moved: String, before: String, shown: [String]) {
+        var keys = shown
+        keys.removeAll { $0 == moved }
+        let at = keys.firstIndex(of: before) ?? keys.endIndex
+        keys.insert(moved, at: at)
+        order = keys
+    }
 
     public init(groups: [String: Group] = [:], placed: [String: Placement] = [:]) {
         self.groups = groups
@@ -178,11 +190,18 @@ public enum WorkPlace {
         if let inHome, !inFolder, ignoredInHome.contains(where: { inHome.hasPrefix($0) }) { return nil }
         let directory = isDirectory(path) ? path : (path as NSString).deletingLastPathComponent
         let own = gitRoot(folder) ?? folder
+        var hidden: String?
         if let root = gitRoot(directory), root != own, root != home {
-            return Place(path: root, name: (root as NSString).lastPathComponent)
+            let name = (root as NSString).lastPathComponent
+            // A hidden one — ~/.claude kept in git — is no project: the place
+            // is inside it (11-29: a group «.claude» said nothing).
+            guard name.hasPrefix(".") else { return Place(path: root, name: name) }
+            hidden = root
         }
         let base: String
-        if directory == own || directory.hasPrefix(own + "/") {
+        if let hidden {
+            base = hidden
+        } else if directory == own || directory.hasPrefix(own + "/") {
             base = own
         } else if inHome != nil {
             base = home
@@ -347,6 +366,15 @@ extension AgentsApp {
             if members[found?.key] == nil { order.append(found?.key) }
             members[found?.key, default: []].append(conversation)
         }
+        if let kept = sessionGroups.order {
+            let rank = Dictionary(kept.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+            let first = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+            order.sort { one, other in
+                let a = one.flatMap { rank[$0] } ?? Int.max
+                let b = other.flatMap { rank[$0] } ?? Int.max
+                return a != b ? a < b : (first[one] ?? 0) < (first[other] ?? 0)
+            }
+        }
         if let none = order.firstIndex(where: { $0 == nil }) { order.append(order.remove(at: none)) }
         return order.map { key in (key, key.map { haiku.contains($0) } ?? false, members[key] ?? []) }
     }
@@ -424,6 +452,16 @@ extension AgentsApp {
         guard let key = groupedConversations().compactMap(\.key).first(where: { groupName($0) == group })
             ?? movableGroups().first(where: { groupName($0) == group }) else { return }
         move(conversation, to: key)
+    }
+
+    /// A group heading dragged onto another (uDeck's `move`, after 0.9.38):
+    /// `group` goes before `before`, both by the names shown.
+    func movedGroup(_ group: String, before: String) {
+        let shown = groupedConversations().compactMap(\.key)
+        guard let moved = shown.first(where: { groupName($0) == group }),
+              let target = shown.first(where: { groupName($0) == before }) else { return }
+        sessionGroups.move(moved, before: target, shown: shown)
+        sessionGroups.save(home: home)
     }
 
     var noGroupName: String { t("Без группы", "No group") }

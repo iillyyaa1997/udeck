@@ -17,7 +17,7 @@ struct AgentsGroupsTests {
 
     let home = "/Users/me"
     let folder = "/Users/me/work"
-    let repos: Set<String> = ["/Users/me/work", "/Users/me/work/.workspace-sources/someone/udeck"]
+    let repos: Set<String> = ["/Users/me/work", "/Users/me/work/.workspace-sources/someone/udeck", "/Users/me/.claude"]
 
     func place(_ path: String) -> WorkPlace.Place? {
         WorkPlace.of(path, folder: folder, home: home, isDirectory: { !$0.contains(".") || $0.hasSuffix(".claude") },
@@ -42,6 +42,9 @@ struct AgentsGroupsTests {
         #expect(place("/Users/me/.claude/skills/planning-workflow/plans/a.md")
             == WorkPlace.Place(path: "/Users/me/.claude/skills/planning-workflow", name: "planning-workflow"))
         #expect(place("/Users/me/work/cypilot/config.toml")?.name == "cypilot")
+        // ~/.claude in git of its own: no group «.claude» — the skill inside it.
+        #expect(place("/Users/me/.claude/skills/print-lab/SKILL.md")
+            == WorkPlace.Place(path: "/Users/me/.claude/skills/print-lab", name: "print-lab"))
         #expect(place("/Users/me/work/CLAUDE.md") == nil, "a file at the top says nothing")
         #expect(place("/tmp/x/y.txt") == nil)
         #expect(place("/Users/me/.claude/projects/-Users-me-work/memory/a.md") == nil, "Claude's own records")
@@ -70,6 +73,11 @@ struct AgentsGroupsTests {
         #expect(SessionGroups.colors.dropLast().contains(groups.color("udeck")))
         #expect(groups.color("udeck") == SessionGroups().color("udeck"), "the same colour every time")
         #expect(SessionGroups.badge("умный дом") == "У")
+        var ordered = SessionGroups()
+        ordered.move("c", before: "a", shown: ["a", "b", "c"])
+        #expect(ordered.order == ["c", "a", "b"], "dragged before the one it was dropped on")
+        ordered.move("a", before: "nowhere", shown: ["c", "a", "b"])
+        #expect(ordered.order == ["c", "b", "a"], "a group not shown: last")
     }
 
     @Test("Haiku's answer: the name, then the group")
@@ -136,6 +144,11 @@ struct AgentsGroupsTests {
         // «Перенести в…» → out of any group.
         await app.handle(#"{"event":"press","id":"grp:move:\#(loose.id.uuidString):-"}"#)
         #expect(group(of: loose) == "No group")
+
+        // A heading dragged before another: the person's order, kept.
+        await app.handle(#"{"event":"move","row":"head","menu":"session","id":"Warren","to":"Udeck"}"#)
+        #expect(menu()["groups"]?.array?.compactMap { $0["name"]?.string } == ["Warren", "Udeck", "No group"])
+        #expect(SessionGroups.load(home: home).order == ["warren", "udeck"])
 
         await app.handle(#"{"event":"press","id":"grp:color:udeck:teal"}"#)
         #expect(heading("Udeck")?["color"]?.string == "teal")

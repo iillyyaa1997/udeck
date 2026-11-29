@@ -185,8 +185,11 @@ extension AgentsCard {
         var details: [JSONValue] = []
         for task in tasks {
             let kind = task.kind.isEmpty ? (chat.toolName(of: task.toolUseID) == "Monitor" ? "monitor" : "") : task.kind
-            var items: [JSONValue] = [["title": ["text": .string(task.description.isEmpty ? task.id : clipped(task.description, 70))]],
-                                      ["tag": .string(AgentsApp.kindWord(kind, russian: app.russian))],
+            // What it is on a line of its own: beside the kind, the time and two
+            // buttons it was cut to a letter (the operator, 11-29: «не понятно
+            // что за фоновые»).
+            details.append(["text": .string(task.description.isEmpty ? task.id : clipped(task.description, 160))])
+            var items: [JSONValue] = [["tag": .string(AgentsApp.kindWord(kind, russian: app.russian))],
                                       ["badge": ["text": .string(clock(now.timeIntervalSince(task.startedAt))), "tone": "idle"]],
                                       ["spacer": true],
                                       ["button": ["id": .string("task:out:" + task.id), "label": .string(app.t("Вывод", "Output"))]],
