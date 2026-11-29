@@ -779,9 +779,35 @@ public final class ChatSession: Identifiable {
         case .system("thinking_tokens", let raw):
             // Thinking comes as empty deltas; its size comes here instead.
             tokens.thought(raw["estimated_tokens_delta"]?.int ?? 0)
+        case .other("keeper", let raw) where raw["subtype"]?.string == "attached":
+            // Attached again to a `claude` its keeper kept (11-29): whether a
+            // turn is under way, and its models and commands, as `initialize`
+            // answered them when it started.
+            if let body = raw["init"] {
+                let offered = ModelChoice.list(body)
+                if !offered.isEmpty { models = offered }
+                let listed = AgentCommand.claude(body)
+                if !listed.isEmpty { commands = listed }
+            }
+            if raw["turn"]?.bool == true, state != .working {
+                state = .working
+                inTurn = true
+                beginTurnClock()
+            }
         case .response, .system, .other:
             return
         }
+    }
+
+    /// The keeper this session's `claude` runs under, if it does (11-29).
+    @ObservationIgnored var kept: KeptChannel?
+
+    /// Lets go of `claude` without ending it — Agents stops, and its keeper
+    /// keeps it for the next one.
+    public func detach() {
+        generation += 1
+        reader?.cancel()
+        kept?.detach()
     }
 
     /// A background task's notice as the CLI puts it in: its summary, «"…"

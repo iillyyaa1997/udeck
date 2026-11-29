@@ -38,6 +38,12 @@ public final class AgentsApp {
     var settingsTold: JSONValue?
     /// Every session's live background tasks, as last seen (11-29).
     lazy var liveTasks = LiveTasks.load(home: home)
+    /// The `agents` binary, to start keepers with (`Keeper`); none — tests,
+    /// a build without it — runs each `claude` as this process's own child.
+    public var keeperExecutable: URL?
+    /// Whether `claude` runs under a keeper (setting `keep_sessions`, on until
+    /// switched off).
+    var keepSessionsEnabled: Bool { keeperExecutable != nil && settings.bool("keep_sessions", true) }
     /// The sessions' groups as kept (`SessionGroups`), what each session's
     /// calls touched, and the group of a new session that has no id yet.
     lazy var sessionGroups = SessionGroups.load(home: home)
@@ -829,32 +835,66 @@ public final class AgentsApp {
         // setting for new sessions says (11-28).
         if session.chrome == nil { session.chrome = settings.bool("chrome_new", false) }
         if session.chrome == true { arguments.append("--chrome") }
+        // Its background tasks kept as they change (11-29).
+        session.onTasks = { [weak self, weak session] in
+            if let self, let session { self.recordTasks(session) }
+        }
+        // Kept running by a keeper through Agents' own restart: attached
+        // again, nothing started, nothing to tell it (11-29).
+        if let resume, let record = Keeper.live(sessionID: resume, home: home) {
+            if keepSessionsEnabled, let channel = try? await KeptChannel.connect(path: Keeper.socket(Keeper.folder(home: home), record.id),
+                                                                                 claudePid: record.claudePid) {
+                log.say("claude \(resume): attached to its keeper \(record.pid)")
+                session.kept = channel
+                restoreContextTrack(session, resume: resume)
+                await session.start(channel: channel, reattached: true)
+                return
+            }
+            // Not to be reached, or not to be used: ended, before a second
+            // `claude` writes the same session.
+            log.say("claude \(resume): its keeper \(record.pid) stopped")
+            Keeper.stop(record)
+            try? await Task.sleep(for: .seconds(1))
+        }
         // One left by a run of this plugin that died: not a second writer.
         if let resume {
             let stopped = await Orphans.stop(resuming: resume)
             if !stopped.isEmpty { log.say("orphans of \(resume) stopped: \(stopped)") }
-            // The context's line, turns and cache, from what the transcript says.
-            let config = session.account.configDir ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")
-            Task { [weak session] in
-                let track = await Task.detached(priority: .utility) { () -> ContextTrack? in
-                    SessionHistory.transcript(ofSession: resume, config: config).map { ContextTrack.rebuilt(from: $0) }
-                }.value
-                if let track, let session { session.restoreContext(track); self.render() }
+            restoreContextTrack(session, resume: resume)
+        }
+        // Continued, told what of its background tasks stopped (11-29).
+        if let resume { reviveTasks(session, resume: resume) }
+        if keepSessionsEnabled, let keeperExecutable {
+            do {
+                let channel = try await Keeper.start(keeper: keeperExecutable, claude: executable, arguments: arguments,
+                                                     environment: environment, directory: session.folder, home: home)
+                session.kept = channel
+                await session.start(channel: channel)
+                if !session.models.isEmpty { knownModels[.claude] = session.models.filter { $0.value != "default" } }
+                return
+            } catch {
+                log.say("claude without a keeper: \(error)")
             }
         }
-        // Its background tasks kept as they change; continued, told what of
-        // them stopped (11-29).
-        session.onTasks = { [weak self, weak session] in
-            if let self, let session { self.recordTasks(session) }
-        }
-        if let resume { reviveTasks(session, resume: resume) }
         do {
             let process = try AgentProcess(executable: executable, arguments: arguments, environment: environment,
                                            directory: session.folder)
+            session.kept = nil
             await session.start(channel: process)
             if !session.models.isEmpty { knownModels[.claude] = session.models.filter { $0.value != "default" } }
         } catch {
             session.fail("\(error)")
+        }
+    }
+
+    /// The context's line, turns and cache, from what the transcript says.
+    private func restoreContextTrack(_ session: ChatSession, resume: String) {
+        let config = session.account.configDir ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")
+        Task { [weak session] in
+            let track = await Task.detached(priority: .utility) { () -> ContextTrack? in
+                SessionHistory.transcript(ofSession: resume, config: config).map { ContextTrack.rebuilt(from: $0) }
+            }.value
+            if let track, let session { session.restoreContext(track); self.render() }
         }
     }
 
@@ -925,9 +965,14 @@ public final class AgentsApp {
     public func closeAll(grace: Duration = .seconds(1.5)) async {
         log.say("stopping: closing \(conversations.count) conversation(s)")
         shuttingDown = true
-        // All at once: uDeck's helper gives the plugin a few seconds.
-        let closing = conversations.flatMap { $0.agents.values }.map { agent in
-            Task { await agent.close(grace: grace) }
+        // All at once: uDeck's helper gives the plugin a few seconds. A
+        // `claude` under a keeper goes on, for the next Agents (11-29).
+        let closing = conversations.flatMap { $0.agents.values }.compactMap { agent -> Task<Void, Never>? in
+            if case .claude(let session) = agent, session.kept != nil {
+                session.detach()
+                return nil
+            }
+            return Task { await agent.close(grace: grace) }
         }
         for task in closing { await task.value }
     }

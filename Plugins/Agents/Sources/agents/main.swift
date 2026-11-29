@@ -5,6 +5,11 @@ import Foundation
 // (one JSON object per line) and draws whatever card it prints. It runs until
 // uDeck closes its stdin.
 
+// `agents keep …`: a keeper of one `claude` (`Keeper`), not the plugin.
+if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "keep" {
+    Keeper.main(Array(CommandLine.arguments.dropFirst(2)))
+}
+
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
 
@@ -15,6 +20,7 @@ func run() async {
     let app = AgentsApp(home: home) { line in
         FileHandle.standardOutput.write(Data((line + "\n").utf8))
     }
+    app.keeperExecutable = Bundle.main.executableURL?.resolvingSymlinksInPath()
     app.render()
     // Stopped by uDeck's helper — SIGTERM, an update of uDeck — every session
     // is closed first: before, this process died at once and each `claude` it

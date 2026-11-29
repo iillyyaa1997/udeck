@@ -99,6 +99,13 @@
       "help": "A new session starts with Claude in Chrome (`claude --chrome`): it can open pages, click and read them in your Chrome. Each session has its own switch in its panel under the field."
     },
     {
+      "key": "keep_sessions",
+      "type": "bool",
+      "default": true,
+      "label": "Keep sessions running while Agents restarts",
+      "help": "Each claude runs under a small keeper of its own, so an update or a restart of Agents does not stop it: a turn under way, its questions and its background tasks go on, and the next Agents takes it back"
+    },
+    {
       "key": "revive_tasks",
       "type": "bool",
       "label": "Bring background tasks back after a restart",
