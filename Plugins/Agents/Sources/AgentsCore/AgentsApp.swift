@@ -47,6 +47,8 @@ public final class AgentsApp {
     /// The sessions' groups as kept (`SessionGroups`), what each session's
     /// calls touched, and the group of a new session that has no id yet.
     lazy var sessionGroups = SessionGroups.load(home: home)
+    /// Chats' own looks over the settings' (`ChatLooks`).
+    lazy var chatLooks = ChatLooks.load(home: home)
     var groupTallies: [UUID: GroupTally] = [:]
     var groupPending: [UUID: (key: String, name: String)] = [:]
     let placeFinder = PlaceFinder()
@@ -438,6 +440,8 @@ public final class AgentsApp {
             select(option)
         case "mcp-sort", "mcp-show":
             chooseMcp(menu: menu, option: option)
+        case "look":
+            chooseLook(option)
         case "account":
             if option == "auto" {
                 autoAccount = true

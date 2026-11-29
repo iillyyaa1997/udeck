@@ -23,6 +23,8 @@ enum AgentsCard {
         var card: [String: JSONValue] = ["title": "Agents", "state": .string(waiting > 0 ? "warn" : "ok"),
                                          "rows": .array(rows)]
         if let attention = attention(app) { card["attention"] = attention }
+        // How the chat looks (stage B, 11-29): uDeck after 0.9.38 draws it.
+        if let look = app.look(for: app.selected) { card["look"] = look }
         return .object(card)
     }
 
@@ -85,6 +87,7 @@ enum AgentsCard {
             items.append(["badge": ["text": .string(text), "tone": .string(waiting > 0 ? "wait" : "idle")]])
         }
         items.append(["spacer": true])
+        if let session, !narrow(app) { items.append(app.lookButton(session)) }
         items.append(["button": [
             "id": "new", "icon": "plus", "note": .string(app.t("Потом выбор папки", "Then the folder")),
             "options": .array(Provider.allCases.map { provider in

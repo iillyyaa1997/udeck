@@ -338,6 +338,7 @@ enum ContextCard {
 enum AgentsPreview {
     static func card(_ group: String, _ app: AgentsApp) -> JSONValue? {
         if group == "groups" { return groups(app) }
+        if group == "look" { return look(app) }
         guard group == "context" else { return nil }
         let look = app.settings.context
         let now = Date()

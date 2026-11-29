@@ -3,7 +3,7 @@
   "name": "Agents",
   "version": "0.1.0",
   "api": 1,
-  "minUDeck": "0.9.35",
+  "minUDeck": "0.9.39",
   "kind": "resident",
   "description": "Sessions of AI agents on a card: start one in a folder, see it work, answer its questions and permissions, continue any saved one. Runs your own Claude Code and Codex, and moves a conversation between them.",
   "author": "uDeck",
@@ -26,6 +26,11 @@
     {
       "id": "context",
       "label": "Context",
+      "preview": true
+    },
+    {
+      "id": "look",
+      "label": "Chat look",
       "preview": true
     },
     {
@@ -140,6 +145,176 @@
           "label": "Zed"
         }
       ]
+    },
+    {
+      "key": "look_style",
+      "type": "enum",
+      "default": "reader",
+      "label": "Look",
+      "group": "look",
+      "section": "Look",
+      "options": [
+        {
+          "value": "reader",
+          "label": "Reader — plain text, your messages as plates"
+        },
+        {
+          "value": "messenger",
+          "label": "Messenger — bubbles"
+        },
+        {
+          "value": "terminal",
+          "label": "Terminal — marks on the left"
+        },
+        {
+          "value": "udeck",
+          "label": "As uDeck's Look"
+        }
+      ]
+    },
+    {
+      "key": "look_bg",
+      "type": "enum",
+      "default": "graphite",
+      "label": "Feed background",
+      "group": "look",
+      "section": "Colours",
+      "options": [
+        {
+          "value": "graphite",
+          "label": "Graphite"
+        },
+        {
+          "value": "midnight",
+          "label": "Midnight"
+        },
+        {
+          "value": "warm",
+          "label": "Warm"
+        },
+        {
+          "value": "pine",
+          "label": "Pine"
+        },
+        {
+          "value": "dusk",
+          "label": "Dusk"
+        },
+        {
+          "value": "custom",
+          "label": "My colour"
+        },
+        {
+          "value": "udeck",
+          "label": "As uDeck's Look"
+        }
+      ]
+    },
+    {
+      "key": "look_bg_color",
+      "type": "color",
+      "default": "",
+      "label": "My feed colour",
+      "help": "Used with «My colour»: one for the dark panel, one for the light",
+      "group": "look"
+    },
+    {
+      "key": "look_field",
+      "type": "enum",
+      "default": "lighter",
+      "label": "Field",
+      "group": "look",
+      "options": [
+        {
+          "value": "lighter",
+          "label": "Lighter than the feed"
+        },
+        {
+          "value": "feed",
+          "label": "As the feed"
+        },
+        {
+          "value": "custom",
+          "label": "My colour"
+        }
+      ]
+    },
+    {
+      "key": "look_field_color",
+      "type": "color",
+      "default": "",
+      "label": "My field colour",
+      "group": "look"
+    },
+    {
+      "key": "look_mine",
+      "type": "color",
+      "default": "",
+      "label": "My messages",
+      "help": "Empty: the accent",
+      "group": "look"
+    },
+    {
+      "key": "look_accent",
+      "type": "color",
+      "default": "",
+      "label": "Links and accent",
+      "help": "Empty: the system's (a terminal's warm one)",
+      "group": "look"
+    },
+    {
+      "key": "look_size",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 24,
+      "label": "Text size, pt",
+      "help": "0: as in uDeck",
+      "group": "look",
+      "section": "Text"
+    },
+    {
+      "key": "look_spacing",
+      "type": "enum",
+      "default": "auto",
+      "label": "Line spacing",
+      "group": "look",
+      "options": [
+        {
+          "value": "auto",
+          "label": "As the look has it"
+        },
+        {
+          "value": "1.2",
+          "label": "1.2"
+        },
+        {
+          "value": "1.4",
+          "label": "1.4"
+        },
+        {
+          "value": "1.6",
+          "label": "1.6"
+        },
+        {
+          "value": "1.8",
+          "label": "1.8"
+        },
+        {
+          "value": "2.0",
+          "label": "2.0"
+        }
+      ]
+    },
+    {
+      "key": "look_width",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 160,
+      "label": "Longest line, characters",
+      "help": "0: the card's whole width",
+      "group": "look"
     },
     {
       "key": "groups_auto",
