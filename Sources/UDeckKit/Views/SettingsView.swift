@@ -1039,7 +1039,7 @@ private struct LookSettings: View {
             case .fullscreen: .statePhaseFullscreen
             }
             let surrounding = state.surrounding == .fullscreenApp
-                ? " · \(strings(.stateSurroundingFullscreen))"
+                ? " · \(strings(.stateSurroundingFullscreen).lowercasedFirst)"
                 : ""
             return strings(phase) + surrounding
         }
@@ -1607,7 +1607,7 @@ private struct LookSettings: View {
         let theme = model.settings.theme
         if let style = theme.style { return strings(style.namePhrase) }
         if let saved = theme.savedStyle { return saved.name }
-        return "\(strings(.lookOwnStyle)) (\(strings(.lookOwnStyleSummary)))"
+        return "\(strings(.lookOwnStyle)) (\(strings(.lookOwnStyleSummary).lowercasedFirst))"
     }
 
     /// Either variant of the style, every knob of it: the light one is worn
@@ -2521,4 +2521,11 @@ struct IslandPreview: View {
             Text(caption).font(.caption).foregroundStyle(.secondary)
         }
     }
+}
+
+extension String {
+    /// What continues a line after «·» or stands in brackets: lowercase,
+    /// though the phrase stands alone with a capital (the operator's rule,
+    /// 11-29).
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

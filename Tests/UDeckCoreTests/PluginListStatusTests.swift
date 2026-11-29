@@ -38,9 +38,9 @@ struct PluginListStatusTests {
     func updateWithoutVersion() {
         #expect(PluginListStatus.of(Facts(updateWaits: true)) == .update(version: nil))
         let english = Strings(.english)
-        #expect(english(PluginListStatus.update(version: nil).phrase) == "update available")
+        #expect(english(PluginListStatus.update(version: nil).phrase) == "Update available")
         #expect(english(PluginListStatus.update(version: "1.3.0").phrase) == "1.3.0 available")
-        #expect(Strings(.russian)(PluginListStatus.update(version: "1.3.0").phrase) == "есть 1.3.0")
+        #expect(Strings(.russian)(PluginListStatus.update(version: "1.3.0").phrase) == "Есть 1.3.0")
     }
 
     @Test("what the operator has to act on is said in the warning colour, and nothing else is")
