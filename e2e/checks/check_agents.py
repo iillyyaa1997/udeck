@@ -15,6 +15,7 @@ away again, and the helper with it.
 """
 
 import json
+import os
 import shlex
 
 from udeck_e2e import app, updates
@@ -28,6 +29,10 @@ LABEL = f"{app.BUNDLE_ID}.agentd"
 # Registering, launchd starting the helper on the first message, and the probe:
 # a few seconds measured locally; a cold guest is given far more.
 REPORT_SECONDS = 90
+# A code-signing identity of the lab job's own run (`.github/workflows/lab.yml`,
+# «A signing identity of this run's own»): a self-signed certificate in a
+# keychain of that job, made on the runner and nowhere else.
+SIGN_IDENTITY = "UDECK_E2E_SIGN_IDENTITY"
 
 
 def check_survives_udeck_being_killed(machine, check_dir, lab):
@@ -117,52 +122,73 @@ def check_turns_away_everyone_else(machine, check_dir, lab):
         _unregister(machine, lab)
 
 
-def check_takes_the_helper_back_after_an_update(machine, check_dir, lab):
-    """After an update the next uDeck reaches a helper of its own version: the one left running is started again.
+def check_keeps_the_helper_through_an_update(machine, check_dir, lab):
+    """An update leaves the helper running, and every agent under it: the next uDeck reaches the same helper.
 
-    An update replaces the bundle while the helper of the version before goes on
-    running from it. On the operator's Mac (11-25) the 0.9.9 helper still ran
-    after three updates and cut every connection from 0.9.12 — forty in ten
-    seconds — so resident plugins ran inside uDeck and did not outlive it.
-    0.4.1 starts the helper; 0.4.2 is put in its place under it, as Sparkle puts
-    an update; the uDeck that starts then has to reach a helper, and one of its
-    own version.
+    An update replaces the bundle, the helper's file with it. Until 0.9.38 the
+    helper ran from that file, and a program whose file was replaced no longer
+    passes a check of its signature: the updated uDeck cut every connection to
+    it and started it again — on the operator's Mac (11-29) six cuts in three
+    seconds, then every session under it gone, monitors and shells with them.
+    Since 0.9.38 launchd's job runs a copy of the helper kept per build outside
+    the bundle (`HelperCopy`). 0.4.1 starts the helper and an agent in it; 0.4.2
+    is put in its place, as Sparkle puts an update; the uDeck that starts then
+    has to reach the helper left running — same instance — and find the agent
+    alive, same pid.
 
-    **Red for**: a uDeck that cannot reach a helper after an update, and one left
-    talking to the version before's.
+    Both builds are signed with the run's own identity (`SIGN_IDENTITY`), not
+    ad-hoc: an ad-hoc helper lets in only the uDeck it started with, by that
+    build's code hash, so it turns any next build away whatever it runs from
+    (run 46202857158). A certificate gives both builds one requirement —
+    identifier and certificate — as a Developer ID gives them identifier and
+    team.
+
+    **Red for**: a helper started again by an update, and an agent lost with it.
     """
-    builder = _prepare(machine, check_dir, lab)
+    builder = _prepare(machine, check_dir, lab, identity=_run_identity())
     try:
         app.launch(machine, f"starting {VERSION[0]} with the helper's self-test on")
         first = _wait_for_reports(machine, 1)[-1]
         lab.note(f"   {VERSION[0]}: {_summary(first)}, helper {first.get('helperVersion')}")
         expect("error" not in first, f"the self-test failed before the update: {first.get('error')}")
-        expect(first.get("helperVersion") == VERSION[0],
-               f"{VERSION[0]} reached helper {first.get('helperVersion')}, not its own")
+        _expect_helper_under_launchd(machine, first)
         newer = builder.build(*NEWER)
         app.quit_app(machine, f"ending {VERSION[0]}, its helper left running")
         helper = str(first.get("helperPid", ""))
         alive = machine.ssh.ask(f"kill -0 {shlex.quote(helper)} && echo alive", "asking whether the helper outlived uDeck")
         if "alive" not in alive.stdout:
             raise LabError("leaving the helper running", f"the helper (pid {helper}) ended with uDeck: the update "
-                                                         "would find none to be stuck on")
+                                                         "would find none to keep")
         app.install(machine, newer.zip, lab.note)
         app.launch(machine, f"starting {NEWER[0]} over the helper {VERSION[0]} left")
         second = _wait_for_reports(machine, 2)[-1]
         lab.note(f"   {NEWER[0]}: {_summary(second)}, helper {second.get('helperVersion')} pid {second.get('helperPid')}")
-        expect("error" not in second,
-               f"after the update uDeck could not reach a helper: {second.get('error')}")
-        expect(second.get("helperVersion") == NEWER[0],
-               f"after the update uDeck talks to helper {second.get('helperVersion')}, not {NEWER[0]}")
+        expect("error" not in second, f"after the update uDeck could not reach a helper: {second.get('error')}")
+        expect(second.get("helperInstance") == first.get("helperInstance"),
+               f"the update started the helper again (pid {first.get('helperPid')} → {second.get('helperPid')}): "
+               "every agent under it went with it")
+        expect(second.get("sleeperSurvived") is True and second.get("sleeperPid") == first.get("sleeperPid"),
+               f"the agent did not outlive the update: pid {first.get('sleeperPid')} before, "
+               f"{second.get('sleeperPid')} after, survived {second.get('sleeperSurvived')}")
         _expect_helper_under_launchd(machine, second)
     finally:
         _unregister(machine, lab)
 
 
-def _prepare(machine, check_dir, lab):
+def _run_identity():
+    """The run's own code-signing identity — or the check cannot be made."""
+    identity = os.environ.get(SIGN_IDENTITY, "").strip()
+    if not identity:
+        raise LabError("signing two builds alike", f"this run has no signing identity of its own ({SIGN_IDENTITY}, "
+                                                   "made by lab.yml on a runner); two ad-hoc builds cannot show it: an "
+                                                   "ad-hoc helper lets in only the uDeck it started with")
+    return identity
+
+
+def _prepare(machine, check_dir, lab, identity=None):
     """A lab build installed, not running, with the self-test switched on and no old reports — and the builder."""
     feed = updates.Feed(machine, lab.note)
-    builder = lab.builder(feed.url, check_dir.name)
+    builder = lab.builder(feed.url, check_dir.name, identity=identity)
     build = builder.build(*VERSION)
     app.quit_app(machine, "ending any uDeck already running")
     app.install(machine, build.zip, lab.note)
@@ -216,6 +242,10 @@ def _expect_helper_under_launchd(machine, report):
     pid = str(report.get("helperPid", ""))
     parent = machine.ssh.ask(f"ps -o ppid= -p {shlex.quote(pid)}", "asking who started the helper").stdout.strip()
     expect(parent == "1", f"the helper (pid {pid}) was not started by launchd: parent {parent or 'none'}")
+    # Since 0.9.38 it runs from its copy outside the bundle, which an update does not replace (HelperCopy).
+    command = machine.ssh.ask(f"ps -o command= -p {shlex.quote(pid)}", "asking what the helper runs from").stdout.strip()
+    expect(f"/Library/Application Support/{app.BUNDLE_ID}/agentd/" in command,
+           f"the helper (pid {pid}) runs from {command!r}, not from its copy outside the bundle")
     job = machine.ssh.ask(f"/bin/launchctl print gui/$(id -u)/{LABEL} 2>&1 | head -40", "reading the helper's job")
     expect("state = running" in job.stdout, f"launchd does not show the helper running:\n{job.stdout}")
 
