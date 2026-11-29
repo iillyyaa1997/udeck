@@ -355,11 +355,26 @@ struct MarkdownBlocks: View {
 
     @MainActor static func inline(_ text: String) -> AttributedString {
         if let made = inlineMade[text] { return made }
-        let parsed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        var parsed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
+        linkSites(&parsed)
         if inlineMade.count > 2_000 { inlineMade.removeAll() }
         inlineMade[text] = parsed
         return parsed
+    }
+
+    /// Sites named without `https://` made links (`BareDomains`) — not in
+    /// code, not in a link already.
+    static func linkSites(_ text: inout AttributedString) {
+        let plain = String(text.characters)
+        for found in BareDomains.find(in: plain) {
+            let start = text.characters.index(text.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: found.range.lowerBound))
+            let end = text.characters.index(start, offsetBy: plain.distance(from: found.range.lowerBound, to: found.range.upperBound))
+            let taken = text[start ..< end].runs.contains { run in
+                run.link != nil || run.inlinePresentationIntent?.contains(.code) == true
+            }
+            if !taken { text[start ..< end].link = found.url }
+        }
     }
 
     @MainActor static func blocks(_ text: String) -> [MarkdownBlock] {
