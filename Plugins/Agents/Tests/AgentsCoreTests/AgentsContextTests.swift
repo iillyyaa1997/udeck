@@ -184,12 +184,15 @@ struct AgentsContextTests {
     @Test("compacted in the pause: on, idle, nothing waiting, past the share, not again within five minutes")
     func pause() {
         let look = ContextLook.standard
-        func asks(_ idle: Bool = true, waiting: Int = 0, tokens: Int = 750, last: Date? = nil, _ change: (inout ContextLook) -> Void = { _ in }) -> Int? {
+        func asks(_ idle: Bool = true, waiting: Int = 0, tokens: Int = 750, last: Date? = nil, tried: Bool = false,
+                  _ change: (inout ContextLook) -> Void = { _ in }) -> Int? {
             var look = look
             change(&look)
             return AgentsApp.compactsInThePause(look: look, idle: idle, waiting: waiting, tokens: tokens, window: 1000,
-                                                lastCompaction: last)
+                                                lastCompaction: last, tried: tried)
         }
+        // One stopped or failed is not sent again in the same pause (11-29: «не отменяется»).
+        #expect(asks(tried: true) == nil)
         #expect(asks() == 75)
         #expect(asks(tokens: 690) == nil)
         #expect(asks(false) == nil)
@@ -198,6 +201,16 @@ struct AgentsContextTests {
         #expect(asks(last: Date().addingTimeInterval(-600)) == 75)
         #expect(asks { $0.pause = false } == nil)
         #expect(asks { $0.pauseAt = 80 } == nil)
+    }
+
+    @Test("a compaction sent in the pause is not sent again until the person writes")
+    func pauseTriedUntilWritten() {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-pause-" + UUID().uuidString)
+        let app = AgentsApp(home: home) { _ in }
+        let session = ChatSession(folder: home, account: app.account)
+        session.compactedInThePause = true
+        session.send("What next?")
+        #expect(!session.compactedInThePause)
     }
 
     @Test("Settings is told what the context group does, and the settings event changes it at once")

@@ -178,6 +178,10 @@ public final class ChatSession: Identifiable {
     /// words): for a notification when nobody is looking.
     @ObservationIgnored public var onAsk: ((ChatAsk) -> Void)?
     @ObservationIgnored public var onTurnFinished: ((String) -> Void)?
+    /// A compaction was sent in this pause (11-29): not sent again until the
+    /// person writes — stopped, it would come back with the very next turn's
+    /// end, and Stop could not stop it (the operator: «не отменяется»).
+    @ObservationIgnored public var compactedInThePause = false
     /// Told when what identifies the session changes (Claude's id, the title),
     /// for whoever keeps it on disk.
     @ObservationIgnored public var onRecord: (() -> Void)?
@@ -418,6 +422,7 @@ public final class ChatSession: Identifiable {
         guard !text.isEmpty || !files.isEmpty, !isEnded else { return }
         let told = payload ?? text
         let id = UUID()
+        compactedInThePause = false
         if !files.isEmpty { attachments[id] = files }
         // Starting, or starting again: it waits for the session to be up.
         if state == .starting || connection == nil {

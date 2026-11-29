@@ -102,4 +102,32 @@ struct AgentsCloseTests {
         #expect(app.conversations.isEmpty)
         try await until("its CLI ends") { claude.isEnded }
     }
+
+    @Test("«Новый с итогом» closes the old session: at once when idle, asked about first in a turn")
+    func freshClosesTheOld() async throws {
+        let (app, home, said) = app(delay: "0.3")
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let old = try #require(app.conversations.first)
+        try await until("idle") { old.claude?.state == .idle }
+
+        await app.handle(#"{"event":"press","id":"ctx:fresh"}"#)
+        try await until("the new one is shown") { app.selected.map { $0.id != old.id } ?? false }
+        try await until("the old one is closed") { !app.conversations.contains { $0.id == old.id } }
+        #expect(app.conversations.count == 1)
+        try await until("its CLI ends") { old.claude?.isEnded == true }
+
+        // In a turn: asked about, as ✕ asks — not stopped behind the person's back.
+        let busy = try #require(app.selected)
+        try await until("idle") { busy.claude?.state == .idle }
+        busy.send("Look at the folder")
+        try await until("working") { busy.claude?.state == .working }
+        await app.handle(#"{"event":"press","id":"ctx:fresh"}"#)
+        try await until("the new one is shown") { app.selected.map { $0.id != busy.id } ?? false }
+        try await until("asked") { app.confirmingClose == busy.id }
+        #expect(app.conversations.contains { $0.id == busy.id }, "not closed in a turn without asking")
+        app.render()
+        #expect(closeAsk(said, for: busy) != nil)
+    }
 }

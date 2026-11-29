@@ -23,12 +23,19 @@ extension AgentsApp {
             let summary = conversation.claude?.contextTrack.compactions.last?.summary ?? conversation.recap
             let provider = conversation.active
             let title = conversation.title
+            // In the old one's group, set by hand or not.
+            let group = self.group(of: conversation).map { (key: $0.key, name: groupName($0.key)) }
             Task {
-                await newConversation(in: conversation.folder, provider: provider)
+                await newConversation(in: conversation.folder, provider: provider, group: group)
                 guard let fresh = selected, fresh.id != conversation.id else { return }
                 fresh.carry(t("Это продолжение разговора «\(title)». Что было в нём:\n\n",
                               "This goes on from the conversation «\(title)». What happened in it:\n\n") + summary)
                 fresh.current.note("carried:\(summary.count / 4)")
+                // The new one takes the old one's place (the operator, 11-29:
+                // «не закрылся предыдущий чат… работают несколько чатов»):
+                // the old one closes, staying in the history; working, it is
+                // asked about first, as ✕ asks.
+                if conversation.current.state == .working { askToClose(conversation.id) } else { closeSession(conversation.id) }
                 render()
             }
         default:
@@ -45,17 +52,21 @@ extension AgentsApp {
               let percent = Self.compactsInThePause(look: settings.context, idle: session.state == .idle,
                                                     waiting: session.waitingMessages.count + session.unsentMessages.count,
                                                     tokens: tokens, window: window,
-                                                    lastCompaction: session.contextTrack.compactions.last?.at)
+                                                    lastCompaction: session.contextTrack.compactions.last?.at,
+                                                    tried: session.compactedInThePause)
         else { return }
         session.note("pause-compact:\(percent)")
         conversation.send("/compact")
+        session.compactedInThePause = true
     }
 
     /// Whether to compact now, and at what fill: on, idle, nothing waiting,
-    /// past the share chosen, and the last compaction over five minutes ago.
+    /// past the share chosen, the last compaction over five minutes ago, and
+    /// none `tried` in this pause already — one stopped or failed is not sent
+    /// again until the person writes.
     nonisolated static func compactsInThePause(look: ContextLook, idle: Bool, waiting: Int, tokens: Int, window: Int,
-                                               lastCompaction: Date?, now: Date = Date()) -> Int? {
-        guard look.pause, idle, waiting == 0, window > 0 else { return nil }
+                                               lastCompaction: Date?, tried: Bool = false, now: Date = Date()) -> Int? {
+        guard look.pause, idle, waiting == 0, window > 0, !tried else { return nil }
         let percent = Int((Double(tokens) / Double(window) * 100).rounded())
         guard percent >= look.pauseAt else { return nil }
         if let lastCompaction, now.timeIntervalSince(lastCompaction) < 300 { return nil }
