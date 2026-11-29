@@ -52,6 +52,7 @@ path (`ui.choose_folder`).
 """
 
 import hashlib
+from pathlib import Path
 import json
 import re
 import shlex
@@ -8056,3 +8057,137 @@ def _log_entries(machine, log):
     """The entries of a run log: its lines that are not a run's stderr under one."""
     text = machine.ssh.ask(f"cat {log} 2>/dev/null || true", "reading the run log").stdout
     return [line for line in text.splitlines() if line and not line.startswith("  ")]
+AGENTS_ROOT = Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agents"
+
+
+_KEY = """
+tell application "System Events" to tell process %(process)s
+  set frontmost to true
+  key code KEYCODE USING
+end tell
+return "pressed"
+"""
+
+
+def _key(machine, code, step, using=""):
+    script = ui._applescript(_KEY, process=ui.PROCESS).replace("KEYCODE", str(code)).replace(
+        "USING", (" using {" + using + "}") if using else "")
+    ui.ask(machine, script, step)
+
+
+def _rich(machine, check_dir, lab, width, name, settings=None):
+    _prepare(machine, check_dir, lab, main="c1", launch=False)
+    root = shlex.quote(str(AGENTS_ROOT))
+    machine.ssh.run(f"cd {root} && swift build -c release 2>&1 | tail -3", "building the Agents plugin", seconds=900)
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    fake, project = f"{home}/lab-chat/fake-claude.py", f"{home}/Workspace/udeck"
+    machine.ssh.run(
+        f"mkdir -p {UDECK_HOME}/plugins/agents {shlex.quote(project)} ~/lab-chat"
+        f" && cp {root}/agents/manifest.json {root}/agents/manifest.ru.json {UDECK_HOME}/plugins/agents/ && cp {root}/.build/release/agents {UDECK_HOME}/plugins/agents/agents"
+        f" && sed -i '' '/minUDeck/d' {UDECK_HOME}/plugins/agents/manifest.json"
+        f" && cp {root}/Tests/fake-claude.py {shlex.quote(fake)} && printf '# Notes\\n' > {shlex.quote(project)}/notes.md",
+        "installing the Agents plugin, the stand-in CLI and a project")
+    _write(machine, SETTINGS, {"language": "ru", **(settings or {})}, "uDeck in Russian")
+    _write(machine, PLUGIN_SETTINGS, {"version": 1, "disabled": [], "values": {"agents": {"claude": fake, "name_chats": False}}},
+           "pointing Agents at the stand-in")
+    tab = str(uuid.uuid4()).upper()
+    _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Работа", "windows": [
+        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": 11}]}]}, "placing Agents")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    allow = ui.wait_for(machine, "consent.agents.allow", "waiting for Agents to ask", ui.PANEL, seconds=20)
+    machine.click(*allow.middle, "allowing Agents")
+    new = ui.wait_for(machine, "row.button.new", "waiting for the card", ui.PANEL, seconds=40)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "[rich] show me", "asking for a rich answer")
+    ui.press_return(machine, "sending it")
+    machine.sleep(5)
+    machine.screenshot(check_dir, f"{name} 1 the answer drawn")
+    found = ui.walk(machine, "the feed", ui.PANEL)
+    links = [w for w in found if w.role == "AXLink"]
+    print(f"{name} links:", [(w.title, w.value, w.description, w.frame) for w in links][:10])
+    print(f"{name} tables:", [w.identifier for w in found if "feed.table" in w.identifier or "feed.code" in w.identifier])
+    target = next((w for w in links if "notes.md" in (w.title + w.value + w.description) and w.frame), None)
+    if target:
+        x, y, w, h = target.frame
+        machine.click(int(x + w / 2), int(y + h / 2), "the notes.md link")
+        machine.sleep(3)
+        print(f"{name} opened:", machine.ssh.run("pgrep -lf 'TextEdit|Xcode|Code' || true", "what opened").stdout.strip())
+        machine.screenshot(check_dir, f"{name} 2 after the link")
+
+
+def check_agents_rich(machine, check_dir, lab):
+    """An answer with a table, code with Copy, a quote, a rule, nested points and a path link, in a wide card."""
+    _rich(machine, check_dir, lab, 8, "rich")
+
+
+def check_agents_richnarrow(machine, check_dir, lab):
+    """The same answer in a narrow card: the table as a list."""
+    _rich(machine, check_dir, lab, 3, "narrow")
+
+
+def check_agents_groups(machine, check_dir, lab):
+    """Session groups (11-29, Q223/Q224): three sessions — one changing files in architecture/warren, one in a
+    repository of its own, one touching nothing — under «Warren», «Udeck» and «Без группы» in the session menu, each
+    heading with its badge, count and ＋; a right-click on a heading opens Новый чат здесь / Переименовать / Цвет /
+    Распустить."""
+    _rich(machine, check_dir, lab, 8, "groups")
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    project = f"{home}/Workspace/udeck"
+    machine.ssh.run(f"mkdir -p {shlex.quote(project)}/repos/udeck/.git {shlex.quote(project)}/architecture/warren",
+                    "a repository and a project folder")
+    try:
+        ui.wait_for(machine, "row.input.message", "the field still there", ui.PANEL, seconds=4)
+    except NotThere:
+        _open_the_panel(machine, "back to the panel")
+        machine.sleep(2)
+
+    def say(text, step):
+        field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+        machine.click(*field.middle, "the field")
+        ui.type_text(machine, text, step)
+        ui.press_return(machine, "sending it")
+        machine.sleep(4)
+
+    def new_session(step):
+        new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=10)
+        machine.click(*new.middle, "＋ " + step)
+        machine.sleep(1)
+        option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+        machine.click(*option.middle, "a new Claude session " + step)
+        machine.sleep(2)
+        ui.choose_folder(machine, project, "the folder " + step)
+        machine.sleep(4)
+
+    say(f"[touch {project}/architecture/warren/DESIGN.md {project}/architecture/warren/specs.md]", "warren's files")
+    new_session("for the repository")
+    say(f"[touch {project}/repos/udeck/Sources/App.swift {project}/repos/udeck/README.md]", "the repository's files")
+    new_session("touching nothing")
+    say("[rich] hello", "nothing touched")
+    machine.screenshot(check_dir, "groups 1 three sessions")
+    title = ui.wait_for(machine, "row.menu.session", "the title", ui.PANEL, seconds=8)
+    machine.click(title.x + 24, title.y + title.height / 2, "the title's text")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "groups 2 the menu in groups")
+    found = ui.walk(machine, "the menu", ui.PANEL)
+    print("groups menu:", [(w.identifier, w.title, w.value, w.description) for w in found
+                           if w.identifier.startswith("row.menu.session")][:30])
+    mx, my = title.middle
+    print("title:", (title.x, title.y, title.width, title.height))
+    machine.right_click(int(mx + 20), int(my + 40), "right-click the first group's heading")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "groups 3 a heading's right-click")
+    machine.key("esc", "the right-click menu away")
+    machine.sleep(1)
+    machine.key("esc", "the menu away")
+    machine.sleep(1)
