@@ -224,6 +224,7 @@ class Builder:
         note: Note,
         plugins_url: str | None = plugin_repository.base_url(),
         prebuilt: Path | None = None,
+        identity: str | None = None,
         popen: Callable[..., subprocess.Popen[str]] = subprocess.Popen,
         seconds: float = config.BUILD_SECONDS,
         sleep: Callable[[float], None] = time.sleep,
@@ -241,6 +242,9 @@ class Builder:
         self.feed_url = feed_url
         self.plugins_url = plugins_url
         self.prebuilt = prebuilt
+        # A code-signing identity for `make-app.sh --sign`, or None for ad-hoc —
+        # every lab build's way but one check's (`lab.yml`'s identity of the run).
+        self.identity = identity
         self.key = key
         self.note = note
         self.seconds = seconds
@@ -272,6 +276,7 @@ class Builder:
                     "--test-key", self.key.public_key,
                     *(["--test-plugins", self.plugins_url] if self.plugins_url is not None else []),
                     *(["--prebuilt", str(self.prebuilt)] if self.prebuilt is not None else []),
+                    *(["--sign", self.identity] if self.identity is not None else []),
                 ],
                 step,
                 out / "build.log",

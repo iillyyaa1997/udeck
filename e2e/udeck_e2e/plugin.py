@@ -396,7 +396,7 @@ class LabPlugin:
     # --- Builds ------------------------------------------------------------
 
     def builder(self, feed_url: str, for_check: str, release_key: str | None = None,
-                real_plugins: bool = False) -> builds.Builder:
+                real_plugins: bool = False, identity: str | None = None) -> builds.Builder:
         """Lab builds for this run, pointed at `feed_url` and carrying its own key — or a release's.
 
         A directory per check, because two checks build the same versions: the
@@ -410,6 +410,9 @@ class LabPlugin:
         `real_plugins` keeps the plugin catalogue's shipped addresses — github.com
         itself — for the one check that asks the real GitHub (`smoke`), and the
         build is held to having them.
+
+        `identity` signs with a code-signing identity instead of ad-hoc
+        (`builds.Builder.identity`).
         """
         if self.run_dir is None:
             raise LabError("preparing a build", "there is no run in progress")
@@ -422,6 +425,7 @@ class LabPlugin:
             key=builds.PublicKey(release_key) if release_key is not None else self.signing_key,
             note=self.note,
             prebuilt=self.prebuilt,
+            identity=identity,
             **({"plugins_url": None} if real_plugins else {}),
         )
 

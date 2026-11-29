@@ -381,10 +381,20 @@ fi
 
 echo "==> Signing with identity: $IDENTITY"
 
+# A Developer ID signs for distribution: a secure timestamp, and the full
+# hardened runtime. Anything else — ad-hoc, or the lab's self-signed identity
+# of its own run (`.github/workflows/lab.yml`: two builds signed alike, so that
+# one's helper accepts the next, as with a Developer ID) — has no team, so it
+# takes the ad-hoc build's entitlements and no timestamp.
+case "$IDENTITY" in
+    "Developer ID Application:"*) DISTRIBUTION=1 ;;
+    *) DISTRIBUTION=0 ;;
+esac
+
 # See the comment in the file itself. Scoped to ad-hoc so that a Developer ID
 # build keeps library validation, which is the point of the hardened runtime.
 SIGN_FLAGS=(--force --options runtime --sign "$IDENTITY")
-if [ "$IDENTITY" = "-" ]; then
+if [ "$DISTRIBUTION" = 0 ]; then
     SIGN_FLAGS+=(--entitlements Scripts/adhoc.entitlements)
 else
     # Notarisation refuses a Developer ID signature without a secure timestamp
@@ -422,7 +432,7 @@ if [ -d "$SPARKLE" ]; then
         [ -e "$helper" ] || continue
         if [ "$(basename "$helper")" = "Downloader.xpc" ]; then
             codesign --force --options runtime --sign "$IDENTITY" --preserve-metadata=entitlements \
-                $([ "$IDENTITY" = "-" ] || echo --timestamp) "$helper"
+                $([ "$DISTRIBUTION" = 0 ] || echo --timestamp) "$helper"
         else
             codesign "${SIGN_FLAGS[@]}" "$helper"
         fi
@@ -443,7 +453,7 @@ codesign "${SIGN_FLAGS[@]}" "$APP/Contents/Helpers/udeck-plugin"
 # outlives updates. It loads no one else's libraries, so it needs none of the
 # ad-hoc build's entitlements.
 AGENTD_FLAGS=(--force --options runtime --sign "$IDENTITY" --identifier "$AGENT_LABEL")
-[ "$IDENTITY" = "-" ] || AGENTD_FLAGS+=(--timestamp)
+[ "$DISTRIBUTION" = 0 ] || AGENTD_FLAGS+=(--timestamp)
 codesign "${AGENTD_FLAGS[@]}" "$APP/Contents/Helpers/udeck-agentd"
 # Not `--deep`: it would re-sign the framework's contents in its own order and
 # undo the inside-out pass above. Apple documents `--deep` as unsuitable for
