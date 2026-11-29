@@ -866,6 +866,8 @@ public enum Phrase: Sendable, Equatable {
     case feedActionRunning
     /// The line at a feed's top while earlier entries are held back (0.9.37).
     case feedEarlier(count: Int)
+    /// A colour setting back to none (the release after 0.9.38).
+    case colorReset
     case feedActionFailed
     /// A code block's Copy, and what it says once it has copied.
     case feedCopy

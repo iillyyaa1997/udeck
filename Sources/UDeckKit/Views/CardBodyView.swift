@@ -70,6 +70,8 @@ struct CardBodyView: View {
             // A click on a row's own control — a menu opening, the field taking
             // the keyboard — holds a peek too; the control still gets it.
             .simultaneousGesture(TapGesture().onEnded { shell.onInteract() })
+            // Its look, for the feed and the field (the release after 0.9.38).
+            .environment(\.cardLook, card.look)
 
             // A run that failed while these values are still fresh is said
             // here at once, under them, and goes with the next good run

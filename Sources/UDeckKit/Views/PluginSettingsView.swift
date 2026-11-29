@@ -389,10 +389,66 @@ struct PluginSettingControl: View {
                 .accessibilityIdentifier(identifier)
             }
             .help(declaration.help ?? "")
+
+        case .color:
+            // A colour for the dark panel and one for the light (the release
+            // after 0.9.38): two wells, and «Сбросить» back to none.
+            let text = if case .string(let text) = value { text } else { "" }
+            LabeledContent(declaration.label) {
+                ColorPairEditor(text: text, identifier: identifier) {
+                    model.setSetting(.string($0), key: declaration.key, for: id)
+                }
+            }
+            .help(declaration.help ?? "")
         }
 
         if let help = declaration.help {
             Text(help).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+/// Two colour wells — the dark panel's colour and the light one's — written
+/// back as a `color` setting's text, `"#dark #light"`; «Сбросить» empties it.
+struct ColorPairEditor: View {
+    let text: String
+    let identifier: String
+    let set: (String) -> Void
+    @Environment(\.strings) private var strings
+
+    private var pair: LookColor? { LookColor(text) }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            well(dark: true)
+            well(dark: false)
+            if !text.isEmpty {
+                Button(strings(.colorReset)) { set("") }
+                    .buttonStyle(.link)
+                    .accessibilityIdentifier(identifier + ".reset")
+            }
+        }
+    }
+
+    private func well(dark: Bool) -> some View {
+        let fallback = LookColor.RGB(red: dark ? 0.12 : 0.96, green: dark ? 0.13 : 0.96, blue: dark ? 0.15 : 0.97)
+        let rgb = pair.map { dark ? $0.dark : $0.light } ?? fallback
+        return HStack(spacing: 3) {
+            Image(systemName: dark ? "moon.fill" : "sun.max.fill").font(.caption2).foregroundStyle(.secondary)
+            ColorPicker("", selection: Binding(
+                get: { Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue) },
+                set: { color in
+                    let picked = NSColor(color).usingColorSpace(.sRGB) ?? .black
+                    let chosen = LookColor.RGB(red: picked.redComponent, green: picked.greenComponent,
+                                               blue: picked.blueComponent)
+                    let other = pair.map { dark ? $0.light : $0.dark } ?? (dark ? LookColor.RGB(red: 0.96, green: 0.96, blue: 0.97)
+                                                                              : LookColor.RGB(red: 0.12, green: 0.13, blue: 0.15))
+                    set(LookColor(dark: dark ? chosen : other, light: dark ? other : chosen).text)
+                }
+            ), supportsOpacity: false)
+            .labelsHidden()
+            .accessibilityIdentifier(identifier + (dark ? ".dark" : ".light"))
         }
     }
 }

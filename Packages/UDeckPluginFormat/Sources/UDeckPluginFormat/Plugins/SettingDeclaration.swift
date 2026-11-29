@@ -108,6 +108,10 @@ public struct SettingDeclaration: Codable, Equatable, Sendable {
         case int
         case string
         case enumeration = "enum"
+        /// A colour for the dark panel and the light one, as a `CardLook`
+        /// takes it: `"#1d2027 #f5f6f8"`, or `""` for none (the release
+        /// after 0.9.38).
+        case color
     }
 
     public var key: String
@@ -169,6 +173,10 @@ public struct SettingDeclaration: Codable, Equatable, Sendable {
         switch (type, defaultValue) {
         case (.bool, .bool), (.int, .int), (.string, .string):
             break
+        case (.color, .string(let value)):
+            if !value.isEmpty, LookColor(value) == nil {
+                return "the default \"\(value)\" is not a colour: \"#rrggbb\", \"#rrggbb #rrggbb\" (dark, light) or \"\""
+            }
         case (.enumeration, .string(let value)):
             guard let options, !options.isEmpty else {
                 return "an enum setting must list its options"
@@ -240,6 +248,8 @@ public struct SettingDeclaration: Codable, Equatable, Sendable {
             return .int(clamped)
         case (.string, .string):
             return value
+        case (.color, .string(let raw)):
+            return raw.isEmpty || LookColor(raw) != nil ? value : defaultValue
         case (.enumeration, .string(let raw)):
             guard let options, options.contains(where: { $0.value == raw }) else { return defaultValue }
             return value

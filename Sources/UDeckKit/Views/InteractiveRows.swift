@@ -47,6 +47,13 @@ struct ChipsRowView: View {
 struct FeedRowView: View {
     let entries: [FeedEntry]
     let theme: DeckTheme
+    /// The card's look (the release after 0.9.38): its background, text and
+    /// how its entries are drawn.
+    @Environment(\.cardLook) private var look
+    /// The theme its entries are drawn in, and what is under them: kept out of
+    /// `body`, which the compiler could not type-check in time with them in.
+    private var drawn: DeckTheme { theme.applying(look) }
+    private var underneath: Color { look?.background?.color(theme.ink) ?? theme.backing }
     /// Where the person scrolled it, told to the plugin (`feed`, 0.9.37).
     var send: ((ResidentEvent) -> Void)? = nil
     @State private var openGroups: Set<String> = []
@@ -93,9 +100,9 @@ struct FeedRowView: View {
                     ForEach(items) { item in
                         switch item {
                         case .entry(let entry):
-                            FeedEntryView(entry: entry, theme: theme).id(item.id)
+                            FeedEntryView(entry: entry, theme: drawn).id(item.id)
                         case .tools(let group):
-                            ToolGroupView(entries: group, theme: theme, open: Binding(
+                            ToolGroupView(entries: group, theme: drawn, open: Binding(
                                 get: { openGroups.contains(item.id) },
                                 set: { if $0 { openGroups.insert(item.id) } else { openGroups.remove(item.id) } }
                             )).id(item.id)
@@ -113,7 +120,7 @@ struct FeedRowView: View {
             // starts: a short conversation stays at the top, not pushed down.
             .modifier(StartsAtTheBottom())
             .modifier(FeedScrollWatch(position: $position, scrolling: $scrolling))
-            .background(RoundedRectangle(cornerRadius: 10).fill(theme.backing))
+            .background(RoundedRectangle(cornerRadius: 10).fill(underneath))
             // It gives way first: a question or the field under it is never
             // pushed out, nor the title line above.
             .frame(minHeight: 24, maxHeight: .infinity)
@@ -240,10 +247,29 @@ private struct ToolGroupView: View {
 private struct FeedEntryView: View {
     let entry: FeedEntry
     let theme: DeckTheme
+    @Environment(\.cardLook) private var look
     @State private var open = false
 
     var body: some View {
         switch entry.role {
+        case .user where look?.style != nil || look?.mine != nil:
+            VStack(alignment: .trailing, spacing: 2) {
+                if let files = entry.files, !files.isEmpty {
+                    HStack {
+                        Spacer(minLength: 30)
+                        MessageFiles(paths: files, theme: theme, entryID: entry.id)
+                    }
+                    .padding(.bottom, 2)
+                }
+                if !entry.text.isEmpty, let look {
+                    LookedUserMessage(text: entry.text, pending: entry.label != nil, look: look, theme: theme)
+                }
+                if let label = entry.label, !label.isEmpty {
+                    Text(label).font(theme.smallFont).foregroundStyle(theme.dim)
+                }
+            }
+        case .assistant where look != nil:
+            if let look { LookedAnswer(entry: entry, look: look, theme: theme) }
         case .user:
             VStack(alignment: .trailing, spacing: 2) {
                 if let files = entry.files, !files.isEmpty {
@@ -577,6 +603,10 @@ struct AskRowView: View {
 struct InputRowView: View {
     let input: InputRow
     let theme: DeckTheme
+    /// The card's look: the field's colour and the send button's accent.
+    @Environment(\.cardLook) private var look
+    private var sendFill: Color { look?.accentColor(theme.ink, theme: theme) ?? Color.accentColor }
+    private var fieldFill: Color { look?.field?.color(theme.ink) ?? theme.backing }
     let send: (ResidentEvent) -> Void
     /// Whose field this is — the card's window and the row — for `Drafts`.
     var draftKey: String = ""
@@ -929,7 +959,7 @@ struct InputRowView: View {
                     Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.accentColor.opacity(canSend ? 1 : 0.4)))
+                        .background(Circle().fill(sendFill.opacity(canSend ? 1 : 0.4)))
                 }
                 .buttonStyle(.plain)
                 .disabled(!canSend)
@@ -938,7 +968,7 @@ struct InputRowView: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12).fill(theme.backing))
+        .background(RoundedRectangle(cornerRadius: 12).fill(fieldFill))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
     }
 
@@ -1071,7 +1101,8 @@ struct TitleMenu: View {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
                        theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
                        act: { open = false; send(.press(id: $0)) },
-                       drop: { send(.drop(row: row, menu: menu.id, option: $0, group: $1)) }) { option in
+                       drop: { send(.drop(row: row, menu: menu.id, option: $0, group: $1)) },
+                       move: { send(.move(row: row, menu: menu.id, group: $0, before: $1)) }) { option in
                 open = false
                 send(.choose(row: row, menu: menu.id, option: option))
             }
@@ -1360,7 +1391,8 @@ struct MenuPill: View {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
                        theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
                        act: { open = false; send(.press(id: $0)) },
-                       drop: { send(.drop(row: row, menu: menu.id, option: $0, group: $1)) }) { option in
+                       drop: { send(.drop(row: row, menu: menu.id, option: $0, group: $1)) },
+                       move: { send(.move(row: row, menu: menu.id, group: $0, before: $1)) }) { option in
                 open = false
                 send(.choose(row: row, menu: menu.id, option: option))
             }
@@ -1633,6 +1665,9 @@ struct OptionList: View {
     /// An option dragged onto a group that takes it (`MenuGroup.drop`,
     /// 0.9.37): the option's id and the group's name; the list stays open.
     var drop: ((String, String) -> Void)? = nil
+    /// A group heading dragged onto another group (the release after
+    /// 0.9.38): the group moved and the one it goes before.
+    var move: ((String, String) -> Void)? = nil
     let choose: (String) -> Void
 
     var body: some View {
@@ -1650,7 +1685,9 @@ struct OptionList: View {
                     if let title = group.0, !title.isEmpty {
                         GroupHeading(title: title, heading: heading, count: group.1.count,
                                      prefix: prefix, theme: theme, act: act)
-                            .modifier(DropOnGroup(group: target, theme: theme, drop: drop))
+                            .modifier(DragOption(id: DropOnGroup.groupMark + title, text: title,
+                                                 on: move != nil && target != nil))
+                            .modifier(DropOnGroup(group: target, theme: theme, drop: drop, move: move))
                             .padding(.top, index == 0 ? 2 : 8).padding(.bottom, 2)
                     }
                     ForEach(group.1, id: \.id) { option in
@@ -1668,7 +1705,7 @@ struct OptionList: View {
                                     .accessibilityIdentifier("\(prefix).\(option.id).button")
                             }
                         }
-                        .modifier(DropOnGroup(group: target, theme: theme, drop: drop))
+                        .modifier(DropOnGroup(group: target, theme: theme, drop: drop, move: move))
                     }
                 }
                 if let note, !note.isEmpty {
@@ -1758,7 +1795,12 @@ private struct DropOnGroup: ViewModifier {
     let group: String?
     let theme: DeckTheme
     let drop: ((String, String) -> Void)?
+    var move: ((String, String) -> Void)? = nil
     @State private var over = false
+
+    /// What a dragged group heading carries before its name: an option's id
+    /// never starts with it.
+    static let groupMark = "\u{1}group:"
 
     func body(content: Content) -> some View {
         if let group, let drop {
@@ -1766,6 +1808,12 @@ private struct DropOnGroup: ViewModifier {
                 .background(RoundedRectangle(cornerRadius: 6).fill(over ? Color.accentColor.opacity(0.16) : Color.clear))
                 .dropDestination(for: String.self) { items, _ in
                     guard let id = items.first else { return false }
+                    if id.hasPrefix(Self.groupMark) {
+                        let moved = String(id.dropFirst(Self.groupMark.count))
+                        guard let move, moved != group else { return false }
+                        move(moved, group)
+                        return true
+                    }
                     drop(id, group)
                     return true
                 } isTargeted: { over = $0 }

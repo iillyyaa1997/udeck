@@ -216,6 +216,10 @@ public enum ResidentEvent: Equatable, Sendable {
     /// An option of a menu was dragged onto a group that takes it (0.9.37):
     /// the row, the menu, the option and the group's name.
     case drop(row: String, menu: String, option: String, group: String)
+    /// A menu's group heading dragged onto another group that takes drops
+    /// (the release after 0.9.38): the row, the menu, the group moved and the
+    /// one it goes before — the person's own order of the groups.
+    case move(row: String, menu: String, group: String, before: String)
 
     /// Which place an event is about, and what uDeck knows of it.
     public struct About: Equatable, Sendable {
@@ -297,6 +301,9 @@ public enum ResidentEvent: Equatable, Sendable {
             wire.at = at.rawValue
         case .drop(let row, let menu, let option, let group):
             wire = Wire(event: "drop", id: group, row: row, menu: menu, option: option)
+        case .move(let row, let menu, let group, let before):
+            wire = Wire(event: "move", id: group, row: row, menu: menu)
+            wire.to = before
         }
         if let place {
             wire.view = place.view

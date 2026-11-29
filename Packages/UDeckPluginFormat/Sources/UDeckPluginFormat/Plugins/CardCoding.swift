@@ -146,7 +146,7 @@ extension CardRow: Codable {
 }
 
 extension Card: Codable {
-    enum CodingKeys: String, CodingKey, CaseIterable { case state, title, chip, rows, actions, ttl, attention }
+    enum CodingKeys: String, CodingKey, CaseIterable { case state, title, chip, rows, actions, ttl, attention, look }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -158,7 +158,9 @@ extension Card: Codable {
             actions: try c.decodeIfPresent([CardAction].self, forKey: .actions) ?? [],
             ttl: try c.decodeIfPresent(TimeInterval.self, forKey: .ttl),
             // Lenient: a card is drawn whatever its attention says.
-            attention: (try? c.decodeIfPresent(CardAttention.self, forKey: .attention)) ?? nil
+            attention: (try? c.decodeIfPresent(CardAttention.self, forKey: .attention)) ?? nil,
+            // Lenient too: a look never breaks a card.
+            look: (try? c.decodeIfPresent(CardLook.self, forKey: .look)) ?? nil
         )
     }
 
@@ -171,5 +173,6 @@ extension Card: Codable {
         if !actions.isEmpty { try c.encode(actions, forKey: .actions) }
         try c.encodeIfPresent(ttl, forKey: .ttl)
         try c.encodeIfPresent(attention, forKey: .attention)
+        try c.encodeIfPresent(look, forKey: .look)
     }
 }

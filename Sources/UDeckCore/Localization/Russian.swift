@@ -757,6 +757,7 @@ struct Russian: Vocabulary {
             default: "\(count) действий"
             }
         case .feedActionRunning: "работает"
+        case .colorReset: "Сбросить"
         case .feedEarlier(let count):
             switch count % 10 {
             case 1 where count % 100 != 11: "Выше ещё \(count) запись"
