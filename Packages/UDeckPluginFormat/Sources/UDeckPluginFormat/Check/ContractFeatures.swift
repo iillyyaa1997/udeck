@@ -152,8 +152,9 @@ public enum ContractFeatures {
     /// settings in groups with a preview, a badge's details and a meter's parts;
     /// 0.9.33 and 0.9.34 change nothing in it; 0.9.35 brings a picker's panel;
     /// 0.9.36 changes nothing in it; 0.9.37 brings a menu's group headings,
-    /// right-click menus and drops, and a feed's earlier entries.
-    static let reviewedAt = "0.9.37"
+    /// right-click menus and drops, and a feed's earlier entries; 0.9.38
+    /// changes nothing in it.
+    static let reviewedAt = "0.9.38"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 

@@ -8,6 +8,19 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.38] — 2026-11-29
+
+- **An update no longer restarts the chat's helper**, nor the agents it runs:
+  the helper runs from a copy of its own build outside the application, which
+  an update leaves alone, and the updated uDeck takes the running helper back.
+  Agents' sessions go on through an update with their monitors and shells.
+  This one update still restarts it once; the next ones do not.
+- Agents (installed separately): sessions in groups — gathered by the files
+  they work with or by Haiku, a plain «＋» for a new chat in a group, colours,
+  dragged between groups; background tasks shown as «◉ Фоновые» and brought
+  back after a restart; «Отправить все сразу» for waiting messages; /mcp as a
+  compact list in the card.
+
 ## [0.9.37] — 2026-11-28
 
 - **A chat stays where you read**: scrolled up while the agent writes, what
