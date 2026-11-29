@@ -48,7 +48,7 @@ struct AgentsWaitingTests {
         try await submit(app, "Ask me a question")
         let last = try #require(try feed(app).last)
         #expect(last["role"]?.string == "user" && last["text"]?.string == "Ask me a question")
-        #expect(last["label"]?.string == "goes in after the current step")
+        #expect(last["label"]?.string == "Goes in after the current step")
         claude.answer(claude.asks[0], with: .allow)
         try await until("the question") { claude.asks.first?.ask.toolName == "AskUserQuestion" }
         let entries = try feed(app)

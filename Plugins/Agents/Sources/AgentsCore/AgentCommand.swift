@@ -67,45 +67,45 @@ enum AgentsSuggest {
     /// claude's own commands in Russian, by name. What it lists beyond these
     /// is a skill, its own description as it is.
     static let claudeCommands: [String: String] = [
-        "model": "сменить модель",
-        "effort": "сменить усилие",
-        "clear": "новый чат в этой папке, этот останется в списке",
-        "rename": "переименовать чат",
-        "compact": "сжать разговор, освободить контекст",
-        "context": "сколько занято контекста",
-        "usage": "расход и лимиты",
-        "init": "создать CLAUDE.md для проекта",
+        "model": "Сменить модель",
+        "effort": "Сменить усилие",
+        "clear": "Новый чат в этой папке, этот останется в списке",
+        "rename": "Переименовать чат",
+        "compact": "Сжать разговор, освободить контекст",
+        "context": "Сколько занято контекста",
+        "usage": "Расход и лимиты",
+        "init": "Создать CLAUDE.md для проекта",
         "mcp": "MCP-серверы: переподключить, включить, выключить",
-        "goal": "работать, пока не выполнено условие",
-        "fast": "быстрый режим: вкл или выкл",
-        "advisor": "советоваться с более сильной моделью",
-        "recap": "итог сессии одной строкой",
-        "debug": "журнал отладки и разбор проблемы",
-        "design": "доступ агента к проектам Claude Design",
-        "design-consent": "дать доступ к проектам Claude Design",
-        "design-revoke": "забрать доступ к проектам Claude Design",
-        "auto-mode-setup": "настроить авто-режим под это окружение",
-        "autocompact": "когда сжимать разговор самому",
-        "config": "поменять настройку: ключ=значение",
-        "output-style": "стиль ответов: список или выбрать",
-        "import": "перенести настройки другого агента",
-        "reload-plugins": "подхватить изменения плагинов",
-        "reload-skills": "подхватить скилы, изменённые на диске",
-        "security-review": "проверка безопасности изменений в ветке",
-        "insights": "отчёт по твоим сессиям",
-        "skill-doctor": "какие скилы не используются и занимают контекст",
-        "list-agents": "другие агенты и сессии, которым можно написать",
-        "team-onboarding": "гайд для коллег по твоему опыту",
+        "goal": "Работать, пока не выполнено условие",
+        "fast": "Быстрый режим: вкл или выкл",
+        "advisor": "Советоваться с более сильной моделью",
+        "recap": "Итог сессии одной строкой",
+        "debug": "Журнал отладки и разбор проблемы",
+        "design": "Доступ агента к проектам Claude Design",
+        "design-consent": "Дать доступ к проектам Claude Design",
+        "design-revoke": "Забрать доступ к проектам Claude Design",
+        "auto-mode-setup": "Настроить авто-режим под это окружение",
+        "autocompact": "Когда сжимать разговор самому",
+        "config": "Поменять настройку: ключ=значение",
+        "output-style": "Стиль ответов: список или выбрать",
+        "import": "Перенести настройки другого агента",
+        "reload-plugins": "Подхватить изменения плагинов",
+        "reload-skills": "Подхватить скилы, изменённые на диске",
+        "security-review": "Проверка безопасности изменений в ветке",
+        "insights": "Отчёт по твоим сессиям",
+        "skill-doctor": "Какие скилы не используются и занимают контекст",
+        "list-agents": "Другие агенты и сессии, которым можно написать",
+        "team-onboarding": "Гайд для коллег по твоему опыту",
     ]
 
     /// Codex's commands — the card's, as the protocol has no text command.
     static let codexCommands: [(name: String, russian: String, english: String)] = [
-        ("model", "сменить модель", "change the model"),
-        ("effort", "сменить усилие", "change the effort"),
-        ("compact", "сжать разговор, освободить контекст", "sum the thread up, freeing its context"),
-        ("review", "ревью того, что не закоммичено", "review what is not committed"),
-        ("new", "новый чат в этой папке", "a new chat in this folder"),
-        ("rename", "переименовать чат", "rename the chat"),
+        ("model", "Сменить модель", "Change the model"),
+        ("effort", "Сменить усилие", "Change the effort"),
+        ("compact", "Сжать разговор, освободить контекст", "Sum the thread up, freeing its context"),
+        ("review", "Ревью того, что не закоммичено", "Review what is not committed"),
+        ("new", "Новый чат в этой папке", "A new chat in this folder"),
+        ("rename", "Переименовать чат", "Rename the chat"),
     ]
 
     /// The tabs: commands on «/» at the start — the CLI runs one only there —
@@ -128,7 +128,7 @@ enum AgentsSuggest {
                     let about = app.russian ? russian : command.description
                     commands.append(item("c:" + command.name, tab: "commands", text: "/" + command.name,
                                          detail: about, hint: command.argumentHint,
-                                         note: byTheCard.contains(command.name) ? app.t("карточка", "card") : nil))
+                                         note: byTheCard.contains(command.name) ? app.t("Карточка", "Card") : nil))
                 } else {
                     skills.append(item("s:" + command.name, tab: "skills", text: "/" + command.name,
                                        detail: firstSentence(command.description), hint: command.argumentHint))
@@ -139,14 +139,14 @@ enum AgentsSuggest {
                 for name in ["model", "effort", "clear", "rename"] {
                     commands.append(item("c:" + name, tab: "commands", text: "/" + name,
                                          detail: app.russian ? claudeCommands[name] ?? "" : name, hint: nil,
-                                         note: app.t("карточка", "card")))
+                                         note: app.t("Карточка", "Card")))
                 }
             }
             return commands + skills
         case .codex(let session):
             let commands = codexCommands.map { command in
                 item("c:" + command.name, tab: "commands", text: "/" + command.name,
-                     detail: app.t(command.russian, command.english), hint: nil, note: app.t("карточка", "card"))
+                     detail: app.t(command.russian, command.english), hint: nil, note: app.t("Карточка", "Card"))
             }
             let skills = session.skills.map { skill in
                 item("s:" + skill.name, tab: "skills", text: "$" + skill.name, detail: firstSentence(skill.description),

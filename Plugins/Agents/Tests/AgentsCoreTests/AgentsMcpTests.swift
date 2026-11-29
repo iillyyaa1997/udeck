@@ -43,10 +43,10 @@ struct AgentsMcpTests {
     @Test("why a server failed, in a few words")
     func reasons() {
         let app = AgentsApp(home: FileManager.default.temporaryDirectory) { _ in }
-        #expect(AgentsCard.mcpReason("getaddrinfo ENOTFOUND pc-ilya", app) == "host not found")
-        #expect(AgentsCard.mcpReason("ECONNRESET: The socket connection was closed unexpectedly", app) == "connection reset")
-        #expect(AgentsCard.mcpReason("Server rejected the configured Authorization header (HTTP 403)", app) == "access denied (403)")
-        #expect(AgentsCard.mcpReason(nil, app) == "failed")
+        #expect(AgentsCard.mcpReason("getaddrinfo ENOTFOUND pc-ilya", app) == "Host not found")
+        #expect(AgentsCard.mcpReason("ECONNRESET: The socket connection was closed unexpectedly", app) == "Connection reset")
+        #expect(AgentsCard.mcpReason("Server rejected the configured Authorization header (HTTP 403)", app) == "Access denied (403)")
+        #expect(AgentsCard.mcpReason(nil, app) == "Failed")
     }
 
     @Test("nine servers: six rows and «N more», so that the field stays in sight")
@@ -106,7 +106,7 @@ struct AgentsMcpTests {
         try await until("the list") { claude.mcp?.servers.count == 3 && claude.mcp?.contextTokens ?? 0 > 0 }
         #expect(!status(app).contains { $0["button"]?["id"]?.string == "mcp:open" }, "no button while the list is open")
         let counts = (bar(app, "mcp-head")?["items"]?.array ?? []).compactMap { $0["badge"]?["text"]?.string }
-        #expect(counts == ["1 works", "1 needs a sign-in", "1 failed", "calls 1"])
+        #expect(counts == ["1 works", "1 needs a sign-in", "1 failed", "Calls 1"])
         let meter = try #require(rows(app).first { $0["meter"] != nil }?["meter"])
         #expect(meter["caption"]?.string?.hasPrefix("1.3k of") == true, "plane: two loaded tools and its instructions")
         #expect(meter["parts"]?.array?.count == 1)
@@ -121,7 +121,7 @@ struct AgentsMcpTests {
         let failed = try #require(bar(app, "mcp-s-home-assistant")?["items"]?.array)
         #expect(failed.contains { $0["button"]?["id"]?.string == "mcp:reconnect:home-assistant" })
         let reason = try #require(failed.first { $0["badge"] != nil }?["badge"])
-        #expect(reason["text"]?.string == "access denied (403)", "a few words; the error itself on a click")
+        #expect(reason["text"]?.string == "Access denied (403)", "a few words; the error itself on a click")
         #expect(reason["details"]?.array?.first?["text"]?.string == "HTTP 403")
 
         // Off, then on again.

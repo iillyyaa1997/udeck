@@ -42,12 +42,12 @@ enum ContextCard {
                          compactsAt: claude.context?.compactsAt, points: track.points, compactions: track.compactions,
                          turnGrowth: track.turnGrowth, heavy: track.heavy, cacheCold: track.cacheCold(),
                          cacheWarm: track.lastCall != nil, costUSD: track.costUSD, wallMs: track.wallMs, apiMs: track.apiMs,
-                         model: session.current.modelName, effort: session.current.effort.map { AgentsCard.effortName($0, app) },
+                         model: session.current.modelName, effort: session.current.effort.map { AgentsCard.effortName($0, app).lowerFirst },
                          account: claude.account.name, week: limits?.week, weekPerHour: limits?.weekPerHour())
         case .codex:
             guard let percent = session.current.contextPercent else { return nil }
             return Facts(tokens: Int(percent * 10_000), window: 1_000_000, model: session.current.modelName,
-                         effort: session.current.effort.map { AgentsCard.effortName($0, app) })
+                         effort: session.current.effort.map { AgentsCard.effortName($0, app).lowerFirst })
         }
     }
 
@@ -64,7 +64,7 @@ enum ContextCard {
             guard look.details == "click" else { return nil }
             text = "ⓘ"
         case "percent":
-            text = app.t("контекст \(percent)%", "context \(percent)%")
+            text = app.t("Контекст \(percent)%", "Context \(percent)%")
             shorter = ["\(percent)%"]
         case "pie":
             text = pie(facts.percent) + " \(percent)%"
@@ -134,20 +134,20 @@ enum ContextCard {
             // Every part chosen is there, said when it will be known — not
             // left out until then (the operator, 11-28: «совсем не то что я
             // апрувил», the details bare after Agents started again).
-            rows.append(["kv": [.string(app.t("Как рос", "How it grew")), .string(app.t("после пары ходов", "after a couple of turns"))]])
+            rows.append(["kv": [.string(app.t("Как рос", "How it grew")), .string(app.t("После пары ходов", "After a couple of turns"))]])
         }
         if look.turns {
             if let left = turnsLeft(facts, look), let growth = facts.turnGrowth {
                 rows.append(["text": .string(app.t("≈ \(left) \(turnsWord(left)) до сжатия — сейчас ход добавляет ~\(tokens(growth))",
                                                    "≈ \(left) turns to compaction — a turn adds ~\(tokens(growth)) now"))])
             } else {
-                rows.append(["kv": [.string(app.t("До сжатия", "To compaction")), .string(app.t("посчитаю после хода", "known after a turn"))]])
+                rows.append(["kv": [.string(app.t("До сжатия", "To compaction")), .string(app.t("Посчитаю после хода", "Known after a turn"))]])
             }
         }
         if look.heavy {
             rows.append(["text": .string(app.t("Больше всего заняли", "What took the most"))])
             if facts.heavy.isEmpty {
-                rows.append(["text": .string(app.t("пока ничего заметного", "nothing large yet"))])
+                rows.append(["text": .string(app.t("Пока ничего заметного", "Nothing large yet"))])
             } else {
                 rows.append(["list": .array(facts.heavy.prefix(4).map { piece in
                     ["text": .string(String(piece.label.prefix(60))), "note": .string(tokens(piece.tokens))]
@@ -156,14 +156,14 @@ enum ContextCard {
         }
         var pairs: [(String, String, String?)] = []
         if look.cache, !facts.cacheWarm {
-            pairs.append((app.t("Кэш", "Cache"), app.t("после первого ответа", "after the first answer"), nil))
+            pairs.append((app.t("Кэш", "Cache"), app.t("После первого ответа", "After the first answer"), nil))
         }
         if look.cache, facts.cacheWarm {
             if let cold = facts.cacheCold {
-                pairs.append((app.t("Кэш", "Cache"), app.t("тёплый ещё \(minutes(cold.timeIntervalSinceNow)) мин",
-                                                             "warm for \(minutes(cold.timeIntervalSinceNow)) more min"), "ok"))
+                pairs.append((app.t("Кэш", "Cache"), app.t("Тёплый ещё \(minutes(cold.timeIntervalSinceNow)) мин",
+                                                             "Warm for \(minutes(cold.timeIntervalSinceNow)) more min"), "ok"))
             } else {
-                pairs.append((app.t("Кэш", "Cache"), app.t("остыл: следующий ход прочтёт всё заново", "cold: the next turn reads it all again"), "warn"))
+                pairs.append((app.t("Кэш", "Cache"), app.t("Остыл: следующий ход прочтёт всё заново", "Cold: the next turn reads it all again"), "warn"))
             }
         }
         if look.week {
@@ -171,18 +171,18 @@ enum ContextCard {
                 pairs.append((app.t("Неделя", "Week"), app.t("+\(share(rate))% за последний час", "+\(share(rate))% in the last hour"),
                               rate >= 0.02 ? "warn" : nil))
             } else {
-                pairs.append((app.t("Неделя", "Week"), app.t("скорость — через 10 мин наблюдения", "its pace in 10 minutes of watching"), nil))
+                pairs.append((app.t("Неделя", "Week"), app.t("Скорость — через 10 мин наблюдения", "Its pace in 10 minutes of watching"), nil))
             }
         }
         if look.cost, (facts.costUSD ?? 0) <= 0, facts.wallMs <= 0 {
-            pairs.append((app.t("Сессия", "Session"), app.t("после первого хода", "after the first turn"), nil))
+            pairs.append((app.t("Сессия", "Session"), app.t("После первого хода", "After the first turn"), nil))
         }
         if look.cost, (facts.costUSD ?? 0) > 0 || facts.wallMs > 0 {
             var said = facts.costUSD.flatMap { $0 > 0 ? money($0) : nil } ?? ""
             if facts.wallMs > 0 {
                 let spent = app.t("ходы \(duration(facts.wallMs, app)), модель \(duration(facts.apiMs, app))",
                                   "turns \(duration(facts.wallMs, app)), model \(duration(facts.apiMs, app))")
-                said = said.isEmpty ? spent : said + " · " + spent
+                said = said.isEmpty ? spent.capitalFirst : said + " · " + spent
             }
             pairs.append((app.t("Сессия", "Session"), said, nil))
         }

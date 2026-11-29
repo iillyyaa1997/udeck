@@ -54,8 +54,8 @@ struct AgentsSuggestTests {
         #expect(!commands.contains("/color") && !commands.contains("/ultrareview"), "dead in a card, or paid")
         let all = suggest["items"]?.array ?? []
         let compact = try #require(all.first { $0["text"]?.string == "/compact" })
-        #expect(compact["detail"]?.string == "сжать разговор, освободить контекст  <optional custom summarization instructions>")
-        #expect(all.first { $0["text"]?.string == "/model" }?["note"]?.string == "карточка")
+        #expect(compact["detail"]?.string == "Сжать разговор, освободить контекст  <optional custom summarization instructions>")
+        #expect(all.first { $0["text"]?.string == "/model" }?["note"]?.string == "Карточка")
         #expect(items(suggest, tab: "skills") == ["/code-review", "/planning-workflow"])
         #expect(all.first { $0["text"]?.string == "/code-review" }?["detail"]?.string
             == "Review the current diff for correctness bugs  [low|medium|high]")

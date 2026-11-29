@@ -170,7 +170,7 @@ struct AgentsStopTests {
         app.render()
         func rows() throws -> [JSONValue] { try #require(said.lastCard?["rows"]?.array) }
         let feed = try #require(try rows().compactMap { $0["feed"]?.array }.first)
-        let unsent = feed.filter { $0["label"]?.string == "не отправлено" }.compactMap { $0["text"]?.string }
+        let unsent = feed.filter { $0["label"]?.string == "Не отправлено" }.compactMap { $0["text"]?.string }
         #expect(unsent == ["second", "third"])
         #expect(feed.contains { $0["role"]?.string == "note" && $0["text"]?.string == "Остановлено" })
         #expect(try rows().allSatisfy { $0["bar"]?["id"]?.string != "live" }, "nothing runs")

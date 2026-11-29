@@ -142,7 +142,7 @@ enum AgentsCard {
     static func tiny(_ app: AgentsApp) -> [JSONValue] {
         guard !app.conversations.isEmpty else { return [["text": .string(app.t("Сессий нет", "No sessions"))]] }
         return [["list": .array(app.conversations.map { session in
-            ["text": .string(session.title), "note": .string(stateWord(session, app)), "icon": .string(icon(session))]
+            ["text": .string(session.title), "note": .string(stateWord(session, app).capitalFirst), "icon": .string(icon(session))]
         })]]
     }
 
@@ -384,7 +384,7 @@ enum AgentsCard {
         guard !windows.isEmpty else { return nil }
         let text = windows.map { window in
             windowName(window.minutes, app) + " " + "\(Int((window.usage.used * 100).rounded()))%"
-        }.joined(separator: " · ")
+        }.joined(separator: " · ").capitalFirst
         let fullest = windows.map(\.usage.used).max() ?? 0
         let tone = fullest >= 0.9 ? "crit" : fullest >= 0.75 ? "warn" : "info"
         return ["text": .string(text), "tone": .string(tone), "icon": "account"]
@@ -485,7 +485,7 @@ enum AgentsCard {
             : app.t("Модель Codex — со следующего сообщения. Модель Claude — разговор перейдёт к нему",
                     "A Codex model from the next message. A Claude model — the conversation moves to it")
         var model: [String: JSONValue] = [
-            "id": "model", "icon": "model", "text": .string(agent.modelName ?? app.t("модель", "model")),
+            "id": "model", "icon": "model", "text": .string(agent.modelName ?? app.t("Модель", "Model")),
             "note": .string(modelNote), "options": .array(modelOptions(session, app, prefix: "")),
         ]
         if let current = agent.currentModel.map({ agent.provider.rawValue + ":" + $0.value }) { model["selected"] = .string(current) }
@@ -493,7 +493,7 @@ enum AgentsCard {
         order.append("model")
         var effort: [String: JSONValue] = [
             "id": "effort", "icon": "effort",
-            "text": .string(app.effortShown(agent).map { effortName($0, app) } ?? app.t("усилие", "effort")),
+            "text": .string(app.effortShown(agent).map { effortName($0, app) } ?? app.t("Усилие", "Effort")),
             "note": .string(agent.provider == .claude
                 ? app.t("Со следующего сообщения: сессия продолжится с ним", "From the next message: the session continues with it")
                 : app.t("Со следующего сообщения", "From the next message")),
@@ -515,7 +515,7 @@ enum AgentsCard {
         if case .claude(let claude) = agent {
             panel.append([
                 "id": "chrome", "icon": "browser", "text": .string(app.t("Браузер Chrome", "Chrome browser")), "style": "switch",
-                "options": [["id": "on", "text": .string(app.t("вкл", "on"))], ["id": "off", "text": .string(app.t("выкл", "off"))]],
+                "options": [["id": "on", "text": .string(app.t("Вкл", "On"))], ["id": "off", "text": .string(app.t("Выкл", "Off"))]],
                 "selected": .string(claude.chrome == true ? "on" : "off"),
                 "note": .string(app.t("Сессия продолжится с ним или без него", "The session continues with it or without it")),
             ])
@@ -525,7 +525,7 @@ enum AgentsCard {
         let narrowCard = narrow(app)
         var pickers: [JSONValue] = narrowCard ? [] : order.filter(app.pins.contains).compactMap { menus[$0].map(JSONValue.object) }
         let summary = narrowCard ? shortModel(agent)
-            : (agent.modelName ?? app.t("модель", "model")) + " · " + (app.effortShown(agent).map { effortName($0, app) } ?? app.t("усилие", "effort"))
+            : (agent.modelName ?? app.t("Модель", "Model")) + " · " + (app.effortShown(agent).map { effortName($0, app).lowerFirst } ?? app.t("усилие", "effort"))
         var chip: [String: JSONValue] = [
             "id": "panel", "text": .string(summary), "panel": .array(panel), "settings": "",
             "note": .string(app.t("Модель — сразу; усилие и Chrome — сессия продолжится с ними",
@@ -576,14 +576,14 @@ enum AgentsCard {
 
     static func effortName(_ level: String, _ app: AgentsApp) -> String {
         switch level {
-        case "none": app.t("без размышлений", "no reasoning")
-        case "minimal": app.t("минимальное", "minimal")
-        case "low": app.t("низкое", "low")
-        case "medium": app.t("среднее", "medium")
-        case "high": app.t("высокое", "high")
-        case "xhigh": app.t("очень высокое", "very high")
-        case "max": app.t("максимум", "max")
-        case "ultra": app.t("ультра", "ultra")
+        case "none": app.t("Без размышлений", "No reasoning")
+        case "minimal": app.t("Минимальное", "Minimal")
+        case "low": app.t("Низкое", "Low")
+        case "medium": app.t("Среднее", "Medium")
+        case "high": app.t("Высокое", "High")
+        case "xhigh": app.t("Очень высокое", "Very high")
+        case "max": app.t("Максимум", "Max")
+        case "ultra": app.t("Ультра", "Ultra")
         default: level
         }
     }
@@ -616,7 +616,7 @@ enum AgentsCard {
     /// Why «Авто» picks what it would pick now.
     static func autoReason(_ app: AgentsApp, now: Date) -> String {
         guard let (account, pick) = app.autoPick(now: now) else {
-            return app.t("сейчас все учётки упёрлись в лимит", "every account is at its limit now")
+            return app.t("Сейчас все учётки упёрлись в лимит", "Every account is at its limit now")
         }
         let name = accountName(account, app)
         let why: String = switch pick.reason {
@@ -629,12 +629,12 @@ enum AgentsCard {
         case .onlyTheMainLeft:
             app.t("других не осталось", "nothing else is left")
         }
-        return app.t("сейчас ", "now ") + name + ": " + why + (pick.estimated && app.limits.isEmpty ? app.t(" (оценка)", " (a guess)") : "")
+        return app.t("Сейчас ", "Now ") + name + ": " + why + (pick.estimated && app.limits.isEmpty ? app.t(" (оценка)", " (a guess)") : "")
     }
 
     /// An account's limits in a line: «5 ч 92% · неделя 71% · сброс в 18:40».
     static func limitsText(_ account: ChatAccount, _ app: AgentsApp, now: Date) -> String {
-        guard let limits = app.limits[account.name] else { return app.t("лимиты ещё не известны", "limits not known yet") }
+        guard let limits = app.limits[account.name] else { return app.t("Лимиты ещё не известны", "Limits not known yet") }
         var parts: [String] = []
         if let five = limits.fiveHour { parts.append(app.t("5 ч ", "5 h ") + percent(five.used)) }
         if let week = limits.week { parts.append(app.t("неделя ", "week ") + percent(week.used)) }
@@ -643,7 +643,7 @@ enum AgentsCard {
         } else if let five = limits.fiveHour, five.used >= 0.8, let resets = five.resetsAt {
             parts.append(app.t("сброс ", "resets ") + when(resets, app, now: now))
         }
-        return parts.isEmpty ? app.t("лимиты ещё не известны", "limits not known yet") : parts.joined(separator: " · ")
+        return parts.isEmpty ? app.t("Лимиты ещё не известны", "Limits not known yet") : parts.joined(separator: " · ").capitalFirst
     }
 
     static func percent(_ fraction: Double) -> String { "\(Int((max(0, min(1, fraction)) * 100).rounded()))%" }
@@ -662,7 +662,7 @@ enum AgentsCard {
     }
 
     static func accountName(_ account: ChatAccount, _ app: AgentsApp) -> String {
-        account.configDir == nil ? app.t("основная", "main") : account.name
+        account.configDir == nil ? app.t("Основная", "Main") : account.name
     }
 
     nonisolated static func clock(_ seconds: TimeInterval) -> String {
@@ -690,7 +690,7 @@ enum AgentsCard {
 
     /// A saved session's folder and when it was last written to.
     static func savedNote(_ folder: String?, _ date: Date, _ app: AgentsApp) -> String {
-        [folder, ago(date, app)].compactMap { $0 }.joined(separator: " · ")
+        folder.map { $0 + " · " + ago(date, app) } ?? ago(date, app).capitalFirst
     }
 
     static func ago(_ date: Date, _ app: AgentsApp) -> String {
@@ -732,11 +732,11 @@ enum AgentsCard {
             // Drawn above the message, opened by a click (uDeck 0.9.23).
             if let files, !files.isEmpty { entry["files"] = .array(files.map { .string($0) }) }
             if label == Conversation.waitingLabel {
-                entry["label"] = .string(app.t("войдёт после текущего шага", "goes in after the current step"))
+                entry["label"] = .string(app.t("Войдёт после текущего шага", "Goes in after the current step"))
             } else if label == Conversation.unsentLabel {
-                entry["label"] = .string(app.t("не отправлено", "not sent"))
+                entry["label"] = .string(app.t("Не отправлено", "Not sent"))
             } else if label == Conversation.startingLabel {
-                entry["label"] = .string(app.t("уйдёт, когда сессия запустится", "goes once the session is up"))
+                entry["label"] = .string(app.t("Уйдёт, когда сессия запустится", "Goes once the session is up"))
             }
             return .object(entry)
         case .assistant(let id, let text, let streaming):
@@ -804,7 +804,7 @@ enum AgentsCard {
             return app.t("Модель: ", "Model: ") + model(String(text.dropFirst(11))) + app.t(" — со следующего сообщения", " — from the next message")
         }
         if text.hasPrefix("effort-next:") {
-            return app.t("Усилие: ", "Effort: ") + effortName(String(text.dropFirst(12)), app) + app.t(" — со следующего сообщения", " — from the next message")
+            return app.t("Усилие: ", "Effort: ") + effortName(String(text.dropFirst(12)), app).lowerFirst + app.t(" — со следующего сообщения", " — from the next message")
         }
         if text == "switch-busy" {
             return app.t("Сменить провайдера можно, когда ход закончится и вопросов нет",
@@ -871,7 +871,7 @@ enum AgentsCard {
             return app.t("Не удалось сменить модель на ", "Could not switch the model to ") + model(String(text.dropFirst(13)))
         }
         if text.hasPrefix("effort:") {
-            return app.t("Усилие: ", "Effort: ") + effortName(String(text.dropFirst(7)), app)
+            return app.t("Усилие: ", "Effort: ") + effortName(String(text.dropFirst(7)), app).lowerFirst
                 + app.t(" — сессия продолжена с ним", " — the session continues with it")
         }
         if text.hasPrefix("limit-move:") || text.hasPrefix("limit-wait:") || text.hasPrefix("limit-stop:") {
@@ -994,4 +994,12 @@ enum AgentsCard {
 extension Array {
     /// Nil when empty: `models.nonEmpty ?? fallback`.
     var nonEmpty: [Element]? { isEmpty ? nil : self }
+}
+
+extension String {
+    /// «Готово» standing alone — a chip, a button, a state, a value (the
+    /// operator's rule, 11-29, Q240 «1»).
+    var capitalFirst: String { prefix(1).uppercased() + dropFirst() }
+    /// What continues a line after «·» or «:»: «Opus 5.5 · высокое».
+    var lowerFirst: String { prefix(1).lowercased() + dropFirst() }
 }

@@ -115,7 +115,7 @@ struct AgentsContextTests {
         for label in ["How it grew", "To compaction", "Cache", "Week", "Session", "Model", "Account"] {
             #expect(labels.contains(label), "\(label) missing: \(labels)")
         }
-        #expect(rows.contains { $0["text"]?.string == "nothing large yet" })
+        #expect(rows.contains { $0["text"]?.string == "Nothing large yet" })
         #expect(rows.contains { $0["kv"]?[1]?.string == "main · its limit after a turn" })
     }
 
@@ -158,7 +158,7 @@ struct AgentsContextTests {
         look.tone = false
         #expect(ContextCard.badge(facts(percent: 92), look, app)?["tone"]?.string == "info")
         look.badge = "percent"
-        #expect(ContextCard.badge(facts(percent: 25), look, app)?["text"]?.string == "context 25%")
+        #expect(ContextCard.badge(facts(percent: 25), look, app)?["text"]?.string == "Context 25%")
         look.badge = "pie"
         #expect(ContextCard.badge(facts(percent: 25), look, app)?["text"]?.string == "◔ 25%")
         look.badge = "strip"

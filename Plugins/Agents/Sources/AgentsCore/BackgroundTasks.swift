@@ -135,7 +135,8 @@ extension AgentsApp {
         let lines = tasks.map { task in
             let ran = AgentsCard.clock(now.timeIntervalSince(task.startedAt))
             let what = task.description.isEmpty ? task.id : task.description
-            return "— " + what + " (" + kindWord(task.kind, russian: russian) + (russian ? ", шла " : ", ran ") + ran + ")"
+            let kind = kindWord(task.kind, russian: russian)
+            return "— " + what + " (" + (kind == "MCP" ? kind : kind.lowerFirst) + (russian ? ", шла " : ", ran ") + ran + ")"
         }
         return russian
             ? "Эту сессию перезапустили — uDeck или Агенты обновились или перезапустились, — и её фоновые задачи остановились:\n"
@@ -148,11 +149,11 @@ extension AgentsApp {
 
     nonisolated static func kindWord(_ kind: String, russian: Bool) -> String {
         switch kind {
-        case "local_bash", "shell": russian ? "оболочка" : "shell"
-        case "monitor", "local_monitor": russian ? "монитор" : "monitor"
-        case "local_agent", "remote_agent": russian ? "агент" : "agent"
+        case "local_bash", "shell": russian ? "Оболочка" : "Shell"
+        case "monitor", "local_monitor": russian ? "Монитор" : "Monitor"
+        case "local_agent", "remote_agent": russian ? "Агент" : "Agent"
         case "mcp_task": "MCP"
-        case "": russian ? "задача" : "task"
+        case "": russian ? "Задача" : "Task"
         default: kind
         }
     }

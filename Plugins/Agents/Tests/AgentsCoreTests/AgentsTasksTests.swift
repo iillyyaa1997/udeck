@@ -40,7 +40,7 @@ struct AgentsTasksTests {
         let details = try #require(badge["details"]?.array)
         #expect(details.first?["text"]?.string == "Listens to the chat", "what it is, on a line of its own")
         let row = try #require(details.dropFirst().first?["bar"]?["items"]?.array)
-        #expect(row.first?["tag"]?.string == "shell")
+        #expect(row.first?["tag"]?.string == "Shell")
         #expect(row.contains { $0["button"]?["id"]?.string == "task:stop:bg1" })
         let id = try #require(claude.sessionID)
         #expect(LiveTasks.load(home: home).sessions[id]?.map(\.id) == ["bg1"], "kept on disk")

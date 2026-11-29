@@ -137,11 +137,11 @@ extension AgentsCard {
 
     static func mcpStatusWord(_ server: McpPanel.Server, _ app: AgentsApp) -> (String, String) {
         switch server.status {
-        case "connected": (app.t("работает", "works"), "ok")
-        case "needs-auth": (app.t("нужен вход", "needs a sign-in"), "warn")
+        case "connected": (app.t("Работает", "Works"), "ok")
+        case "needs-auth": (app.t("Нужен вход", "Needs a sign-in"), "warn")
         case "failed": (mcpReason(server.error, app), "crit")
-        case "disabled": (app.t("выключен", "off"), "idle")
-        default: (app.t("подключается", "connecting"), "wait")
+        case "disabled": (app.t("Выключен", "Off"), "idle")
+        default: (app.t("Подключается", "Connecting"), "wait")
         }
     }
 
@@ -150,24 +150,24 @@ extension AgentsCard {
     /// out of the card).
     static func mcpReason(_ error: String?, _ app: AgentsApp) -> String {
         let text = (error ?? "").lowercased()
-        if text.contains("enotfound") { return app.t("хост не найден", "host not found") }
-        if text.contains("econnrefused") { return app.t("не принимает соединение", "refuses the connection") }
-        if text.contains("econnreset") || text.contains("closed unexpectedly") { return app.t("соединение сброшено", "connection reset") }
-        if text.contains("403") { return app.t("отказ в доступе (403)", "access denied (403)") }
-        if text.contains("401") { return app.t("нужен вход (401)", "needs a sign-in (401)") }
-        if text.contains("timeout") || text.contains("timed out") { return app.t("не ответил вовремя", "timed out") }
-        if text.contains("enoent") || text.contains("not found") { return app.t("команда не найдена", "command not found") }
-        return app.t("не подключился", "failed")
+        if text.contains("enotfound") { return app.t("Хост не найден", "Host not found") }
+        if text.contains("econnrefused") { return app.t("Не принимает соединение", "Refuses the connection") }
+        if text.contains("econnreset") || text.contains("closed unexpectedly") { return app.t("Соединение сброшено", "Connection reset") }
+        if text.contains("403") { return app.t("Отказ в доступе (403)", "Access denied (403)") }
+        if text.contains("401") { return app.t("Нужен вход (401)", "Needs a sign-in (401)") }
+        if text.contains("timeout") || text.contains("timed out") { return app.t("Не ответил вовремя", "Timed out") }
+        if text.contains("enoent") || text.contains("not found") { return app.t("Команда не найдена", "Command not found") }
+        return app.t("Не подключился", "Failed")
     }
 
     static func mcpScopeWord(_ scope: String, _ app: AgentsApp) -> String? {
         switch scope {
-        case "user": app.t("твой", "yours")
-        case "project": app.t("проект", "project")
-        case "local": app.t("здесь", "local")
+        case "user": app.t("Твой", "Yours")
+        case "project": app.t("Проект", "Project")
+        case "local": app.t("Здесь", "Local")
         case "claudeai": "claude.ai"
-        case "plugin": app.t("плагин", "plugin")
-        case "enterprise": app.t("организация", "organisation")
+        case "plugin": app.t("Плагин", "Plugin")
+        case "enterprise": app.t("Организация", "Organisation")
         case "": nil
         default: scope
         }
@@ -211,7 +211,7 @@ extension AgentsCard {
                                    "tone": .string(tone)]])
         }
         let allCalls = calls.values.reduce(0) { $0 + $1.count }
-        head.append(["badge": ["text": .string(app.t("вызовов ", "calls ") + "\(allCalls)"), "tone": "idle"]])
+        head.append(["badge": ["text": .string(app.t("Вызовов ", "Calls ") + "\(allCalls)"), "tone": "idle"]])
         head.append(["spacer": true])
         head.append(["button": ["id": "mcp:close", "label": "✕", "note": .string(app.t("Закрыть", "Close"))]])
         rows.append(["bar": ["id": "mcp-head", "items": .array(head)]])
@@ -233,7 +233,7 @@ extension AgentsCard {
             if !rest.isEmpty {
                 let tokens = rest.reduce(0) { $0 + $1.tokens }
                 parts.append(["value": .number(Double(tokens) / Double(mcpTokens)),
-                              "label": .string(app.t("ещё \(rest.count)", "\(rest.count) more")),
+                              "label": .string(app.t("Ещё \(rest.count)", "\(rest.count) more")),
                               "note": .string(tokensShort(tokens, app)), "tone": "idle"])
             }
             rows.append(["meter": [
@@ -245,9 +245,9 @@ extension AgentsCard {
         }
 
         // How they are sorted and which are shown; the failed connected again.
-        let sortText = panel.sort == .calls ? app.t("по вызовам", "by calls") : app.t("по месту", "by room")
-        let showText = panel.brokenOnly ? app.t("не работают", "down") + " \(broken.count)"
-            : app.t("все", "all") + " \(panel.servers.count)"
+        let sortText = panel.sort == .calls ? app.t("По вызовам", "By calls") : app.t("По месту", "By room")
+        let showText = panel.brokenOnly ? app.t("Не работают", "Down") + " \(broken.count)"
+            : app.t("Все", "All") + " \(panel.servers.count)"
         var view: [JSONValue] = [
             ["menu": ["id": "mcp-sort", "text": .string(sortText), "selected": .string(panel.sort.rawValue), "options": [
                 ["id": "calls", "text": .string(app.t("По вызовам", "By calls"))],

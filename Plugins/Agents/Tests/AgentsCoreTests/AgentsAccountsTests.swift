@@ -230,7 +230,7 @@ struct AgentsAccountsTests {
         #expect(menu["text"]?.string == "Учётка")
         let options = try #require(menu["options"]?.array)
         #expect(options.compactMap { $0["id"]?.string } == ["auto", "main", "pers2", "pers3", "solo"])
-        #expect(options[0]["note"]?.string?.hasPrefix("сейчас ") == true)
+        #expect(options[0]["note"]?.string?.hasPrefix("Сейчас ") == true)
         #expect(options[2]["note"]?.string == "5 ч 64% · неделя 12%")
         for agent in conversation.agents.values { await agent.close() }
     }
