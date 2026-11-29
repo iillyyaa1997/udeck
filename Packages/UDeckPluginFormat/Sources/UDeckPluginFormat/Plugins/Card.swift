@@ -488,6 +488,10 @@ public struct Card: Equatable, Sendable {
     /// first when the panel is peeked at.
     public var attention: CardAttention?
 
+    /// How its conversation looks — its feed and its field (the release after
+    /// 0.9.38, `CardLook`); none: uDeck's own Look.
+    public var look: CardLook?
+
     public init(
         state: CardState = .ok,
         title: String? = nil,
@@ -495,7 +499,8 @@ public struct Card: Equatable, Sendable {
         rows: [CardRow] = [],
         actions: [CardAction] = [],
         ttl: TimeInterval? = nil,
-        attention: CardAttention? = nil
+        attention: CardAttention? = nil,
+        look: CardLook? = nil
     ) {
         self.state = state
         self.title = title
@@ -504,6 +509,7 @@ public struct Card: Equatable, Sendable {
         self.actions = actions
         self.ttl = ttl
         self.attention = attention
+        self.look = look
     }
 }
 

@@ -415,6 +415,7 @@ A `poll` plugin prints exactly one JSON object to standard output and exits.
 | `actions` | `[]` | Buttons. See [Actions](#actions). |
 | `ttl` | the host's default (60 s) | **How long this card can be trusted.** See below. |
 | `attention` | none | Something waits for the person (uDeck 0.9.10 and later): `{"count": 2, "ask": { an ask row }}`. The island says so — ears or a glow beside a notch, a glowing island without one, as the person chose in Settings → Look — and `ask`, if given, is shown first when the panel is peeked at, its buttons sent back as `press` as from the card. Leave it out when nothing waits. |
+| `look` | none | How the card's conversation looks — its `feed` and its `input` field (the release after 0.9.38): `{"style": "reader", "background": "#1d2027 #f5f6f8", "field": …, "mine": …, "accent": …, "size": 14, "spacing": 1.6, "width": 70}`. `style` is `reader` (the answer as plain text with air between lines, the person's messages as soft plates on the right), `messenger` (bubbles on both sides) or `terminal` (marks on the left: `›` for the person, `✻` for the answer). A colour is `"#rrggbb"` for both the dark panel and the light one, or `"#rrggbb #rrggbb"` — dark, then light: `background` under the feed, `field` under the field, `mine` the person's messages, `accent` links, marks and the send button. `size` is the text's size in points (9–28), `spacing` the line height as a multiple of it (1–2.5), `width` an answer's longest line in characters (20–240). Every field may be left out; one uDeck cannot read is dropped and a number out of range brought into it. With no `look` the card follows uDeck's Look. |
 
 Anything printed to standard **error** is the producer explaining itself, and
 uDeck keeps it: the last 64 KiB of every run's — the end, which is where an
@@ -826,6 +827,7 @@ Your plugin never has to ship a settings UI or invent a config file.
 | `int` | a number | `min`, `max` |
 | `string` | a string | — |
 | `enum` | one of the option values | `options`: `[{ "value": "x", "label": "X" }]` |
+| `color` | `""`, `"#rrggbb"` or `"#rrggbb #rrggbb"` | none. A colour for the dark panel and one for the light (the release after 0.9.38), drawn as two wells with «Reset»; the value is the text a card's `look` takes, so a plugin hands it on as it is. `""` is none. |
 
 `key` is lowercase letters, digits and underscores. `label` is what the operator
 sees and must not be blank. A value the operator stored that no longer fits the

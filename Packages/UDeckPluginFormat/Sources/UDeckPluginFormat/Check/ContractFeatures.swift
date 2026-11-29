@@ -284,6 +284,11 @@ public enum ContractFeatures {
         add(menuGroupsRelease, MenuColor.allCases.map { .menuColor($0.rawValue) })
         add(menuGroupsRelease, [.rowField(row: "feed", field: "before")])
 
+        // A card's look — its feed's style, colours and text — and the
+        // setting type for a colour (Q202, Q204, Q210): the release after 0.9.38.
+        add(.next, [.cardField("look"), .settingType("color")])
+        add(.next, CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) })
+
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })
@@ -379,6 +384,7 @@ public enum ContractFeatures {
         }
         for field in present(card) { used.insert(.cardField(field)) }
         for field in present(card.first("attention")?.object) { used.insert(.rowField(row: "attention", field: field)) }
+        for field in present(card.first("look")?.object) { used.insert(.rowField(row: "look", field: field)) }
         state(card.first("state"))
         func walk(_ rows: [StrictJSON.Value]) {
         for row in rows {
