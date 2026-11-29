@@ -482,7 +482,7 @@ struct InstalledPluginCard: View {
                 HStack(spacing: 4) {
                     Text(subtitle(manifest)).foregroundStyle(.secondary)
                     Text("·").foregroundStyle(.secondary)
-                    Text(strings(status.phrase))
+                    Text(strings(status.phrase).lowercasedFirst)
                         .foregroundStyle(status.isTrouble ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 }
                 .font(.caption)

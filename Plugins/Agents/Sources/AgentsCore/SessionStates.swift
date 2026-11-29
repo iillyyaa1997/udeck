@@ -101,7 +101,7 @@ extension AgentsCard {
                 let note = switch state {
                 case .waiting: app.waitsFor(session) + " · " + minutes(now.timeIntervalSince(since(session)), app)
                 case .working: clock(now.timeIntervalSince(since(session)))
-                case .ready: ago(since(session), app)
+                case .ready: ago(since(session), app).capitalFirst
                 }
                 options.append(["id": .string("s:" + session.id.uuidString), "text": .string(session.title),
                                 "group": .string(name), "note": .string(note), "tone": .string(tone(session, app))])

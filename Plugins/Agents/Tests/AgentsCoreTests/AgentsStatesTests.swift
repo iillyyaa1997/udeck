@@ -70,6 +70,7 @@ struct AgentsStatesTests {
         #expect(lines.first?.group == "Waiting for you" && lines.first?.title == asking.title)
         #expect(lines.first?.note == "Permission · under a minute")
         #expect(Set(lines.filter { $0.group == "Ready" }.map(\.title)) == [ready.title, shown.title])
+        #expect(lines.filter { $0.group == "Ready" }.allSatisfy { $0.note == "Just now" }, "a note standing alone, with a capital")
 
         // Allowed: it works on, and its turn ends while another one is shown —
         // a new answer, not seen: it waits for the person.
