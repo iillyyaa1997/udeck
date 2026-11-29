@@ -180,6 +180,52 @@ jobs:
             --require-hashes -r "$RUNNER_TEMP/uv.txt"
           echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
 
+      # A code-signing identity of this run's own, for the one check that updates
+      # one build to the next (agents.keeps-the-helper-through-an-update). An
+      # ad-hoc helper lets in only the uDeck it started with, by that build's
+      # code hash, so two ad-hoc builds can never show what two Developer ID
+      # builds do: the helper of one reaching the next. A self-signed
+      # certificate gives both one requirement — identifier and certificate.
+      # Made here, in a keychain of this job's own, trusted for code signing on
+      # this runner only; the key and the keychain's password never leave the
+      # job, and the last step takes both away.
+      - name: A signing identity of this run's own
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/lab-identity"
+          mkdir -m 700 "$dir"
+          password=$(/usr/bin/openssl rand -hex 24)
+          printf '%s\n' '[req]' 'distinguished_name = dn' 'prompt = no' '[dn]' 'CN = uDeck Lab Signing' \
+            '[ext]' 'basicConstraints = critical,CA:false' 'keyUsage = critical,digitalSignature' \
+            'extendedKeyUsage = critical,codeSigning' > "$dir/req.cnf"
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config "$dir/req.cnf" -extensions ext \
+            -keyout "$dir/key.pem" -out "$dir/cert.pem" 2> /dev/null
+          /usr/bin/openssl pkcs12 -export -inkey "$dir/key.pem" -in "$dir/cert.pem" -passout "pass:$password" \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -out "$dir/identity.p12"
+          rm -f "$dir/key.pem"
+          keychain="$RUNNER_TEMP/lab-identity.keychain-db"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$dir/identity.p12" -k "$keychain" -P "$password" -T /usr/bin/codesign
+          rm -f "$dir/identity.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          existing=$(security list-keychains -d user | tr -d '"' | xargs)
+          # shellcheck disable=SC2086
+          security list-keychains -d user -s "$keychain" $existing
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$dir/cert.pem" \
+            || echo "::warning::the run's certificate could not be trusted for code signing; signing with it untrusted"
+          identity=$(security find-identity -p codesigning "$keychain" | awk '/uDeck Lab Signing/ { print $2; exit }')
+          if [ -z "$identity" ]; then
+            echo "the run's signing identity is not in its keychain" >&2
+            security find-identity -p codesigning "$keychain" >&2
+            exit 1
+          fi
+          echo "Lab signing identity: $identity"
+          echo "LAB_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "LAB_CERTIFICATE=$dir/cert.pem" >> "$GITHUB_ENV"
+          echo "UDECK_E2E_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
       # The job's own token, which reads and nothing else, for the lab's questions
       # to GitHub's API: a runner's address is shared, and the sixty an hour
       # GitHub allows an address without one ran out there. It goes to
@@ -223,6 +269,13 @@ jobs:
             !.build/e2e/[0-9]*Z/*/another-key/
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Take the run's signing identity away
+        if: always()
+        run: |
+          if [ -n "${LAB_KEYCHAIN:-}" ]; then security delete-keychain "$LAB_KEYCHAIN" || true; fi
+          if [ -n "${LAB_CERTIFICATE:-}" ]; then sudo security remove-trusted-cert -d "$LAB_CERTIFICATE" || true; fi
+          rm -rf "$RUNNER_TEMP/lab-identity"
 
   # smoke.real-github-token: uDeck given the job's own token, which reads and
   # nothing else, for a public repository of github.com (S4-22); and

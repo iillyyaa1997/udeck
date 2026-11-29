@@ -33,13 +33,19 @@ func fail(_ text: String, code: Int32 = 64) -> Never {
 }
 
 let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
-guard let app = CodeIdentity.enclosingApplication(of: executable),
+var arguments = Array(CommandLine.arguments.dropFirst())
+// Run from a copy of itself (HelperCopy): the bundle it came from, said.
+var given: URL?
+if arguments.count >= 2, arguments[0] == "--app" {
+    given = URL(fileURLWithPath: arguments[1])
+    arguments.removeFirst(2)
+}
+guard let app = given ?? CodeIdentity.enclosingApplication(of: executable),
       let appIdentifier = Bundle(url: app)?.bundleIdentifier
 else { fail("not inside uDeck.app/Contents/Helpers; launchd starts this from the bundle") }
 let service = HostPaths.agentLabel(bundleIdentifier: appIdentifier)
 let version = Bundle(url: app)?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development"
 
-let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments == ["hello"] {
     // A client that is not uDeck: whatever the helper says, or how it hung up.
     let requirement = try? CodeIdentity.peerRequirement(identifier: service, codeAt: executable)
@@ -69,6 +75,21 @@ if let unknown = arguments.first { fail("unknown argument \(unknown)") }
 // Started by hand, the Mach service is not this process's to serve: the
 // listener would wait for connections that can never come.
 guard getppid() == 1 else { fail("launchd starts this, as the job \(service); `udeck-agentd hello` tries it") }
+
+// launchd's job is the helper in the bundle: it goes on as a copy of itself
+// that an update does not replace (HelperCopy). The same process — exec keeps
+// the pid, launchd's job and its Mach service; if the copy cannot be had or
+// run, the helper runs from the bundle as before.
+if given == nil {
+    do {
+        let copy = try HelperCopy.prepare(executable: executable, appIdentifier: appIdentifier)
+        let argv: [UnsafeMutablePointer<CChar>?] = [strdup(copy.path), strdup("--app"), strdup(app.path), nil]
+        execv(copy.path, argv)
+        say("could not run the copy at \(copy.path): errno \(errno); running from the bundle")
+    } catch {
+        say("no copy of the helper: \(error); running from the bundle")
+    }
+}
 
 let peerRequirement: String
 do {

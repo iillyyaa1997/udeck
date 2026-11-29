@@ -156,6 +156,16 @@ def test_the_helper_travels_inside_the_bundle_with_its_launch_agent(checkout):
     assert '--identifier "$AGENT_LABEL"' in script
 
 
+def test_only_a_developer_id_signs_for_distribution():
+    """A timestamp and the full hardened runtime for a Developer ID; anything else — ad-hoc, the lab's own identity — has no team and signs as ad-hoc does."""
+    script = (Path(__file__).resolve().parents[2] / "Scripts" / "make-app.sh").read_text()
+    assert '"Developer ID Application:"*) DISTRIBUTION=1 ;;' in script
+    assert '*) DISTRIBUTION=0 ;;' in script
+    assert 'if [ "$DISTRIBUTION" = 0 ]; then\n    SIGN_FLAGS+=(--entitlements Scripts/adhoc.entitlements)' in script
+    assert '[ "$DISTRIBUTION" = 0 ] || AGENTD_FLAGS+=(--timestamp)' in script
+    assert '[ "$IDENTITY" = "-" ] ||' not in script, "a self-signed identity would ask Apple for a timestamp"
+
+
 def test_no_provisioning_profile_ever_reaches_the_bundle(checkout, tmp_path):
     """No device slot of the Apple account may go to uDeck: a profile is what ties a build to registered devices.
 

@@ -2666,8 +2666,15 @@ list `~/Documents`, and appends one JSON line to
   client (`udeck-agentd hello`) by the same user in the same login session, is
   refused: every message is checked against uDeck's code signature. And there
   is no socket in `~/.udeck` to try instead.
+* `agents.keeps-the-helper-through-an-update` — 0.4.1 starts the helper and an
+  agent in it; 0.4.2 is put in its place as Sparkle puts an update; the uDeck
+  that starts then reaches the same helper instance and finds the agent alive,
+  same pid. The helper runs from its copy outside the bundle
+  (`~/Library/Application Support/<bundle id>/agentd/<build>/`), which an
+  update does not replace — before 0.9.38 an update restarted it, and every
+  agent under it.
 
-Both leave the machine as they found it: uDeck is launched once more with
+All of them leave the machine as they found it: uDeck is launched once more with
 `AgentHelperUnregister`, which takes the helper's registration away.
 
 ## Reading the result

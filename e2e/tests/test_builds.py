@@ -512,6 +512,18 @@ def test_a_build_from_prebuilt_binaries_says_where_they_are_and_keeps_every_othe
     assert "--prebuilt" not in plain.calls[0][0]
 
 
+def test_a_build_signed_with_the_runs_identity_says_so_and_an_ad_hoc_one_says_nothing(tmp_path):
+    script = Script()
+    lab_builder = builder(script, tmp_path)
+    lab_builder.identity = "0123456789ABCDEF0123456789ABCDEF01234567"
+    lab_builder.build("0.4.1", "6")
+    options = dict(zip(script.calls[0][0][1:], script.calls[0][0][2:]))
+    assert options["--sign"] == "0123456789ABCDEF0123456789ABCDEF01234567"
+    plain = Script()
+    builder(plain, tmp_path).build("0.4.1", "7")
+    assert "--sign" not in plain.calls[0][0]
+
+
 def test_prebuilt_binaries_are_taken_only_from_this_checkouts_commit(tmp_path):
     from udeck_e2e.builds import prebuilt_problem
 
