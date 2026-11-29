@@ -36,6 +36,10 @@ import time
 DELAY = float(os.environ.get("FAKE_CLAUDE_DELAY", "0.02"))
 args = sys.argv[1:]
 SESSION = args[args.index("--resume") + 1] if "--resume" in args else "fake-session-0001"
+# A session id of its own for each new session in a folder that asks for it (11-29, session groups: several
+# sessions in one folder, each kept apart by its id).
+if "--resume" not in args and os.path.exists(".fake-unique-session"):
+    SESSION = "fake-session-%d-%d" % (os.getpid(), time.time_ns() % 1000000)
 REPLAY = "--replay-user-messages" in args
 # A run that only names a conversation (the plugin's namer): no tools, nothing kept. It answers a
 # name for a message that asks for one with "[name-me]", and nothing for any other — the other
@@ -514,6 +518,14 @@ def play(text, pictures):
     if "[rich]" in text:
         # An answer with what a feed draws besides text (uDeck 0.9.27): a table, code, a quote, a rule, a path.
         say(RICH)
+        return take_waiting()
+    if "[touch " in text:
+        # Files changed (11-29, session groups): «[touch /a/b.swift /c/d.md]» — an Edit of each.
+        for index, path in enumerate(text.split("[touch ", 1)[1].split("]", 1)[0].split()):
+            tool_id = "toolu_t%d_%d" % (n, index)
+            tool_call(tool_id, "Edit", {"file_path": path, "old_string": "a", "new_string": "b"})
+            tool_result(tool_id, "The file has been updated")
+        say(words["done"] if "done" in words else "Done.")
         return take_waiting()
     if "[long " in text:
         # A long answer (11-28): «[long 40]» — paragraphs, each followed by a read, for a feed to scroll through

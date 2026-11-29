@@ -38,6 +38,12 @@ public final class AgentsApp {
     var settingsTold: JSONValue?
     /// Every session's live background tasks, as last seen (11-29).
     lazy var liveTasks = LiveTasks.load(home: home)
+    /// The sessions' groups as kept (`SessionGroups`), what each session's
+    /// calls touched, and the group of a new session that has no id yet.
+    lazy var sessionGroups = SessionGroups.load(home: home)
+    var groupTallies: [UUID: GroupTally] = [:]
+    var groupPending: [UUID: (key: String, name: String)] = [:]
+    let placeFinder = PlaceFinder()
     /// Closing every session on the way out: their tasks ending then are not
     /// forgotten.
     var shuttingDown = false
@@ -206,6 +212,11 @@ public final class AgentsApp {
             // Scrolled away from the newest, to the top, or back (uDeck 0.9.37).
             feedScrolled(at: event["at"]?.string ?? "", first: event["id"]?.string)
             return
+        case "drop":
+            // A session dragged onto a group's heading in the menu (uDeck 0.9.37).
+            if event["menu"]?.string == "session" {
+                dropped(option: event["option"]?.string ?? "", onto: event["id"]?.string ?? "")
+            }
         case "preview":
             // Settings shows a group of them with what it does beside it.
             if let group = event["id"]?.string, let card = AgentsPreview.card(group, self) {
@@ -219,6 +230,7 @@ public final class AgentsApp {
                 remember(used, for: agent.provider)
             }
             if files.isEmpty, renameFromTheField(text) { break }
+            if files.isEmpty, groupCommandFromTheField(text) { break }
             if files.isEmpty, await commandFromTheField(text) { break }
             // Sent from the field: what was put back into it is the person's now.
             selected?.fill = nil
@@ -312,6 +324,8 @@ public final class AgentsApp {
     func forget(_ id: UUID) {
         conversations.removeAll { $0.id == id }
         heldBack[id] = nil
+        groupTallies[id] = nil
+        groupPending[id] = nil
         restartAfterTurn[id] = nil
         waitingForLimit.removeValue(forKey: id)?.cancel()
         for name in places.keys.sorted() where places[name]?.selection == id {
@@ -504,6 +518,7 @@ public final class AgentsApp {
         if id.hasPrefix("ctx:") { pressContext(id); return }
         if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id.hasPrefix("task:") { pressTask(id); return }
+        if id.hasPrefix("grp:") { pressGroup(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
         if id == "waiting:all" { selected?.current.sendNow(together: true); return }
@@ -551,11 +566,13 @@ public final class AgentsApp {
 
     // MARK: - Conversations
 
-    public func newConversation(in folder: URL, provider: Provider = .claude, message: String? = nil) async {
+    public func newConversation(in folder: URL, provider: Provider = .claude, message: String? = nil,
+                                group: (key: String, name: String)? = nil) async {
         switch provider {
         case .claude:
             let session = ChatSession(folder: folder, account: autoAccount ? (autoPick()?.account ?? account) : account)
             let conversation = adopt(.claude(session))
+            if let group { groupPending[conversation.id] = group }
             await startClaude(session, resume: nil)
             if let message, !message.isEmpty { conversation.send(message) }
         case .codex:

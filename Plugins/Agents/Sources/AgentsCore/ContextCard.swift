@@ -337,6 +337,7 @@ enum ContextCard {
 @MainActor
 enum AgentsPreview {
     static func card(_ group: String, _ app: AgentsApp) -> JSONValue? {
+        if group == "groups" { return groups(app) }
         guard group == "context" else { return nil }
         let look = app.settings.context
         let now = Date()
@@ -380,6 +381,35 @@ enum AgentsPreview {
             rows.append(["text": .string(app.t("По клику на значок:", "A click on the badge shows:"))])
             rows += ContextCard.details(facts, look, app)
         }
+        return ["title": "Agents", "rows": .array(rows)]
+    }
+
+    /// The «Группы» tab's sample: the session menu as it is now — the
+    /// groups, each with the places it gathers from — or what it would be.
+    static func groups(_ app: AgentsApp) -> JSONValue {
+        let groups = app.groupsSummary()
+        var rows: [JSONValue] = []
+        if groups.isEmpty {
+            rows.append(["text": .string(app.groupsAutoEnabled || app.groupsHaikuEnabled
+                ? app.t("Пока ни одна сессия не в группе: группа появляется, когда сессия поработает с файлами проекта",
+                        "No session is in a group yet: a group appears once a session has worked with a project's files")
+                : app.t("Группы собираются только вручную: «Перенести в…» правой кнопкой по сессии в меню",
+                        "Groups gather only by hand: «Move to…» on a session's right-click in the menu"))])
+        }
+        for group in groups {
+            var items: [JSONValue] = [["badge": ["text": .string(SessionGroups.badge(group.name)), "tone": "info"]],
+                                      ["title": ["text": .string(group.name)]],
+                                      ["tag": .string("\(group.count)")]]
+            if group.byHaiku { items.append(["tag": "✦ Haiku"]) }
+            rows.append(["bar": ["id": .string("group-" + group.name), "items": .array(items)]])
+            if !group.places.isEmpty {
+                rows.append(["text": .string(group.places.prefix(4).joined(separator: ", ")
+                    + (group.places.count > 4 ? " +\(group.places.count - 4)" : ""))])
+            }
+        }
+        rows.append(["text": .string(app.t(
+            "Цвет, имя и «Распустить» — правой кнопкой по заголовку группы в меню сессий; перенести сессию — перетащить на другую группу",
+            "Colour, name and «Dissolve» — right-click a group's heading in the session menu; move a session — drag it onto another group"))])
         return ["title": "Agents", "rows": .array(rows)]
     }
 }

@@ -1,0 +1,174 @@
+import Foundation
+import Testing
+@testable import AgentsCore
+import UDeckAgents
+
+/// Sessions in groups (11-28, Q223 «1», Q224 «1», drag): gathered by the files
+/// a session works with, put by the person, by Haiku with the naming call.
+@Suite("Session groups", .serialized)
+@MainActor
+struct AgentsGroupsTests {
+    final class Awake: SleepHolding {
+        func hold(named name: String) -> Bool { true }
+        func release() {}
+        func others() -> [String] { [] }
+        var hasALid: Bool { false }
+    }
+
+    let home = "/Users/me"
+    let folder = "/Users/me/work"
+    let repos: Set<String> = ["/Users/me/work", "/Users/me/work/.workspace-sources/someone/udeck"]
+
+    func place(_ path: String) -> WorkPlace.Place? {
+        WorkPlace.of(path, folder: folder, home: home, isDirectory: { !$0.contains(".") || $0.hasSuffix(".claude") },
+                     gitRoot: { directory in
+                         var directory = directory
+                         while directory.count > 1 {
+                             if repos.contains(directory) { return directory }
+                             directory = (directory as NSString).deletingLastPathComponent
+                         }
+                         return nil
+                     })
+    }
+
+    @Test("a file's place: a repository of its own, else the second folder down, hidden ones not counted")
+    func places() {
+        #expect(place("/Users/me/work/.workspace-sources/someone/udeck/Sources/App.swift")
+            == WorkPlace.Place(path: "/Users/me/work/.workspace-sources/someone/udeck", name: "udeck"))
+        #expect(place("/Users/me/work/architecture/warren/specs/DESIGN.md")
+            == WorkPlace.Place(path: "/Users/me/work/architecture/warren", name: "warren"))
+        #expect(place("/Users/me/work/.claude/skills/print-lab/SKILL.md")
+            == WorkPlace.Place(path: "/Users/me/work/.claude/skills/print-lab", name: "print-lab"))
+        #expect(place("/Users/me/.claude/skills/planning-workflow/plans/a.md")
+            == WorkPlace.Place(path: "/Users/me/.claude/skills/planning-workflow", name: "planning-workflow"))
+        #expect(place("/Users/me/work/cypilot/config.toml")?.name == "cypilot")
+        #expect(place("/Users/me/work/CLAUDE.md") == nil, "a file at the top says nothing")
+        #expect(place("/tmp/x/y.txt") == nil)
+        #expect(place("/Users/me/.claude/projects/-Users-me-work/memory/a.md") == nil, "Claude's own records")
+        #expect(place("/Users/me/Library/Preferences/a.plist") == nil)
+        #expect(WorkPlace.paths(in: "cd /Users/me/work/a && cat ~/notes/b.md | grep x", home: home)
+            == ["/Users/me/work/a", "/Users/me/notes/b.md"])
+        #expect(WorkPlace.weight(of: "Edit") == 3 && WorkPlace.weight(of: "Read") == 1 && WorkPlace.weight(of: "Task") == 0)
+    }
+
+    @Test("kept groups: the person's place beats Haiku's, a dissolved group takes no one, colours are menu colours")
+    func kept() {
+        var groups = SessionGroups()
+        groups.placeByHaiku("claude:1", in: "Умный дом")
+        #expect(groups.placed["claude:1"] == .init(group: "умный дом", by: .haiku))
+        groups.place("claude:1", in: "warren", name: "Warren")
+        groups.placeByHaiku("claude:1", in: "Умный дом")
+        #expect(groups.placed["claude:1"] == .init(group: "warren", by: .person), "Haiku does not move what the person put")
+        groups.groups["warren"]?.name = "Варрен"
+        #expect(groups.key(named: "варрен") == "warren", "found by the name it was given")
+        groups.dissolve("warren", name: "Варрен")
+        #expect(groups.placed["claude:1"] == nil && groups.isDissolved("warren"))
+        groups.placeByHaiku("claude:2", in: "Варрен")
+        #expect(groups.placed["claude:2"] == nil, "a dissolved group is not gathered into again")
+        groups.place("claude:2", in: "warren")
+        #expect(!groups.isDissolved("warren"), "the person's move brings it back")
+        #expect(SessionGroups.colors.dropLast().contains(groups.color("udeck")))
+        #expect(groups.color("udeck") == SessionGroups().color("udeck"), "the same colour every time")
+        #expect(SessionGroups.badge("умный дом") == "У")
+    }
+
+    @Test("Haiku's answer: the name, then the group")
+    func haikuAnswer() {
+        #expect(AgentsApp.nameAndGroup("Кондиционер днём не греет\nGroup: Умный дом") == ("Кондиционер днём не греет", "Умный дом"))
+        #expect(AgentsApp.nameAndGroup("Flaky login test\n\ngroup: «uDeck».") == ("Flaky login test", "uDeck"))
+        #expect(AgentsApp.nameAndGroup("Flaky login test") == ("Flaky login test", nil))
+        let instructions = AgentsApp.namingInstructions(groups: ["Warren", "uDeck"])
+        #expect(instructions.contains("groups: Warren, uDeck") && instructions.contains("«Group: »"))
+        #expect(!instructions.contains(AgentsApp.nameOnly))
+    }
+
+    @Test("the menu: sessions under their groups' headings, dragged and moved, coloured, dissolved, renamed")
+    func menu() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-groups-" + UUID().uuidString)
+        let work = home.appendingPathComponent("work")
+        let repo = work.appendingPathComponent("repos/udeck")
+        try FileManager.default.createDirectory(at: repo.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: work.appendingPathComponent("architecture/warren"),
+                                                withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        FileManager.default.createFile(atPath: work.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        let app = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"en"}"#)
+        let touches = [repo.path + "/Sources/A.swift " + repo.path + "/B.swift",
+                       work.path + "/architecture/warren/DESIGN.md", nil]
+        for touch in touches {
+            await app.newConversation(in: work, provider: .claude)
+            let conversation = try #require(app.conversations.last)
+            let claude = try #require(conversation.claude)
+            try await until("idle") { claude.state == .idle }
+            app.show(conversation.id)
+            await app.handle(try JSONValue.object(["event": "submit", "row": "message",
+                                                   "text": .string(touch.map { "[touch \($0)]" } ?? "[rich]")]).encodedLine())
+            try await until("answered") {
+                claude.state == .idle && claude.sessionID != nil
+                    && claude.items.contains { if case .assistant = $0 { true } else { false } }
+            }
+        }
+        let (udeck, warren, loose) = (app.conversations[0], app.conversations[1], app.conversations[2])
+        func menu() -> JSONValue { AgentsCard.sessionMenu(app) }
+        func group(of conversation: Conversation) -> String? {
+            menu()["options"]?.array?.first { $0["id"]?.string == "s:" + conversation.id.uuidString }?["group"]?.string
+        }
+        func heading(_ name: String) -> JSONValue? { menu()["groups"]?.array?.first { $0["name"]?.string == name } }
+
+        #expect(menu()["groups"]?.array?.compactMap { $0["name"]?.string } == ["Udeck", "Warren", "No group"])
+        #expect(group(of: udeck) == "Udeck" && group(of: warren) == "Warren" && group(of: loose) == "No group")
+        let head = try #require(heading("Udeck"))
+        #expect(head["badge"]?.string == "U" && head["count"]?.bool == true && head["drop"]?.bool == true)
+        #expect(head["button"]?["id"]?.string == "grp:new:udeck" && head["button"]?["label"]?.string == "＋")
+        #expect(head["actions"]?.array?.last?["tone"]?.string == "crit")
+        let moves = menu()["options"]?.array?.first { $0["id"]?.string == "s:" + loose.id.uuidString }?["actions"]?.array ?? []
+        #expect(moves.compactMap { $0["text"]?.string } == ["Udeck", "Warren", "New group…"])
+
+        // Dragged onto «Udeck»: there by the person's choice, kept on disk.
+        await app.handle(try JSONValue.object(["event": "drop", "row": "head", "menu": "session",
+                                               "option": .string("s:" + loose.id.uuidString), "id": "Udeck"]).encodedLine())
+        #expect(group(of: loose) == "Udeck")
+        let looseKey = try #require(loose.first.nameKey)
+        #expect(SessionGroups.load(home: home).placed[looseKey] == .init(group: "udeck", by: .person))
+        // «Перенести в…» → out of any group.
+        await app.handle(#"{"event":"press","id":"grp:move:\#(loose.id.uuidString):-"}"#)
+        #expect(group(of: loose) == "No group")
+
+        await app.handle(#"{"event":"press","id":"grp:color:udeck:teal"}"#)
+        #expect(heading("Udeck")?["color"]?.string == "teal")
+        #expect(heading("Udeck")?["actions"]?.array?.contains { $0["text"]?.string == "✓ Teal" } == true)
+
+        await app.handle(#"{"event":"press","id":"grp:dissolve:warren"}"#)
+        #expect(group(of: warren) == "No group", "a dissolved group gathers no one")
+
+        app.show(warren.id)
+        await app.handle(#"{"event":"submit","row":"message","text":"/move-to Ops"}"#)
+        #expect(group(of: warren) == "Ops")
+        await app.handle(#"{"event":"submit","row":"message","text":"/rename-group Ops -> Операции"}"#)
+        #expect(group(of: warren) == "Операции")
+        #expect(SessionGroups.load(home: home).groups["ops"]?.name == "Операции")
+
+        // ＋ on a heading: a new chat in that group's folder, in the group.
+        await app.handle(#"{"event":"press","id":"grp:new:udeck"}"#)
+        try await until("a fourth") { app.conversations.count == 4 }
+        let fresh = try #require(app.conversations.last)
+        #expect(fresh.folder.standardizedFileURL == work.standardizedFileURL)
+        #expect(group(of: fresh) == "Udeck")
+        try await until("idle") { fresh.claude?.state == .idle }
+        app.show(fresh.id)
+        await app.handle(#"{"event":"submit","row":"message","text":"[rich]"}"#)
+        try await until("its id") { fresh.claude?.sessionID != nil }
+        _ = menu()
+        let freshKey = try #require(fresh.first.nameKey)
+        #expect(SessionGroups.load(home: home).placed[freshKey]?.group == "udeck", "kept once it has an id")
+
+        await app.handle(#"{"event":"settings","settings":{"groups_auto":false}}"#)
+        #expect(group(of: udeck) == "Open" || group(of: udeck) == "No group", "nothing gathers by itself when switched off")
+        for conversation in app.conversations {
+            for agent in conversation.agents.values { await agent.close() }
+        }
+    }
+}

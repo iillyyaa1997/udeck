@@ -42,6 +42,37 @@ extension AgentsApp {
         Reply with the name only: no quotes, no full stop, nothing else.
         """
 
+    /// The last line of `namingInstructions`, and what stands there when the
+    /// same call also puts the session in a group (setting `groups_haiku`,
+    /// Q223: «чтобы хайку собирал» — no request of its own).
+    static let nameOnly = "Reply with the name only: no quotes, no full stop, nothing else."
+
+    static func namingInstructions(groups: [String]) -> String {
+        namingInstructions.replacingOccurrences(of: nameOnly, with: """
+            The person keeps chats in groups\(groups.isEmpty ? "" : ": " + groups.joined(separator: ", ")). \
+            Put this one in a group too: one of those when one fits, else a new one of one or two words naming the \
+            project or area — a product, a repository, a device, a part of life — in the language the groups are in, \
+            or the person writes in when there are none. The message may say the places the session works in.
+            Reply with two lines: the name — no quotes, no full stop — and then «Group: » with the group. Nothing else.
+            """)
+    }
+
+    /// The name and the group in an answer to `namingInstructions(groups:)`.
+    nonisolated static func nameAndGroup(_ answer: String) -> (name: String, group: String?) {
+        var name: [String] = []
+        var group: String?
+        for line in answer.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where !line.isEmpty {
+            let lower = line.lowercased()
+            if let prefix = ["group:", "группа:"].first(where: { lower.hasPrefix($0) }) {
+                let value = line.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: " «»\"'."))
+                if !value.isEmpty, value.count <= 40 { group = value }
+            } else {
+                name.append(line)
+            }
+        }
+        return (name.joined(separator: " "), group)
+    }
+
     /// What the model is told once more, about a name that will not do.
     nonisolated static func namingAgain(_ name: String) -> String {
         "«\(name)» does not do: a name says what the work is about, in at most 5 words, with no colon, and never "
@@ -121,16 +152,32 @@ extension AgentsApp {
         let agent = conversation.first
         guard nameChatsEnabled, agent.titleSource < .model, namingTries[key, default: 0] < Self.namingTries,
               let start = Self.excerpt(agent.items) else { return }
-        let excerpt = "Folder: " + conversation.folder.lastPathComponent + "\n\n" + start
+        var excerpt = "Folder: " + conversation.folder.lastPathComponent + "\n\n" + start
+        // Haiku puts it in a group with the same call — not a session the
+        // person placed, nor a Codex one, whose model names it.
+        let grouping = groupsHaikuEnabled && agent.provider == .claude && sessionGroups.placed[key]?.by != .person
+        var instructions = Self.namingInstructions
+        if grouping {
+            let tally = groupTally(conversation)
+            let places = tally.weights.sorted { $0.value > $1.value }.prefix(4).compactMap { tally.names[$0.key] }
+            if !places.isEmpty { excerpt = "Places it works in: " + places.joined(separator: ", ") + "\n" + excerpt }
+            instructions = Self.namingInstructions(groups: movableGroups().map(groupName))
+        }
         namingTries[key, default: 0] += 1
         Task {
             let answer: String? = switch agent {
-            case .claude(let session): await nameByClaude(excerpt, account: session.account)
+            case .claude(let session): await nameByClaude(excerpt, account: session.account, instructions: instructions)
             case .codex(let session): await nameByCodex(excerpt, like: session)
             }
             guard let answer else { return }
             namingTries[key] = Self.namingTries
-            guard let name = ChatNames.cleaned(answer) else { return }
+            let (named, group) = grouping ? Self.nameAndGroup(answer) : (answer, nil)
+            if let group {
+                sessionGroups.placeByHaiku(key, in: group)
+                sessionGroups.save(home: home)
+                render()
+            }
+            guard let name = ChatNames.cleaned(named) else { return }
             names.name(key, name, byPerson: false)
             names.save(home: home)
             guard agent.name(name, from: .model) else { return }
@@ -235,13 +282,13 @@ extension AgentsApp {
     /// Haiku's name for `excerpt`, under `account`: `claude` without the
     /// person's settings (their hooks would run for it), tools, MCP servers
     /// or a transcript.
-    func nameByClaude(_ excerpt: String, account: ChatAccount) async -> String? {
+    func nameByClaude(_ excerpt: String, account: ChatAccount, instructions: String = namingInstructions) async -> String? {
         let environment = account.environment(from: await environment())
         guard let (executable, prefix) = program("claude", setting: "UDECK_SETTING_CLAUDE", path: environment["PATH"] ?? "")
         else { return nil }
         let arguments = prefix + ClaudeOutbound.arguments(model: "haiku")
             + ["--setting-sources", "project", "--no-session-persistence", "--tools", "", "--strict-mcp-config",
-               "--system-prompt", Self.namingInstructions]
+               "--system-prompt", instructions]
         guard let process = try? AgentProcess(executable: executable, arguments: arguments, environment: environment,
                                               directory: namingFolder()) else { return nil }
         let connection = ClaudeCodeConnection(channel: process)
@@ -256,7 +303,7 @@ extension AgentsApp {
                 switch event {
                 case .turnFinished(let result, _):
                     guard !result.isError else { return nil }
-                    if !triedAgain, ChatNames.willNotDo(result.result) {
+                    if !triedAgain, ChatNames.willNotDo(Self.nameAndGroup(result.result).name) {
                         triedAgain = true
                         try? await connection.send(ClaudeOutbound.userMessage(Self.namingAgain(result.result)))
                         continue

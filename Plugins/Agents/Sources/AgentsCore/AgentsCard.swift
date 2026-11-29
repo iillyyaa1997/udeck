@@ -102,7 +102,7 @@ enum AgentsCard {
 
     /// The sessions open here, then the saved ones to continue.
     static func sessionMenu(_ app: AgentsApp) -> JSONValue {
-        var options: [JSONValue] = app.conversations.map { session in
+        let option: (Conversation) -> [String: JSONValue] = { session in
             ["id": .string("s:" + session.id.uuidString), "text": .string(session.title),
              "group": .string(app.t("Открытые", "Open")),
              "note": .string(session.folder.lastPathComponent + " · " + placeNote(session, app)
@@ -111,6 +111,10 @@ enum AgentsCard {
              // uDeck 0.9.14 draws it; an older one draws the option alone.
              "button": ["id": .string("close:" + session.id.uuidString), "label": "✕"]]
         }
+        // In their groups (11-28), headed as uDeck 0.9.37 draws them; while
+        // none is in a group, under «Открытые» as before.
+        let grouped = app.groupedMenu(option: option)
+        var options: [JSONValue] = grouped?.options ?? app.conversations.map { .object(option($0)) }
         let open = Set(app.conversations.compactMap { $0.claude?.sessionID })
         options += app.history.filter { !open.contains($0.sessionID) }.map { saved in
             ["id": .string("h:" + saved.sessionID), "text": .string(app.name(of: saved)),
@@ -124,6 +128,7 @@ enum AgentsCard {
              "note": .string(savedNote(saved.folderName, saved.updated, app))]
         }
         var menu: [String: JSONValue] = ["id": "session", "text": "", "options": .array(options)]
+        if let grouped { menu["groups"] = .array(grouped.groups) }
         if let selection = app.selection { menu["selected"] = .string("s:" + selection.uuidString) }
         return .object(menu)
     }
@@ -820,6 +825,13 @@ enum AgentsCard {
         if text.hasPrefix("renamed:") { return app.t("Сессия называется «", "The session is called “") + text.dropFirst(8) + app.t("»", "”") }
         if text == "rename-how" {
             return app.t("Чтобы переименовать, напиши /rename и новое имя", "To rename it, write /rename and the new name")
+        }
+        if text.hasPrefix("group-in:") { return app.t("Сессия в группе «", "The session is in the group “") + text.dropFirst(9) + app.t("»", "”") }
+        if text == "group-out" { return app.t("Сессия больше не в группе", "The session is in no group now") }
+        if text.hasPrefix("group-renamed:") { return app.t("Группа называется «", "The group is called “") + text.dropFirst(14) + app.t("»", "”") }
+        if text == "group-rename-how" {
+            return app.t("Чтобы переименовать группу, напиши /rename-group Старое имя -> Новое имя",
+                         "To rename a group, write /rename-group Old name -> New name")
         }
         if text == "loading-history" { return app.t("Читаю историю…", "Reading the history…") }
         if text == "compact" { return app.t("Сжимаю разговор…", "Compacting the thread…") }

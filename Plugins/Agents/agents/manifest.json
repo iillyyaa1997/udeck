@@ -29,6 +29,11 @@
       "preview": true
     },
     {
+      "id": "groups",
+      "label": "Groups",
+      "preview": true
+    },
+    {
       "id": "sleep",
       "label": "Mac's sleep"
     }
@@ -128,6 +133,31 @@
           "label": "Zed"
         }
       ]
+    },
+    {
+      "key": "groups_auto",
+      "type": "bool",
+      "default": true,
+      "label": "Gather sessions into groups by themselves",
+      "help": "By what each session works on: the repository, the project folder or the skill most of the files it reads and changes are in",
+      "group": "groups",
+      "section": "How they gather"
+    },
+    {
+      "key": "groups_haiku",
+      "type": "bool",
+      "default": true,
+      "label": "Let Haiku sort them by meaning",
+      "help": "With the same call that makes up a chat's name — no request of its own. It sees the name and the places the session works in, not what the files hold. Groups it chose are marked ✦",
+      "group": "groups"
+    },
+    {
+      "key": "groups_plus",
+      "type": "bool",
+      "default": true,
+      "label": "Show «＋» on groups",
+      "help": "A new chat in the group, in the folder its sessions run in",
+      "group": "groups"
     },
     {
       "key": "ctx_badge",
