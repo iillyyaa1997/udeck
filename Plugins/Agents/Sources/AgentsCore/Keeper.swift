@@ -246,13 +246,13 @@ final class KeeperServer: @unchecked Sendable {
         }
         timer.resume()
         idleTimer = timer
-        let claude = claude
+        let process = claude
         Task.detached { [self] in
-            for await piece in claude.lines {
+            for await piece in process.lines {
                 guard case .line(let line) = piece else { continue }
                 queue.sync { fromClaude(line) }
             }
-            let exit = await claude.exit()
+            let exit = await process.exit()
             queue.async { [self] in claudeEnded(exit) }
         }
     }
