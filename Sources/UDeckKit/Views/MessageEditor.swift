@@ -90,11 +90,17 @@ struct MessageEditor: NSViewRepresentable {
         view.needsDisplay = true
     }
 
+    /// Only what changed: setting the font lays the whole text out again, and
+    /// this runs on every redraw of the row — while typing too (the
+    /// operator, 11-30: «строка ввода дёргается, особенно когда несколько
+    /// строк»).
     private func apply(to view: EditorTextView) {
-        view.font = font
-        view.textColor = textColor
-        view.insertionPointColor = textColor
-        view.typingAttributes = [.font: font, .foregroundColor: textColor]
+        if view.font != font || view.textColor != textColor {
+            view.font = font
+            view.textColor = textColor
+            view.insertionPointColor = textColor
+            view.typingAttributes = [.font: font, .foregroundColor: textColor]
+        }
         view.isEditable = enabled
         view.isSelectable = true
         view.placeholder = placeholder
@@ -109,7 +115,15 @@ struct MessageEditor: NSViewRepresentable {
               let container = view.textContainer else { return nil }
         let width = proposal.width ?? scroll.frame.width
         guard width.isFinite, width > 0 else { return nil }
-        container.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        // Measured at the width the text will have: less a scroller that
+        // takes room (a mouse's), else the lines wrapped at one width here and
+        // at another once shown, and the height went back and forth.
+        let content = NSScrollView.contentSize(forFrameSize: NSSize(width: width, height: 100),
+                                               horizontalScrollerClass: nil,
+                                               verticalScrollerClass: scroll.hasVerticalScroller ? NSScroller.self : nil,
+                                               borderType: scroll.borderType, controlSize: .regular,
+                                               scrollerStyle: scroll.scrollerStyle).width
+        container.containerSize = NSSize(width: max(1, content), height: CGFloat.greatestFiniteMagnitude)
         layout.ensureLayout(for: container)
         let line = layout.defaultLineHeight(for: font)
         let used = max(line, layout.usedRect(for: container).height)
@@ -125,8 +139,25 @@ struct MessageEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let view else { return }
             parent.text = view.string
-            view.scrollRangeToVisible(view.selectedRange())
+            keepCaretInView(view)
             caretMoved()
+        }
+
+        /// While the field still grows to fit the text, nothing scrolls: a new
+        /// line scrolled the text up by a line, and the field, grown a moment
+        /// later, brought it back — the jump seen on every line typed. Past
+        /// `maxLines` the field stands still and the caret is scrolled to.
+        private func keepCaretInView(_ view: EditorTextView) {
+            guard let layout = view.layoutManager, let container = view.textContainer,
+                  let clip = view.enclosingScrollView?.contentView else { return }
+            layout.ensureLayout(for: container)
+            let line = layout.defaultLineHeight(for: parent.font)
+            let used = layout.usedRect(for: container).height
+            if used <= line * CGFloat(max(1, parent.maxLines)) + 0.5 {
+                if clip.bounds.origin.y != 0 { clip.scroll(to: .zero) }
+            } else {
+                view.scrollRangeToVisible(view.selectedRange())
+            }
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
