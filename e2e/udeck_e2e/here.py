@@ -350,6 +350,17 @@ class HereMachine:
     def key(self, name: str, step: str) -> None:
         self._post(["key", name], f"pressing {name} {step}")
 
+    def double_click(self, x: int, y: int, step: str) -> None:
+        what = f"double-clicking {step}"
+        self._refuse_off_screen(x, y, what)
+        self._post(["double-click", str(x), str(y)], what)
+
+    def drag(self, x: int, y: int, to_x: int, to_y: int, step: str) -> None:
+        what = f"dragging {step}"
+        self._refuse_off_screen(x, y, what)
+        self._refuse_off_screen(to_x, to_y, what)
+        self._post(["drag", str(x), str(y), str(to_x), str(to_y)], what)
+
     def scroll(self, x: int, y: int, distance: int, step: str) -> None:
         """The pane under (x, y) scrolled by `distance` points — positive moves its content down."""
         self._refuse_off_screen(x, y, step)

@@ -57,6 +57,9 @@ public final class AgentsApp {
     /// Sessions whose turn ended while no place showed them: their answer
     /// not seen yet — they wait for the person (11-29, Q239).
     var unseen: Set<UUID> = []
+    /// How the side rail orders the chats (uDeck after 0.9.39): kept in
+    /// `~/.udeck/agents/side.json`.
+    lazy var sideMode: SideMode = SideMode.load(home: home)
     /// The state each session is in, and since when (`SessionStates`).
     var stateSince: [UUID: (state: SessionState, at: Date)] = [:]
     let placeFinder = PlaceFinder()
@@ -123,6 +126,15 @@ public final class AgentsApp {
     /// The `effortLevel` of an account's settings, read at most every 30 s.
     var settingsEffort: [String: (level: String?, at: Date)] = [:]
     var namingTries: [String: Int] = [:]
+    /// A new chat carrying another's summary («Новый с итогом»): named again
+    /// by it after its first turn (Q247).
+    var carriedForNaming: [UUID: String] = [:]
+    /// How many compactions a session had when it was last looked at for a
+    /// name: one more is a milestone, named again (Q247).
+    var compactionsSeen: [String: Int] = [:]
+    /// «Предложить имя» (Q247): the chat, and Haiku's three names once they
+    /// came — nil while it thinks.
+    var nameChoices: (id: UUID, names: [String]?)?
     /// The history's sessions being named, one at a time.
     var historyNaming: Task<Void, Never>?
     /// What the transcripts in the history said, by path, until they change.
@@ -547,6 +559,9 @@ public final class AgentsApp {
         if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id.hasPrefix("task:") { pressTask(id); return }
         if id.hasPrefix("grp:") { pressGroup(id); return }
+        // ＋ on the side: a new Claude chat, its folder chosen next.
+        if id == "side:new" { select("new:claude"); return }
+        if id.hasPrefix("side:") { pressSide(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
         if id == "waiting:all" { selected?.current.sendNow(together: true); return }

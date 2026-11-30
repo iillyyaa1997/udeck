@@ -24,7 +24,8 @@ from pathlib import Path
 from udeck_e2e.vnc import PASSWORD_VARIABLE, SECONDS_VARIABLE, SERVER_VARIABLE
 
 USAGE = (
-    "usage: python -m udeck_e2e.vnc_client move X Y | click X Y | rightclick X Y | key NAME | capture PATH "
+    "usage: python -m udeck_e2e.vnc_client move X Y | click X Y | doubleclick X Y | rightclick X Y "
+    "| drag X Y TO_X TO_Y | key NAME | capture PATH "
     "(run by the lab)"
 )
 
@@ -51,8 +52,10 @@ def frame_of(path: Path) -> dict[str, object]:
 
 
 def parse_action(args: list[str]) -> tuple[str, list[str]] | None:
-    if len(args) == 3 and args[0] in ("move", "click", "rightclick") and all(a.isdigit() for a in args[1:]):
+    if len(args) == 3 and args[0] in ("move", "click", "doubleclick", "rightclick") and all(a.isdigit() for a in args[1:]):
         return args[0], args[1:]
+    if len(args) == 5 and args[0] == "drag" and all(a.isdigit() for a in args[1:]):
+        return "drag", args[1:]
     if len(args) == 2 and args[0] == "key" and args[1]:
         return "key", args[1:]
     if len(args) == 2 and args[0] == "capture" and args[1]:
@@ -89,6 +92,23 @@ def main(argv: list[str] | None = None) -> int:
             # goes down and up through the machine's own pointing device.
             client.mouseMove(int(values[0]), int(values[1]))
             client.mousePress(1)
+        elif kind == "doubleclick":
+            # Two clicks in one connection, as fast as a person's double-click.
+            client.mouseMove(int(values[0]), int(values[1]))
+            client.mousePress(1)
+            client.mousePress(1)
+        elif kind == "drag":
+            # The button held from one point to another, the pointer moved in
+            # small steps on the way — a handle dragged as a hand drags it.
+            x, y, to_x, to_y = (int(value) for value in values)
+            client.mouseMove(x, y)
+            client.mouseDown(1)
+            steps = 12
+            for step in range(1, steps + 1):
+                client.pause(0.03)
+                client.mouseMove(x + (to_x - x) * step // steps, y + (to_y - y) * step // steps)
+            client.pause(0.1)
+            client.mouseUp(1)
         elif kind == "rightclick":
             # The same with the other button: vncdotool counts buttons from 1,
             # and 3 is the right one. Measured in the guest on 2026-09-27: it

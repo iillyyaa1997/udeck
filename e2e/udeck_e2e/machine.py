@@ -382,6 +382,21 @@ class Machine:
         self._refuse_off_screen(x, y, what)
         self._on_screen(what, lambda: screen.right_click(x, y, what))
 
+    def double_click(self, x: int, y: int, step: str) -> None:
+        """Two clicks at (x, y), as fast as a person's double-click."""
+        what = f"double-clicking {step}"
+        screen = self._screen_for(what)
+        self._refuse_off_screen(x, y, what)
+        self._on_screen(what, lambda: screen.double_click(x, y, what))
+
+    def drag(self, x: int, y: int, to_x: int, to_y: int, step: str) -> None:
+        """Hold the button from (x, y) to (to_x, to_y): pixels from the screen's top-left corner."""
+        what = f"dragging {step}"
+        screen = self._screen_for(what)
+        self._refuse_off_screen(x, y, what)
+        self._refuse_off_screen(to_x, to_y, what)
+        self._on_screen(what, lambda: screen.drag(x, y, to_x, to_y, what))
+
     def key(self, name: str, step: str) -> None:
         """Press a key on the machine's keyboard, named as vncdotool names it (`esc`).
 

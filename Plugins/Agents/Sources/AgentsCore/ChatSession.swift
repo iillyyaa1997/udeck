@@ -135,7 +135,7 @@ public final class ChatSession: Identifiable {
     @ObservationIgnored var onTasks: (() -> Void)?
     /// How the context goes: live, its line, what took the most, the cache,
     /// the compactions (`ContextTrack`).
-    public private(set) var contextTrack = ContextTrack()
+    public internal(set) var contextTrack = ContextTrack()
 
     /// What the transcript says of the context, for a session continued:
     /// kept unless the session has told more since.
