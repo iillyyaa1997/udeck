@@ -874,3 +874,43 @@ struct SideMaterial: View {
             .environment(\.colorScheme, theme.ink == .light ? .dark : .light)
     }
 }
+
+// MARK: - A row no wider than the card
+
+/// A row never wider than what it is offered: a title line or a bar of
+/// badges wider than what is left beside a widened side is cut at the
+/// edge, not made the width of the whole column — which would lay the feed
+/// and the field out wider than the card too, the send button cut (lab
+/// 11-30). Only beside a side: elsewhere the plugin draws to its card.
+struct WidthCap: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let size = child.sizeThatFits(proposal)
+        guard let width = proposal.width, width.isFinite else { return size }
+        return CGSize(width: min(size.width, width), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: proposal.height))
+    }
+}
+
+private struct CapsRowsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The card is drawn beside a side: its rows are no wider than it.
+    var capsRows: Bool {
+        get { self[CapsRowsKey.self] }
+        set { self[CapsRowsKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// No wider than offered, when `caps`.
+    @ViewBuilder
+    func widthCapped(_ caps: Bool) -> some View {
+        if caps { WidthCap { self } } else { self }
+    }
+}

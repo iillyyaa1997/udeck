@@ -28,6 +28,8 @@ struct CardBodyView: View {
     /// The card's first row is a bar the window draws as its title line.
     var skipsLeadingBar = false
     @Environment(\.strings) private var strings
+    /// Beside a side: rows no wider than the card (`WidthCap`).
+    @Environment(\.capsRows) private var capsRows
 
     @State private var actionProblem: String?
 
@@ -50,21 +52,7 @@ struct CardBodyView: View {
             }
 
             ForEach(CardRowKeys.keyed(skipsLeadingBar ? Array(card.rows.dropFirst()) : card.rows), id: \.key) { keyed in
-                let row = keyed.row
-                if case .feed = row {
-                    rowView(row).frame(maxHeight: .infinity).layoutPriority(-1)
-                        .background(GeometryReader { geometry in
-                            Color.clear
-                                .onAppear { room.feedHeight = geometry.size.height }
-                                .onChange(of: geometry.size.height) { _, height in room.feedHeight = height }
-                        })
-                } else if case .input = row {
-                    // Its suggestions take their room from the feed's.
-                    rowView(row).fixedSize(horizontal: false, vertical: true).zIndex(1)
-                        .environment(\.cardRoom, room)
-                } else {
-                    rowView(row).fixedSize(horizontal: false, vertical: true)
-                }
+                placed(keyed.row)
             }
             .opacity(contentOpacity)
             // A click on a row's own control — a menu opening, the field taking
@@ -92,6 +80,27 @@ struct CardBodyView: View {
             }
         }
         .coordinateSpace(name: CardBodyView.space)
+    }
+
+    /// A row as the card places it: the feed taking the height left, the
+    /// field its own over the feed's room, the others their own height —
+    /// no wider than the card beside a side (`WidthCap`).
+    @ViewBuilder
+    private func placed(_ row: CardRow) -> some View {
+        if case .feed = row {
+            rowView(row).frame(maxHeight: .infinity).layoutPriority(-1)
+                .background(GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { room.feedHeight = geometry.size.height }
+                        .onChange(of: geometry.size.height) { _, height in room.feedHeight = height }
+                })
+        } else if case .input = row {
+            // Its suggestions take their room from the feed's.
+            rowView(row).fixedSize(horizontal: false, vertical: true).zIndex(1)
+                .environment(\.cardRoom, room)
+        } else {
+            rowView(row).fixedSize(horizontal: false, vertical: true).widthCapped(capsRows)
+        }
     }
 
     private func failedRun(_ failed: FailureOnAFreshCard) -> some View {
