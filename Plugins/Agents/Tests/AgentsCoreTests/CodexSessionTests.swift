@@ -132,6 +132,7 @@ struct CodexSessionTests {
             case .assistant(_, let text, _): "assistant:" + text
             case .tool(_, let name, let summary, _): "tool:" + name + " " + summary
             case .note(_, let text): "note:" + text
+            case .peer(_, let from, let text): "peer:" + from + " " + text
             }
         }
         #expect(texts == ["user:Fix the notes", "tool:Shell ls", "assistant:Fixed.", "user:and now?", "assistant:Done.", "note:resumed"])

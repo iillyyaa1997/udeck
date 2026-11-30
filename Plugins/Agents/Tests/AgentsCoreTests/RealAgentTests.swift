@@ -30,6 +30,7 @@ struct RealAgentTests {
             case .assistant(_, let text, let streaming): "assistant(\(text.prefix(20)), streaming: \(streaming))"
             case .tool(_, let name, let summary, _): "tool(\(name) \(summary.prefix(30)))"
             case .note(_, let text): "note(\(text.prefix(60)))"
+            case .peer(_, let from, _): "peer(\(from))"
             }
         })
         #expect(session.lastAnswer.lowercased().contains("ok"))
@@ -87,6 +88,7 @@ struct RealAgentTests {
             case .assistant(_, let text, let streaming): "assistant(\(text.prefix(60)), streaming: \(streaming))"
             case .tool(_, let name, let summary, _): "tool(\(name) \(summary.prefix(40)))"
             case .note(_, let text): "note(\(text.prefix(200)))"
+            case .peer(_, let from, _): "peer(\(from))"
             }
         }, "asks:", session.asks.map(\.summary))
         #expect(session.lastAnswer.contains("73"), "the picture went as a local image and was seen")
@@ -124,6 +126,7 @@ struct RealSteerTests {
             case .assistant(_, let text, _): "assistant(\(text.prefix(50)))"
             case .tool(_, let name, let summary, let result): "tool(\(name) \(summary.prefix(30)) \(result == nil ? "…" : "✓"))"
             case .note(_, let text): "note(\(text.prefix(80)))"
+            case .peer(_, let from, _): "peer(\(from))"
             }
         }
     }

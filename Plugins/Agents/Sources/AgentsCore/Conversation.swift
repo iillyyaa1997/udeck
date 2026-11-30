@@ -472,6 +472,9 @@ public final class Conversation: Identifiable {
                     actions += 1
                     lines.append("(\(segment.provider.name) ran \(name)\(summary.isEmpty ? "" : " " + summary)"
                                  + "\(result?.isError == true ? " — it failed" : ""))")
+                case .peer(_, let from, let text):
+                    messages += 1
+                    lines.append("Session «\(from)»: " + text)
                 case .note:
                     continue
                 }

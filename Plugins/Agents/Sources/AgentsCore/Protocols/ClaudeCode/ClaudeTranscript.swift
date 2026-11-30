@@ -40,7 +40,9 @@ public struct ClaudeTranscript: Sendable, Equatable {
                 branch = raw["gitBranch"]?.string ?? branch
                 // Put in by Claude Code, not typed: a skill's text as it loads,
                 // a local command's caveat. The CLI does not show them either.
-                if raw["isMeta"]?.bool == true { continue }
+                // Another session's message is put in the same way, and is
+                // kept: the feed shows it as that session's (11-30).
+                if raw["isMeta"]?.bool == true, raw["origin"]?["kind"]?.string != "peer" { continue }
                 let at = raw["timestamp"]?.string.flatMap(parseDate)
                 let content = raw["message"]?["content"]
                 if let text = content?.string {

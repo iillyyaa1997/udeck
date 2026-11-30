@@ -756,6 +756,12 @@ enum AgentsCard {
                 entry["streaming"] = true
             }
             return .object(entry)
+        case .peer(let id, let from, let text):
+            // Another session's message: a line of its own, its words on a
+            // click — not drawn as the person's.
+            return ["id": .string(id.uuidString), "role": "tool", "name": "✉",
+                    "text": .string(app.t("✉ Сообщение от сессии «\(from)»", "✉ A message from the session «\(from)»")),
+                    "detail": .string(clipped(text, 4_000))]
         case .note(let id, let text):
             // A compaction marked as the operator chose (11-28): how full the
             // context was and is, and what the CLI left in its place — folded,

@@ -281,6 +281,7 @@ public enum SessionHistory {
             case .userText(let text, _):
                 switch spoken(text) {
                 case .said(let words): items.append(.user(id: UUID(), text: words))
+                case .peer(let from, let words): items.append(.peer(id: UUID(), from: from, text: words))
                 case .compacted: items.append(.note(id: UUID(), text: "compacted"))
                 case .machine: continue
                 }
@@ -318,6 +319,8 @@ public enum SessionHistory {
         /// Written into the transcript by the tool, not typed by the person:
         /// background-task notices, reminders, local command output.
         case machine
+        /// A message from another Claude session: its name, and its words.
+        case peer(from: String, body: String)
     }
 
     /// What a user line of a transcript is: the person's words (a slash
@@ -326,6 +329,7 @@ public enum SessionHistory {
     static func spoken(_ text: String) -> Spoken {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.hasPrefix("This session is being continued from a previous conversation") { return .compacted }
+        if let peer = peer(trimmed) { return peer }
         if trimmed.hasPrefix("<command-name>") || trimmed.hasPrefix("<command-message>") {
             let name = tag("command-name", in: trimmed) ?? ""
             let args = tag("command-args", in: trimmed) ?? ""
@@ -339,6 +343,25 @@ public enum SessionHistory {
                                "Base directory for this skill:"]
         if machinePrefixes.contains(where: trimmed.hasPrefix) { return .machine }
         return .said(text)
+    }
+
+    /// «Another Claude session sent a message: <cross-session-message
+    /// from="…" from-name="u-pilot-15" …>words</cross-session-message>», as
+    /// claude puts in what another session sends it.
+    static func peer(_ text: String) -> Spoken? {
+        let lead = "Another Claude session sent a message:"
+        let rest = text.hasPrefix(lead) ? text.dropFirst(lead.count).trimmingCharacters(in: .whitespacesAndNewlines) : text
+        guard rest.hasPrefix("<cross-session-message"), let open = rest.range(of: ">") else { return nil }
+        let head = rest[rest.startIndex..<open.lowerBound]
+        var from = ""
+        if let name = head.range(of: "from-name=\""), let end = head.range(of: "\"", range: name.upperBound..<head.endIndex) {
+            from = String(head[name.upperBound..<end.lowerBound])
+        }
+        var body = String(rest[open.upperBound...])
+        if let close = body.range(of: "</cross-session-message>") { body = String(body[..<close.lowerBound]) }
+        // The note claude adds about others' content is claude's, not the sender's.
+        if let note = body.range(of: "<artifact-content-authored-by-others/>") { body = String(body[..<note.lowerBound]) }
+        return .peer(from: from, body: body.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private static func tag(_ name: String, in text: String) -> String? {

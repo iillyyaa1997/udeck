@@ -20,10 +20,14 @@ public enum FeedItem: Sendable, Equatable, Identifiable {
     case tool(id: String, name: String, summary: String, result: ToolOutcome?)
     /// Something said about the session rather than in it (resumed, stopped…).
     case note(id: UUID, text: String)
+    /// A message another Claude session sent this one — not the person's
+    /// (the operator, 11-30: «не понятные сообщения до сих пор от моего имени
+    /// уходят»): who sent it, and what it says.
+    case peer(id: UUID, from: String, text: String)
 
     public var id: String {
         switch self {
-        case .user(let id, _), .assistant(let id, _, _), .note(let id, _): id.uuidString
+        case .user(let id, _), .assistant(let id, _, _), .note(let id, _), .peer(let id, _, _): id.uuidString
         case .tool(let id, _, _, _): "tool-" + id
         }
     }
@@ -655,6 +659,7 @@ public final class ChatSession: Identifiable {
                 finishStreaming(with: nil)
                 switch SessionHistory.spoken(text) {
                 case .said(let words): items.append(.user(id: UUID(), text: words))
+                case .peer(let from, let words): items.append(.peer(id: UUID(), from: from, text: words))
                 case .compacted: items.append(.note(id: UUID(), text: "compacted"))
                 case .machine:
                     if let task = Self.taskNotice(text) { items.append(.note(id: UUID(), text: "task:" + task)) }
