@@ -71,6 +71,12 @@ struct FeedRowView: View {
     /// (macOS 15 and later; before, it follows always and says nothing).
     @State private var position: ResidentEvent.FeedEdge = .bottom
     @State private var scrolling = false
+    /// How far the newest entry is below what is shown, and where the person
+    /// has scrolled to: following stops only on a scroll *up* by the person —
+    /// an answer growing under the eyes is no scroll (the operator, 11-30:
+    /// «если вниз опуститься, то автоматически продолжит следить»).
+    @State private var belowEnd: CGFloat = 0
+    @State private var offset: CGFloat = 0
     /// What the plugin was last told, and the first entry earlier ones were
     /// asked for.
     @State private var told: ResidentEvent.FeedEdge = .bottom
@@ -85,63 +91,108 @@ struct FeedRowView: View {
     var body: some View {
         let items = FeedLayout.items(entries)
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    if let first = entries.first, let count = first.before, count > 0 {
-                        HStack(spacing: 6) {
-                            if asked == first.id { ProgressView().controlSize(.mini) }
-                            Text(strings(.feedEarlier(count: count)))
-                        }
-                        .font(theme.smallFont)
-                        .foregroundStyle(theme.dim)
-                        .frame(maxWidth: .infinity)
-                        .id("feed-start")
-                    }
-                    ForEach(items) { item in
-                        switch item {
-                        case .entry(let entry):
-                            FeedEntryView(entry: entry, theme: drawn).id(item.id)
-                        case .tools(let group):
-                            ToolGroupView(entries: group, theme: drawn, open: Binding(
-                                get: { openGroups.contains(item.id) },
-                                set: { if $0 { openGroups.insert(item.id) } else { openGroups.remove(item.id) } }
-                            )).id(item.id)
-                        }
-                    }
-                    Color.clear.frame(height: 1).id("feed-end")
+            scrolled(items, proxy)
+                .onChange(of: entries.last.map { $0.id + String($0.text.count) + String($0.detail?.count ?? 0) }) {
+                    if following { proxy.scrollTo("feed-end", anchor: .bottom) }
                 }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 10)
+                .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id)) { old, new in
+                    changed(old: old, new: new, items: items, proxy)
+                }
+                .onChange(of: position) { _, now in if scrolling { moved(to: now) } }
+                .onChange(of: scrolling) { _, now in if !now { moved(to: position) } }
+                .onChange(of: offset) { old, now in scrolled(from: old, to: now) }
+                // Again once the lazy stack has been laid out: on appearing alone
+                // it measured entries not drawn yet and stopped half-way.
+                .onAppear { toTheEnd(proxy) }
+        }
+    }
+
+    /// The entries in their scroll view, as drawn: kept out of `body`, whose
+    /// one expression the compiler could not type-check in time with it in.
+    private func scrolled(_ items: [FeedLayout.Item], _ proxy: ScrollViewProxy) -> some View {
+        ScrollView {
+            stack(items)
+        }
+        .id(generation)
+        // Shown again — back from a window of its own, a tab switched to —
+        // it opens on the newest entry: scrolling there on appearing alone
+        // landed half-way, the lazy stack not laid out yet. Only where it
+        // starts: a short conversation stays at the top, not pushed down.
+        .modifier(StartsAtTheBottom())
+        .modifier(FeedScrollWatch(position: $position, scrolling: $scrolling, belowEnd: $belowEnd, offset: $offset))
+        .background(RoundedRectangle(cornerRadius: 10).fill(underneath))
+        // Reading above the newest: a way back down to it, following again.
+        .overlay(alignment: .bottomTrailing) {
+            ToNewestButton(shown: !following, theme: theme) {
+                following = true
+                toTheEnd(proxy)
             }
-            .id(generation)
-            // Shown again — back from a window of its own, a tab switched to —
-            // it opens on the newest entry: scrolling there on appearing alone
-            // landed half-way, the lazy stack not laid out yet. Only where it
-            // starts: a short conversation stays at the top, not pushed down.
-            .modifier(StartsAtTheBottom())
-            .modifier(FeedScrollWatch(position: $position, scrolling: $scrolling))
-            .background(RoundedRectangle(cornerRadius: 10).fill(underneath))
-            // It gives way first: a question or the field under it is never
-            // pushed out, nor the title line above.
-            .frame(minHeight: 24, maxHeight: .infinity)
-            .onChange(of: entries.last.map { $0.id + String($0.text.count) + String($0.detail?.count ?? 0) }) {
-                if following { proxy.scrollTo("feed-end", anchor: .bottom) }
+        }
+        // It gives way first: a question or the field under it is never
+        // pushed out, nor the title line above.
+        .frame(minHeight: 24, maxHeight: .infinity)
+    }
+
+    private func stack(_ items: [FeedLayout.Item]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 8) {
+            if let first = entries.first, let count = first.before, count > 0 {
+                HStack(spacing: 6) {
+                    if asked == first.id { ProgressView().controlSize(.mini) }
+                    Text(strings(.feedEarlier(count: count)))
+                }
+                .font(theme.smallFont)
+                .foregroundStyle(theme.dim)
+                .frame(maxWidth: .infinity)
+                .id("feed-start")
             }
-            .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id)) { old, new in
-                if let last = old.last, !entries.contains(where: { $0.id == last }) {
-                    begin(proxy)
-                } else if let first = old.first, first != new.first, !following,
-                          entries.dropFirst().contains(where: { $0.id == first }),
-                          let item = items.first(where: { $0.entries.contains { $0.id == first } }) {
-                    // Earlier entries came above what is read: it stays where it was.
-                    proxy.scrollTo(item.id, anchor: .top)
+            ForEach(items) { item in
+                switch item {
+                case .entry(let entry):
+                    FeedEntryView(entry: entry, theme: drawn).id(item.id)
+                case .tools(let group):
+                    ToolGroupView(entries: group, theme: drawn, open: Binding(
+                        get: { openGroups.contains(item.id) },
+                        set: { if $0 { openGroups.insert(item.id) } else { openGroups.remove(item.id) } }
+                    )).id(item.id)
                 }
             }
-            .onChange(of: position) { _, now in if scrolling { moved(to: now) } }
-            .onChange(of: scrolling) { _, now in if !now { moved(to: position) } }
-            // Again once the lazy stack has been laid out: on appearing alone
-            // it measured entries not drawn yet and stopped half-way.
-            .onAppear { toTheEnd(proxy) }
+            Color.clear.frame(height: 1).id("feed-end")
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+    }
+
+    /// Its first or last entry is another: another feed — from its newest;
+    /// the person's own message — down to it, following; earlier entries
+    /// above what is read — it stays where it was.
+    private func changed(old: Ends, new: Ends, items: [FeedLayout.Item], _ proxy: ScrollViewProxy) {
+        if let last = old.last, !entries.contains(where: { $0.id == last }) {
+            begin(proxy)
+        } else if sentByThePerson(old: old, new: new) {
+            following = true
+            toTheEnd(proxy)
+        } else if let first = old.first, first != new.first, !following,
+                  entries.dropFirst().contains(where: { $0.id == first }),
+                  let item = items.first(where: { $0.entries.contains { $0.id == first } }) {
+            proxy.scrollTo(item.id, anchor: .top)
+        }
+    }
+
+    /// The person's own message came last: down to it, and to the answer as
+    /// it comes (the operator, 11-30: «после отправки сообщения, чат
+    /// спустился вниз, и следовал»).
+    private func sentByThePerson(old: Ends, new: Ends) -> Bool {
+        new.last != old.last && entries.last?.role == .user
+    }
+
+    /// Scrolled by the person: up — following stops; down near the end — it
+    /// follows again.
+    private func scrolled(from old: CGFloat, to now: CGFloat) {
+        guard scrolling else { return }
+        if now < old - 2 {
+            following = false
+        } else if belowEnd <= FeedScrollWatch.follows {
+            following = true
         }
     }
 
@@ -165,7 +216,9 @@ struct FeedRowView: View {
     /// there, and the plugin is told — at the top, once for each first
     /// entry, so that it sends what comes before.
     private func moved(to now: ResidentEvent.FeedEdge) {
-        following = now == .bottom
+        // Left at the bottom, or near it: following again. An answer that
+        // grew while the person scrolled down does not count against it.
+        if now == .bottom || belowEnd <= FeedScrollWatch.follows { following = true }
         if now == .top, let first = entries.first, (first.before ?? 0) > 0, asked != first.id {
             asked = first.id
             told = .top
@@ -183,8 +236,12 @@ struct FeedRowView: View {
 private struct FeedScrollWatch: ViewModifier {
     @Binding var position: ResidentEvent.FeedEdge
     @Binding var scrolling: Bool
+    @Binding var belowEnd: CGFloat
+    @Binding var offset: CGFloat
     /// How near an edge counts as at it.
     static let near: CGFloat = 24
+    /// How near the end the person may stop and still have it follow.
+    static let follows: CGFloat = 80
 
     func body(content: Content) -> some View {
         if #available(macOS 15, *) {
@@ -197,11 +254,47 @@ private struct FeedScrollWatch: ViewModifier {
                 } action: { _, now in
                     position = now
                 }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    max(0, geometry.contentSize.height - geometry.visibleRect.maxY)
+                } action: { _, now in
+                    belowEnd = now
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y
+                } action: { _, now in
+                    offset = now
+                }
                 .onScrollPhaseChange { _, phase in
                     scrolling = phase == .interacting || phase == .decelerating || phase == .tracking
                 }
         } else {
             content
+        }
+    }
+}
+
+/// Back to the newest entry, while the person reads above it.
+private struct ToNewestButton: View {
+    let shown: Bool
+    let theme: DeckTheme
+    let action: () -> Void
+    @Environment(\.strings) private var strings
+
+    var body: some View {
+        if shown {
+            Button(action: action) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.text)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(theme.subtleFill))
+                    .overlay(Circle().strokeBorder(theme.line))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(10)
+            .help(strings(.feedToNewest))
+            .accessibilityIdentifier("feed.toNewest")
         }
     }
 }
