@@ -153,16 +153,15 @@ extension DeckModel {
         restartResidents()
     }
 
-    /// The window with `id`, `width` points wide, has a side `points` wide:
-    /// its plugin is told the columns that leaves — the whole ones only, so
-    /// that what it draws for them fits — when that changes.
-    public func sideTakes(_ points: CGFloat, of width: CGFloat, for id: UUID) {
-        guard gridColumnWidth > 0, width > 0 else { return }
-        let all = Int((width / gridColumnWidth).rounded())
-        let left = max(1, Int(((width - points) / gridColumnWidth).rounded(.down)))
-        let columns = max(0, all - left)
-        guard sideColumns[id, default: 0] != columns else { return }
-        sideColumns[id] = columns
+    /// The window with `id` has `points` left beside its side: its plugin is
+    /// told the columns that is — counted as a window's, its spacing too, the
+    /// whole ones only — when that changes.
+    public func sideLeaves(_ points: CGFloat, theme: DeckTheme, for id: UUID) {
+        guard gridColumnWidth > 0, points > 0 else { return }
+        let left = CellSize.of(CGSize(width: points, height: theme.gridRowHeight), columnWidth: gridColumnWidth,
+                               rowHeight: theme.gridRowHeight, spacing: theme.gridSpacing).columns
+        guard sideLeft[id] != left else { return }
+        sideLeft[id] = left
         restartResidents()
     }
 

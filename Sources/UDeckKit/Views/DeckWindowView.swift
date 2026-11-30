@@ -90,7 +90,7 @@ struct DeckWindowView: View {
         let drawn = SideLayout.shown(sideWidth, widest: widest)
         let floating = over && sideWidth > SideLayout.railWidth
         let leading = (over ? SideLayout.railWidth : drawn) + 7
-        let model = model, id = window.id
+        let model = model, id = window.id, theme = theme
         return ZStack(alignment: .topLeading) {
             // Its own width, what is left of the card: what will not fit is
             // cut at its edge, never pushed past the window's (lab 11-30).
@@ -106,9 +106,8 @@ struct DeckWindowView: View {
                 .shadow(color: .black.opacity(floating ? 0.35 : 0), radius: 8)
             // The plugin is told what is left beside it (`sideTakes`).
             Color.clear.frame(width: 0, height: 0)
-                .onAppear { model.sideTakes(leading, of: size.width, for: id) }
-                .onChange(of: leading) { _, now in model.sideTakes(now, of: size.width, for: id) }
-                .onChange(of: size.width) { _, now in model.sideTakes(leading, of: now, for: id) }
+                .onAppear { model.sideLeaves(size.width - leading, theme: theme, for: id) }
+                .onChange(of: size.width - leading) { _, now in model.sideLeaves(now, theme: theme, for: id) }
             if boardOpen, side.board != nil {
                 SideBoardView(side: side, theme: theme, pluginID: window.pluginID,
                               send: { event in
