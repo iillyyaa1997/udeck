@@ -396,6 +396,10 @@ public final class DeckModel {
     /// Where a window shown away from its cell is, the size it has there in
     /// cells: what its plugin is told (`ResidentEvent.size`).
     public internal(set) var placeSizes: [UUID: CellSize] = [:]
+    /// How many columns a window's side takes now (the release after
+    /// 0.9.39): its plugin is told the rest, so that its card fits beside a
+    /// widened list — a title line made shorter, not pushed past the edge.
+    public internal(set) var sideColumns: [UUID: Int] = [:]
     /// The window whose card the panel shows as a whole tab now, chosen in
     /// its tab bar (`WindowPlace.tab`); nil while a tab of the board is shown.
     public internal(set) var tabShown: UUID?
@@ -812,7 +816,8 @@ public final class DeckModel {
             // there: a cell's, or the place's own away from the board.
             views[manifest.id] = layout.views(of: manifest.id).map { window in
                 let size = window.place.isAway ? placeSizes[window.id] : nil
-                return ResidentRuns.View(id: window.id.uuidString, columns: size?.columns ?? window.width,
+                let columns = (size?.columns ?? window.width) - (sideColumns[window.id] ?? 0)
+                return ResidentRuns.View(id: window.id.uuidString, columns: max(1, columns),
                                          rows: size?.rows ?? window.height, place: window.place.rawValue,
                                          keep: window.keep)
             }
