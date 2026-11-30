@@ -26,6 +26,15 @@ struct AgentsCloseTests {
         said.cards.last?["rows"]?.array?.first?["bar"]?["items"]?.array ?? []
     }
 
+    /// The fake CLI's turn asks to run a command: allowed until the turn ends.
+    func allowUntilIdle(_ conversation: Conversation) async throws {
+        try await until("idle") {
+            guard let claude = conversation.claude else { return false }
+            for ask in claude.asks { claude.answer(ask, with: .allow) }
+            return claude.state == .idle && claude.lastSent != nil
+        }
+    }
+
     func closeAsk(_ said: Said, for conversation: Conversation) -> JSONValue? {
         let rows = said.cards.last?["rows"]?.array ?? []
         return rows.compactMap { $0["ask"] }.first { $0["id"]?.string == "close-" + conversation.id.uuidString }
@@ -120,7 +129,7 @@ struct AgentsCloseTests {
 
         // In a turn: asked about, as ✕ asks — not stopped behind the person's back.
         let busy = try #require(app.selected)
-        try await until("idle") { busy.claude?.state == .idle }
+        try await allowUntilIdle(busy)
         busy.send("Look at the folder")
         try await until("working") { busy.claude?.state == .working }
         await app.handle(#"{"event":"press","id":"ctx:fresh"}"#)
@@ -129,5 +138,40 @@ struct AgentsCloseTests {
         #expect(app.conversations.contains { $0.id == busy.id }, "not closed in a turn without asking")
         app.render()
         #expect(closeAsk(said, for: busy) != nil)
+    }
+
+    @Test("«Новый с итогом» starts the new chat by itself: under the old name, the summary told with a first message, said in the log")
+    func freshStartsByItself() async throws {
+        let (app, home, _) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"en"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let old = try #require(app.conversations.first)
+        try await until("idle") { old.claude?.state == .idle }
+        old.send("Look at the folder")
+        try await allowUntilIdle(old)
+        old.first.name("Smart home map", from: .model)
+
+        await app.handle(#"{"event":"press","id":"ctx:fresh"}"#)
+        try await until("the new one is shown") { app.selected.map { $0.id != old.id } ?? false }
+        let fresh = try #require(app.selected)
+        try await until("its first message sent without the person") { fresh.claude?.lastSent != nil }
+        let sent = try #require(fresh.claude?.lastSent)
+        #expect(sent.text == "Go on from where the conversation stopped")
+        let told = try #require(sent.payload)
+        #expect(told.hasPrefix("This goes on from the conversation «Smart home map». What happened in it:"))
+        #expect(told.contains("Person: Look at the folder"))
+        #expect(told.contains("[What was said and done in it"))
+        #expect(!told.contains("another assistant"), "the same assistant, a new conversation")
+        #expect(told.hasSuffix("Go on from where the conversation stopped"))
+        #expect(fresh.title == "Smart home map", "not a name made up from «Go on…»")
+
+        try await allowUntilIdle(fresh)
+        try await until("the name is kept") {
+            fresh.first.nameKey.flatMap { app.names.entries[$0]?.name } == "Smart home map"
+        }
+        let log = try String(contentsOf: home.appendingPathComponent(".udeck/agents/agents.log"), encoding: .utf8)
+        #expect(log.contains("fresh «Smart home map»: new conversation \(fresh.id.uuidString)"))
+        #expect(log.contains("first message sent"))
     }
 }

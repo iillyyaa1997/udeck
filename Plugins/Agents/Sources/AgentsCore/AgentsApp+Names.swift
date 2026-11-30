@@ -92,6 +92,11 @@ extension AgentsApp {
             changed = true
         } else if let (name, source) = names.entries[key]?.named {
             agent.name(name, from: source)
+        } else if agent.titleSource == .model {
+            // A model's name it came with — «Новый с итогом» carries the old
+            // one's — kept, so it is the name again after a restart.
+            names.name(key, agent.title, byPerson: false)
+            changed = true
         }
         if changed { names.save(home: home) }
     }

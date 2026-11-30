@@ -407,9 +407,11 @@ public final class Conversation: Identifiable {
         preamble[active] = text
     }
 
-    /// What was said and done in the conversation, for another to carry.
+    /// What was said and done in the conversation, for another to carry —
+    /// a new conversation of the same assistant, so not «another assistant».
     public var recap: String {
-        Self.gap(since: nil, in: segments, agents: agents).text
+        Self.gap(since: nil, in: segments, agents: agents,
+                 header: "[What was said and done in it — read it and continue from it:]").text
     }
 
     /// The handoff note's text, for the card to put in words.
@@ -451,7 +453,9 @@ public final class Conversation: Identifiable {
     /// What happened in the segments after `since` — the provider's last
     /// stretch, or all of them for one new here — as text for it to read:
     /// the person's words, the answers, the operations in one line each.
-    static func gap(since: Int?, in segments: [Segment], agents: [Provider: Agent], limit: Int = 16_000)
+    static func gap(since: Int?, in segments: [Segment], agents: [Provider: Agent], limit: Int = 16_000,
+                    header: String = "[This conversation was carried on with another assistant. What was said and done "
+                        + "since you last took part — read it and continue from it:]")
         -> (text: String, messages: Int, actions: Int)
     {
         var lines: [String] = []
@@ -481,9 +485,14 @@ public final class Conversation: Identifiable {
             }
         }
         var body = lines.joined(separator: "\n")
-        if body.count > limit { body = "…" + String(body.suffix(limit)) }
-        let text = "[This conversation was carried on with another assistant. What was said and done since you "
-            + "last took part — read it and continue from it:]\n" + body + "\n[End of what happened meanwhile.]"
+        if body.count > limit {
+            // Cut where a line starts, not in the middle of a command (11-30:
+            // «…=,lstart=,command= | grep»).
+            var tail = Substring(body.suffix(limit))
+            if let newline = tail.firstIndex(of: "\n") { tail = tail[tail.index(after: newline)...] }
+            body = "…\n" + tail
+        }
+        let text = header + "\n" + body + "\n[End of what happened meanwhile.]"
         return (text, messages, actions)
     }
 }

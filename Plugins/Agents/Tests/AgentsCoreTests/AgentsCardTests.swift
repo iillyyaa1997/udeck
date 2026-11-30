@@ -169,6 +169,24 @@ struct AgentsCardTests {
         #expect(gap.actions == 1)
     }
 
+    @MainActor
+    @Test("a summary past its limit starts where a line starts, not in the middle of one")
+    func gapCutAtALine() {
+        let folder = URL(fileURLWithPath: "/tmp/work")
+        let claude = ChatSession(folder: folder, account: ChatAccount(name: "main", configDir: nil), history: [
+            .user(id: UUID(), text: "first " + String(repeating: "a", count: 80)),
+            .assistant(id: UUID(), text: "second " + String(repeating: "b", count: 80), streaming: false),
+            .user(id: UUID(), text: "third"),
+        ])
+        let conversation = Conversation(.claude(claude))
+        let gap = Conversation.gap(since: nil, in: conversation.segments, agents: conversation.agents, limit: 100,
+                                   header: "[head]")
+        #expect(gap.text.hasPrefix("[head]\n…\nPerson: third"), "the cut line left out whole")
+        #expect(!gap.text.contains("bbb"))
+        #expect(conversation.recap.hasPrefix("[What was said and done in it"))
+        #expect(!conversation.recap.contains("another assistant"))
+    }
+
     @Test("Codex's models are read from model/list, hidden ones left out, with their effort levels")
     func codexModels() {
         let list: JSONValue = ["data": [
