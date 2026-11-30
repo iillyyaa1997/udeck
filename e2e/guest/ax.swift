@@ -48,7 +48,7 @@
 //   stack                            the ordinary windows on screen, front to back: owner, pid, frame
 //   set-mode WIDTH HEIGHT            the main display switched, for the login session, to a mode that size
 //   pointer                          where the pointer is
-//   move X Y | click X Y | right-click X Y | key NAME | scroll X Y DY
+//   move X Y | click X Y | double-click X Y | right-click X Y | drag X Y TO_X TO_Y | key NAME | scroll X Y DY
 //
 // PROCESS is a process name as `pgrep -x` matches it, and this user's own.
 // WINDOW is `title=<the window's title>` or `panel`, the window whose subrole is
@@ -678,6 +678,40 @@ case "click", "right-click":
     let again = click(at: at, right: command == "right-click")
     emit(["clicked": [Double(at.x), Double(at.y)], "button": command == "click" ? "left" : "right",
           "released": released, "released again": again])
+
+case "double-click":
+    // Two clicks as one double-click: the second says so (click state 2).
+    let at = point(from: 0)
+    let released = releaseHeldButtons()
+    post(.mouseMoved, at: at, button: .left)
+    pause(0.05)
+    for clicks in [Int64(1), 2] {
+        post(.leftMouseDown, at: at, button: .left, clicks: clicks)
+        pause(0.03)
+        post(.leftMouseUp, at: at, button: .left, clicks: clicks)
+        pause(0.05)
+    }
+    emit(["double-clicked": [Double(at.x), Double(at.y)], "released": released])
+
+case "drag":
+    // The left button held from one point to another, the pointer moved in
+    // small steps on the way — a handle dragged as a hand drags it.
+    let from = point(from: 0)
+    let to = point(from: 2)
+    let released = releaseHeldButtons()
+    post(.mouseMoved, at: from, button: .left)
+    pause(0.05)
+    post(.leftMouseDown, at: from, button: .left, clicks: 1)
+    let steps = 12
+    for step in 1...steps {
+        pause(0.03)
+        let fraction = CGFloat(step) / CGFloat(steps)
+        post(.leftMouseDragged, at: CGPoint(x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction),
+             button: .left)
+    }
+    pause(0.1)
+    post(.leftMouseUp, at: to, button: .left, clicks: 1)
+    emit(["dragged": [Double(from.x), Double(from.y), Double(to.x), Double(to.y)], "released": released])
 
 case "key":
     let name = argument(0, "a key's name")
