@@ -25,6 +25,8 @@ enum AgentsCard {
         if let attention = attention(app) { card["attention"] = attention }
         // How the chat looks (stage B, 11-29): uDeck after 0.9.38 draws it.
         if let look = app.look(for: app.selected) { card["look"] = look }
+        // The chats as a rail on the left (Q246, variant 8): uDeck after 0.9.39 draws it.
+        if app.size.rows > 2, let side = side(app) { card["side"] = side }
         return .object(card)
     }
 
@@ -198,6 +200,7 @@ enum AgentsCard {
         let held = app.heldBack[session.id] != nil
         if held { rows.append(["ask": heldRow(session, app)]) }
         if let closing = closeAsk(app) { rows.append(["ask": closing]) }
+        if let naming = nameAsk(app) { rows.append(["ask": naming]) }
         if let unsent = unsentRow(session, app) { rows.append(["bar": unsent]) }
         if let waiting = waitingRow(session, app) { rows.append(["bar": waiting]) }
         switch session.current {
