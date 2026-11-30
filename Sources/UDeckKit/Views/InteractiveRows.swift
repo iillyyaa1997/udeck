@@ -77,6 +77,10 @@ struct FeedRowView: View {
     /// «если вниз опуститься, то автоматически продолжит следить»).
     @State private var belowEnd: CGFloat = 0
     @State private var offset: CGFloat = 0
+    /// How tall what it holds is, and the room it is shown in: to tell, and
+    /// to mend, a feed drawn empty with entries to show.
+    @State private var contentHeight: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
     /// What the plugin was last told, and the first entry earlier ones were
     /// asked for.
     @State private var told: ResidentEvent.FeedEdge = .bottom
@@ -91,20 +95,26 @@ struct FeedRowView: View {
     var body: some View {
         let items = FeedLayout.items(entries)
         ScrollViewReader { proxy in
-            scrolled(items, proxy)
-                .onChange(of: entries.last.map { $0.id + String($0.text.count) + String($0.detail?.count ?? 0) }) {
-                    if following { proxy.scrollTo("feed-end", anchor: .bottom) }
-                }
-                .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id)) { old, new in
-                    changed(old: old, new: new, items: items, proxy)
-                }
-                .onChange(of: position) { _, now in if scrolling { moved(to: now) } }
-                .onChange(of: scrolling) { _, now in if !now { moved(to: position) } }
-                .onChange(of: offset) { old, now in scrolled(from: old, to: now) }
-                // Again once the lazy stack has been laid out: on appearing alone
-                // it measured entries not drawn yet and stopped half-way.
-                .onAppear { toTheEnd(proxy) }
+            watched(scrolled(items, proxy), items, proxy)
         }
+    }
+
+    /// What it does as entries come and the person scrolls — apart from
+    /// `body`, for the type-checker.
+    private func watched(_ view: some View, _ items: [FeedLayout.Item], _ proxy: ScrollViewProxy) -> some View {
+        view
+            .onChange(of: entries.last.map { $0.id + String($0.text.count) + String($0.detail?.count ?? 0) }) {
+                if following { proxy.scrollTo("feed-end", anchor: .bottom) }
+            }
+            .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id)) { old, new in
+                changed(old: old, new: new, items: items, proxy)
+            }
+            .onChange(of: position) { _, now in if scrolling { moved(to: now) } }
+            .onChange(of: scrolling) { _, now in if !now { moved(to: position) } }
+            .onChange(of: offset) { old, now in scrolled(from: old, to: now) }
+            // Again once the lazy stack has been laid out: on appearing alone
+            // it measured entries not drawn yet and stopped half-way.
+            .onAppear { appeared(proxy) }
     }
 
     /// The entries in their scroll view, as drawn: kept out of `body`, whose
@@ -119,7 +129,8 @@ struct FeedRowView: View {
         // landed half-way, the lazy stack not laid out yet. Only where it
         // starts: a short conversation stays at the top, not pushed down.
         .modifier(StartsAtTheBottom())
-        .modifier(FeedScrollWatch(position: $position, scrolling: $scrolling, belowEnd: $belowEnd, offset: $offset))
+        .modifier(FeedScrollWatch(position: $position, scrolling: $scrolling, belowEnd: $belowEnd, offset: $offset,
+                                  contentHeight: $contentHeight, visibleHeight: $visibleHeight))
         .background(RoundedRectangle(cornerRadius: 10).fill(underneath))
         // Reading above the newest: a way back down to it, following again.
         .overlay(alignment: .bottomTrailing) {
@@ -196,8 +207,34 @@ struct FeedRowView: View {
         }
     }
 
+    private func appeared(_ proxy: ScrollViewProxy) {
+        toTheEnd(proxy)
+        checkDrawn(proxy, "appeared")
+    }
+
+    /// A moment after it came into view or became another: what it shows,
+    /// said in the log; and scrolled past what it holds — the black stretch
+    /// seen after a notification (11-30) — started again at its newest entry.
+    private func checkDrawn(_ proxy: ScrollViewProxy, _ why: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            let count = entries.count
+            let past = offset > max(0, contentHeight - visibleHeight) + 40
+            let empty = count > 0 && (contentHeight < 4 || past)
+            let line = "\(why): \(count) entries, \(Int(contentHeight)) pt tall, scrolled \(Int(offset)) in \(Int(visibleHeight)), following \(following)"
+            if empty {
+                DeckLog.feed.error("feed drawn empty — \(line, privacy: .public); starting it again at its newest entry")
+                generation += 1
+                following = true
+                toTheEnd(proxy)
+            } else {
+                DeckLog.feed.notice("feed \(line, privacy: .public)")
+            }
+        }
+    }
+
     /// Another feed: from its newest entry, following it.
     private func begin(_ proxy: ScrollViewProxy) {
+        checkDrawn(proxy, "another feed")
         generation += 1
         following = true
         position = .bottom
@@ -238,6 +275,8 @@ private struct FeedScrollWatch: ViewModifier {
     @Binding var scrolling: Bool
     @Binding var belowEnd: CGFloat
     @Binding var offset: CGFloat
+    @Binding var contentHeight: CGFloat
+    @Binding var visibleHeight: CGFloat
     /// How near an edge counts as at it.
     static let near: CGFloat = 24
     /// How near the end the person may stop and still have it follow.
@@ -263,6 +302,12 @@ private struct FeedScrollWatch: ViewModifier {
                     geometry.contentOffset.y
                 } action: { _, now in
                     offset = now
+                }
+                .onScrollGeometryChange(for: CGSize.self) { geometry in
+                    CGSize(width: geometry.visibleRect.height, height: geometry.contentSize.height)
+                } action: { _, now in
+                    visibleHeight = now.width
+                    contentHeight = now.height
                 }
                 .onScrollPhaseChange { _, phase in
                     scrolling = phase == .interacting || phase == .decelerating || phase == .tracking

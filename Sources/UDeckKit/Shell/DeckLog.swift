@@ -22,4 +22,10 @@ public enum DeckLog {
     /// `notice`, which the system keeps, so that it can be read after the
     /// fact with `log show --predicate 'subsystem == "place.unicorns.udeck"'`.
     public static let updates = Logger(subsystem: subsystem, category: "updates")
+    /// What a card's feed showed as it came into view or became another —
+    /// how many entries, how tall, where it was scrolled — and when it showed
+    /// nothing with entries to show (the operator, 11-30: «ничего не
+    /// прогружается… сделай так, чтобы в следующий раз смог увидеть»). At
+    /// `notice`: kept, readable after the fact.
+    public static let feed = Logger(subsystem: subsystem, category: "feed")
 }
