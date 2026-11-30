@@ -43,11 +43,20 @@ enum AgentsCard {
             case .codex(let session): session.asks.first.map { codexAskRow($0, app) }
             }
             if let row, let id = row["id"]?.string, let buttons = row["buttons"] {
-                let what = [row["title"]?.string, row["detail"]?.string].compactMap { $0 }.filter { !$0.isEmpty }
-                attention["ask"] = ["id": .string(id),
-                                    "title": .string(app.t("Ждёт тебя — ", "Waiting for you — ") + conversation.title),
-                                    "detail": .string(clipped(what.joined(separator: ": "), 200)),
-                                    "buttons": buttons]
+                let head = app.t("Ждёт тебя — ", "Waiting for you — ") + conversation.title
+                if let detail = row["detail"]?.string, !detail.isEmpty {
+                    // A permission: what it wants to run, drawn as a command.
+                    attention["ask"] = ["id": .string(id), "title": .string(head),
+                                        "detail": .string(clipped((row["title"]?.string ?? "") + ": " + detail, 200)),
+                                        "buttons": buttons]
+                } else {
+                    // A question: its words as words, in full, under the
+                    // session's name — not squeezed into one grey line of
+                    // code (the operator, 11-30: «выглядит очень плохо»).
+                    attention["ask"] = ["id": .string(id),
+                                        "title": .string(head + "\n" + clipped(row["title"]?.string ?? "", 600)),
+                                        "buttons": buttons]
+                }
             }
         }
         return .object(attention)

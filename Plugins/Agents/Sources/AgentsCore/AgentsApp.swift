@@ -279,9 +279,12 @@ public final class AgentsApp {
                     break
                 }
                 // Shown in a place of its own: that place comes forward.
+                let feed = conversations.first { $0.id == uuid }?.feed.count ?? -1
                 if let other = place(showing: uuid) {
+                    log.say("notification \(id): shown in its place \(other), \(feed) feed entries")
                     send(["show": ["view": .string(other)]])
                 } else {
+                    log.say("notification \(id): shown here (\(here.isEmpty ? "the card" : here)), \(feed) feed entries")
                     take(uuid)
                 }
             }

@@ -48,6 +48,7 @@ struct AgentsNoticeTests {
         let waiting = try #require(said.values.reversed().compactMap { $0["card"] }.first?["attention"])
         #expect(waiting["count"]?.int == 1)
         #expect(waiting["ask"]?["title"]?.string == "Waiting for you — " + conversation.title)
+        #expect(waiting["ask"]?["detail"]?.string == "Wants to use Bash: ls -la", "a permission: what it runs, as a command")
         #expect(waiting["ask"]?["buttons"]?.array?.compactMap { $0["id"]?.string }.first == "allow:\(request)")
 
         await app.handle(#"{"event":"notification","id":"\#(conversation.id.uuidString)","action":"allow:\#(request)"}"#)
@@ -89,6 +90,11 @@ struct AgentsNoticeTests {
         #expect(notice["actions"]?.array?.compactMap { $0["id"]?.string } == ["opt:\(request):0", "opt:\(request):1"])
         #expect(notice["actions"]?.array?.compactMap { $0["text"]?.string } == ["Blue", "Orange"])
         #expect(notice["reply"]?["button"]?.string == "Свой ответ…")
+        // Peeked at: the question in words, in full, under the session's name — no grey line of code (11-30).
+        app.render()
+        let waiting = try #require(said.values.reversed().compactMap { $0["card"] }.first?["attention"]?["ask"])
+        #expect(waiting["title"]?.string == "Ждёт тебя — " + conversation.title + "\nWhich colour should the badge be?")
+        #expect(waiting["detail"] == nil)
 
         await app.handle(#"{"event":"notification","id":"\#(conversation.id.uuidString)","text":"Green"}"#)
         #expect(claude.asks.isEmpty)
