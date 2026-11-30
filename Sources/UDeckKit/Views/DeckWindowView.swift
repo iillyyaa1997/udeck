@@ -29,6 +29,12 @@ struct DeckWindowView: View {
     /// operator's: the warning is up, saying this, and the next press
     /// reinstalls while it is still what is there (`ShownPlace`).
     @State private var confirmingReinstall: ShownPlace.Place?
+    /// How wide its side is: the rail, or a list the person widened it to —
+    /// kept per window (the release after 0.9.39).
+    @State private var sideWidth: CGFloat = SideLayout.railWidth
+    @State private var sideRead = false
+    /// ▦: the side's board over the card (variant 9).
+    @State private var boardOpen = false
 
     private var manifest: PluginManifest? { model.displayManifest(withID: window.pluginID) }
     private var presentation: CardPresentation { model.presentation(for: window) }
@@ -57,7 +63,92 @@ struct DeckWindowView: View {
             }
     }
 
+    /// The card's side, when it has one and runs.
+    private var side: CardSide? {
+        guard case .allowed = model.launchDecision(for: window.pluginID) else { return nil }
+        return presentation.card?.side
+    }
+
+    @ViewBuilder
     private var content: some View {
+        if let side {
+            GeometryReader { geometry in
+                sided(side, size: geometry.size)
+            }
+            .onAppear(perform: readSideWidth)
+        } else {
+            main
+        }
+    }
+
+    /// A narrow card keeps the rail's room and draws a widened list over its
+    /// feed; a wide one makes room for it, up to half of it.
+    private func sided(_ side: CardSide, size: CGSize) -> some View {
+        let over = size.width < 360
+        let widest = over ? size.width - 48 : size.width / 2
+        let drawn = SideLayout.shown(sideWidth, widest: widest)
+        let floating = over && sideWidth > SideLayout.railWidth
+        let leading = (over ? SideLayout.railWidth : drawn) + 7
+        return ZStack(alignment: .topLeading) {
+            // Its own width, what is left of the card: what will not fit is
+            // cut at its edge, never pushed past the window's (lab 11-30).
+            main.frame(width: max(size.width - leading, 0), height: size.height, alignment: .topLeading)
+                .clipped()
+                .padding(.leading, leading)
+            sideRail(side, widest: widest)
+                .frame(width: drawn + 7)
+                .frame(maxHeight: .infinity)
+                .background(theme.windowFill.opacity(floating ? 1 : 0))
+                .shadow(color: .black.opacity(floating ? 0.35 : 0), radius: 8)
+            if boardOpen, side.board != nil {
+                SideBoardView(side: side, theme: theme, pluginID: window.pluginID,
+                              send: { event in
+                                  shell.onInteract()
+                                  model.residentEvent(window.pluginID, event, in: window.id)
+                              },
+                              close: { boardOpen = false })
+            }
+        }
+    }
+
+    private func sideRail(_ side: CardSide, widest: CGFloat) -> some View {
+        SideRailView(side: side, theme: theme, pluginID: window.pluginID, width: $sideWidth, widest: widest,
+                     send: { event in
+                         shell.onInteract()
+                         model.residentEvent(window.pluginID, event, in: window.id)
+                     },
+                     onWidthChosen: { keepSideWidth($0) },
+                     onToggle: {
+                         let to = SideLayout.toggled(sideWidth, last: sideOpened, widest: widest)
+                         withAnimation(.easeOut(duration: 0.18)) { sideWidth = to }
+                         keepSideWidth(to)
+                     },
+                     onBoard: {
+                         shell.onInteract()
+                         boardOpen = true
+                     })
+    }
+
+    private var sideKey: String { "udeck.side.width." + window.id.uuidString }
+    private var sideOpenedKey: String { "udeck.side.opened." + window.id.uuidString }
+    private var sideOpened: CGFloat? {
+        let value = UserDefaults.standard.double(forKey: sideOpenedKey)
+        return value > 0 ? value : nil
+    }
+
+    private func readSideWidth() {
+        guard !sideRead else { return }
+        sideRead = true
+        let kept = UserDefaults.standard.double(forKey: sideKey)
+        if kept > 0 { sideWidth = kept }
+    }
+
+    private func keepSideWidth(_ width: CGFloat) {
+        UserDefaults.standard.set(Double(width), forKey: sideKey)
+        if width > SideLayout.railWidth { UserDefaults.standard.set(Double(width), forKey: sideOpenedKey) }
+    }
+
+    private var main: some View {
         VStack(alignment: .leading, spacing: theme.rowSpacing) {
             header
                 // The window's size belongs to the grid, so a card with more to

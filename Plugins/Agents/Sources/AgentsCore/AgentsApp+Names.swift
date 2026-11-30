@@ -39,13 +39,23 @@ extension AgentsApp {
         - leave out the agent's or a skill's name, ticket numbers, file paths and the words handoff, prompt, session.
         Bad → good: «Продолжение работы над ботом: команды» → «Команды бота»; «Помощь с настройкой роутера» → \
         «Настройка роутера»; «Continue the release notes: v2» → «Release notes v2».
-        Reply with the name only: no quotes, no full stop, nothing else.
+        \(letters)
+        Reply with two lines: the name — no quotes, no full stop — and then «Letters: » with the two letters. Nothing else.
+        """
+
+    /// The two letters of a chat's square in the side rail (Q246: «чтобы
+    /// буквы так же называл хайку чтобы попадал в название»).
+    static let letters = """
+        The chat is also drawn as a small square with two letters on it, in a list of many: give the two letters \
+        that bring this name to mind at a glance — the first two of its main word, in its alphabet («Кондиционер» → \
+        «Ко», «Plane» → «Pl»), or the first letters of two of its words when that tells it apart better \
+        («Release notes» → «RN»).
         """
 
     /// The last line of `namingInstructions`, and what stands there when the
     /// same call also puts the session in a group (setting `groups_haiku`,
     /// Q223: «чтобы хайку собирал» — no request of its own).
-    static let nameOnly = "Reply with the name only: no quotes, no full stop, nothing else."
+    static let nameOnly = "Reply with two lines: the name — no quotes, no full stop — and then «Letters: » with the two letters. Nothing else."
 
     static func namingInstructions(groups: [String]) -> String {
         namingInstructions.replacingOccurrences(of: nameOnly, with: """
@@ -53,30 +63,48 @@ extension AgentsApp {
             Put this one in a group too: one of those when one fits, else a new one of one or two words naming the \
             project or area — a product, a repository, a device, a part of life — in the language the groups are in, \
             or the person writes in when there are none. The message may say the places the session works in.
-            Reply with two lines: the name — no quotes, no full stop — and then «Group: » with the group. Nothing else.
+            Leave the group's name out of the chat's name: the list shows the group beside it.
+            Reply with three lines: the name — no quotes, no full stop — then «Group: » with the group, then \
+            «Letters: » with the two letters. Nothing else.
             """)
     }
 
     /// The name and the group in an answer to `namingInstructions(groups:)`.
     nonisolated static func nameAndGroup(_ answer: String) -> (name: String, group: String?) {
+        let read = named(answer)
+        return (read.name, read.group)
+    }
+
+    /// The name, the group and the square's two letters in an answer.
+    nonisolated static func named(_ answer: String) -> (name: String, group: String?, letters: String?) {
         var name: [String] = []
         var group: String?
+        var letters: String?
         for line in answer.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where !line.isEmpty {
             let lower = line.lowercased()
             if let prefix = ["group:", "группа:"].first(where: { lower.hasPrefix($0) }) {
                 let value = line.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: " «»\"'."))
                 if !value.isEmpty, value.count <= 40 { group = value }
+            } else if let prefix = ["letters:", "буквы:"].first(where: { lower.hasPrefix($0) }) {
+                letters = squareLetters(String(line.dropFirst(prefix.count)))
             } else {
                 name.append(line)
             }
         }
-        return (name.joined(separator: " "), group)
+        return (name.joined(separator: " "), group, letters)
+    }
+
+    /// Two letters or digits, the first a capital — or none.
+    nonisolated static func squareLetters(_ text: String) -> String? {
+        let kept = text.filter { $0.isLetter || $0.isNumber }
+        guard kept.count == 2, let first = kept.first, let second = kept.last else { return nil }
+        return String(first).uppercased() + String(second)
     }
 
     /// What the model is told once more, about a name that will not do.
     nonisolated static func namingAgain(_ name: String) -> String {
         "«\(name)» does not do: a name says what the work is about, in at most 5 words, with no colon, and never "
-            + "starts with continuing or helping. Give the name again, the name only."
+            + "starts with continuing or helping. Give your answer again, in the lines you were asked for."
     }
 
     // MARK: - Known names
@@ -133,7 +161,7 @@ extension AgentsApp {
         let agent = conversation.first
         guard let key = agent.nameKey else { return }
         guard case .claude(let session) = agent, let id = session.sessionID else {
-            makeUpName(conversation, key: key)
+            if let reason = namingReason(conversation, key: key) { makeUpName(conversation, key: key, reason: reason) }
             return
         }
         let config = session.account.folder(home: home)
@@ -142,8 +170,31 @@ extension AgentsApp {
                 SessionHistory.transcript(ofSession: id, config: config).flatMap { SessionHistory.glance($0).customTitle }
             }.value
             if let own, session.name(own, from: .own) { render() }
-            makeUpName(conversation, key: key)
+            if let reason = namingReason(conversation, key: key) { makeUpName(conversation, key: key, reason: reason) }
         }
+    }
+
+    /// Why a session is named now, if it is (Q247 «По вехам + «сейчас»»):
+    /// a new chat carrying another's summary, or one compacted since it was
+    /// last looked at, is named again by what it is about now; one with no
+    /// name a model or the person gave gets one; one named before the letters
+    /// came gets its letters and, with none, a group — its name kept.
+    func namingReason(_ conversation: Conversation, key: String) -> NamingReason? {
+        if let carried = carriedForNaming.removeValue(forKey: conversation.id) { return .milestone(carried) }
+        if let session = conversation.claude {
+            let count = session.contextTrack.compactions.count
+            let seen = compactionsSeen[key]
+            compactionsSeen[key] = count
+            if let seen, count > seen { return .milestone(session.contextTrack.compactions.last?.summary ?? "") }
+        }
+        if conversation.first.titleSource < .model { return .start }
+        // The pass, tried as many times as a name is: a model that gives no
+        // letters is not asked after every turn for ever.
+        if names.entries[key]?.code == nil, namingTries["pass:" + key, default: 0] < Self.namingTries {
+            namingTries["pass:" + key, default: 0] += 1
+            return .pass
+        }
+        return nil
     }
 
     /// Tries at making a name up a session gets in a run: one that fails —
@@ -151,16 +202,37 @@ extension AgentsApp {
     /// the next turn.
     static let namingTries = 3
 
-    /// A name made up by the session's own agent, for one with nothing better
-    /// than its first words: once it answers, or `namingTries` times.
-    func makeUpName(_ conversation: Conversation, key: String) {
+    /// A name made up by the session's own agent — for one with nothing
+    /// better than its first words, once it answers or `namingTries` times;
+    /// again at a milestone; or, in the one pass, only its group and letters.
+    @discardableResult
+    func makeUpName(_ conversation: Conversation, key: String, reason: NamingReason = .start) -> Task<Void, Never>? {
         let agent = conversation.first
-        guard nameChatsEnabled, agent.titleSource < .model, namingTries[key, default: 0] < Self.namingTries,
-              let start = Self.excerpt(agent.items) else { return }
-        var excerpt = "Folder: " + conversation.folder.lastPathComponent + "\n\n" + start
+        guard nameChatsEnabled else { return nil }
+        let renames: Bool
+        var excerpt = "Folder: " + conversation.folder.lastPathComponent + "\n\n"
+        switch reason {
+        case .start:
+            guard agent.titleSource < .model, namingTries[key, default: 0] < Self.namingTries,
+                  let start = Self.excerpt(agent.items) else { return nil }
+            namingTries[key, default: 0] += 1
+            renames = true
+            excerpt += start
+        case .milestone(let summary):
+            // The person's name, or the session's own, is never touched.
+            guard agent.titleSource != .person, agent.titleSource != .own else { return nil }
+            renames = true
+            excerpt += Self.milestoneNote + "\n\n" + Self.nowExcerpt(summary, agent.items)
+        case .pass:
+            guard let start = Self.excerpt(agent.items) else { return nil }
+            renames = agent.titleSource < .model
+            let summary = conversation.claude?.contextTrack.compactions.last?.summary
+            excerpt += summary.map { Self.nowExcerpt($0, agent.items) } ?? start
+        }
         // Haiku puts it in a group with the same call — not a session the
         // person placed, nor a Codex one, whose model names it.
         let grouping = groupsHaikuEnabled && agent.provider == .claude && sessionGroups.placed[key]?.by != .person
+            && (reason != .pass || group(of: conversation) == nil)
         var instructions = Self.namingInstructions
         if grouping {
             let tally = groupTally(conversation)
@@ -168,27 +240,63 @@ extension AgentsApp {
             if !places.isEmpty { excerpt = "Places it works in: " + places.joined(separator: ", ") + "\n" + excerpt }
             instructions = Self.namingInstructions(groups: movableGroups().map(groupName))
         }
-        namingTries[key, default: 0] += 1
-        Task {
+        return Task {
             let answer: String? = switch agent {
             case .claude(let session): await nameByClaude(excerpt, account: session.account, instructions: instructions)
             case .codex(let session): await nameByCodex(excerpt, like: session)
             }
             guard let answer else { return }
-            namingTries[key] = Self.namingTries
-            let (named, group) = grouping ? Self.nameAndGroup(answer) : (answer, nil)
-            if let group {
+            if reason == .start { namingTries[key] = Self.namingTries }
+            let read = Self.named(answer)
+            if grouping, let group = read.group {
                 sessionGroups.placeByHaiku(key, in: group)
                 sessionGroups.save(home: home)
-                render()
             }
-            guard let name = ChatNames.cleaned(named) else { return }
+            if let letters = read.letters { names.letters(key, letters) }
+            names.save(home: home)
+            log.say("named \(key) (\(reason.word)): \(renames ? "name, " : "")\(read.group == nil ? "" : "group, ")"
+                    + "\(read.letters == nil ? "no letters" : "letters")")
+            guard renames, let name = ChatNames.cleaned(read.name) else {
+                render()
+                return
+            }
             names.name(key, name, byPerson: false)
             names.save(home: home)
-            guard agent.name(name, from: .model) else { return }
+            guard agent.name(name, from: .model) else {
+                render()
+                return
+            }
             if case .codex(let session) = agent { await session.setName(name) }
             render()
         }
+    }
+
+    /// What a long conversation is named by at a milestone.
+    static let milestoneNote = "This conversation has gone on for a while: name it by what it is about now, "
+        + "not by how it began."
+
+    /// What a conversation is about now: the summary it was compacted to or
+    /// carried — its end, the newest — and the last things said in it.
+    nonisolated static func nowExcerpt(_ summary: String, _ items: [FeedItem]) -> String {
+        var parts: [String] = []
+        let summary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !summary.isEmpty { parts.append("What it is about now:\n" + String(summary.suffix(3000))) }
+        var said: String?
+        var answer: String?
+        for item in items.reversed() {
+            switch item {
+            case .user(_, let text) where said == nil:
+                if let words = ChatNames.substance(text) { said = String(words.prefix(600)) }
+            case .assistant(_, let text, _) where answer == nil && !text.isEmpty:
+                answer = String(text.prefix(600))
+            default:
+                continue
+            }
+            if said != nil, answer != nil { break }
+        }
+        if let said { parts.append("Person, last: " + said) }
+        if let answer { parts.append("Agent, last: " + answer) }
+        return parts.joined(separator: "\n\n")
     }
 
     /// What the model names a session by: the first things the person said
@@ -243,8 +351,10 @@ extension AgentsApp {
         let items = await Task.detached(priority: .utility) { SessionHistory.opening(of: file) }.value
         guard let start = Self.excerpt(items) else { return }
         let excerpt = "Folder: " + (saved.folderName ?? "") + "\n\n" + start
-        guard let answer = await nameByClaude(excerpt, account: autoPick()?.account ?? account),
-              let name = ChatNames.cleaned(answer) else { return }
+        guard let answer = await nameByClaude(excerpt, account: autoPick()?.account ?? account) else { return }
+        let read = Self.named(answer)
+        if let letters = read.letters { names.letters(key, letters) }
+        guard let name = ChatNames.cleaned(read.name) else { return }
         names.name(key, name, byPerson: false)
         names.save(home: home)
         conversations.first { $0.claude?.sessionID == saved.sessionID }?.first.name(name, from: .model)
@@ -287,7 +397,8 @@ extension AgentsApp {
     /// Haiku's name for `excerpt`, under `account`: `claude` without the
     /// person's settings (their hooks would run for it), tools, MCP servers
     /// or a transcript.
-    func nameByClaude(_ excerpt: String, account: ChatAccount, instructions: String = namingInstructions) async -> String? {
+    func nameByClaude(_ excerpt: String, account: ChatAccount, instructions: String = namingInstructions,
+                      asksAgain: Bool = true) async -> String? {
         let environment = account.environment(from: await environment())
         guard let (executable, prefix) = program("claude", setting: "UDECK_SETTING_CLAUDE", path: environment["PATH"] ?? "")
         else { return nil }
@@ -308,7 +419,7 @@ extension AgentsApp {
                 switch event {
                 case .turnFinished(let result, _):
                     guard !result.isError else { return nil }
-                    if !triedAgain, ChatNames.willNotDo(Self.nameAndGroup(result.result).name) {
+                    if asksAgain, !triedAgain, ChatNames.willNotDo(Self.nameAndGroup(result.result).name) {
                         triedAgain = true
                         try? await connection.send(ClaudeOutbound.userMessage(Self.namingAgain(result.result)))
                         continue
@@ -419,5 +530,23 @@ final class OnceAnswer: @unchecked Sendable {
             return continuation
         }
         waiting?.resume(returning: value)
+    }
+}
+
+/// What a naming call is for (Q247): a new chat's first name; a milestone —
+/// a compaction, a new chat carrying another's summary — where the name, the
+/// group and the letters are chosen again; or the one pass over a chat named
+/// before the letters came, for its letters and, with none, a group.
+enum NamingReason: Equatable {
+    case start
+    case milestone(String)
+    case pass
+
+    var word: String {
+        switch self {
+        case .start: "start"
+        case .milestone: "milestone"
+        case .pass: "pass"
+        }
     }
 }

@@ -356,8 +356,17 @@ def wait_for_interrupt(message, limit):
         return
 
 
+SYSTEM_PROMPT = args[args.index("--system-prompt") + 1] if "--system-prompt" in args else ""
+
+
 def name(text):
     russian = any("а" <= ch.lower() <= "я" for ch in text)
+    if "three different names" in SYSTEM_PROMPT:
+        # «Предложить имя» (Q247): three names, one per line, as Haiku gives them.
+        out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1,
+             "result": "1. Осмотр папки\n2. Заметки в папке\n3. Папка с заметками", "session_id": SESSION,
+             "total_cost_usd": 0})
+        return
     if text.startswith("«"):
         # Asked again about a name that would not do.
         words = "Заметки в папке" if "Продолжение" in text else "Notes in the folder"
@@ -365,6 +374,9 @@ def name(text):
         words = "Продолжение работы над папкой заметок" if russian else "Continuing the work on the notes"
     else:
         words = ("Осмотр папки с заметками" if russian else "Looking at the notes folder") if "[name-me]" in text else ""
+    # As Haiku answers since the side rail (Q246): the square's two letters on a line of their own.
+    if words:
+        words += "\nLetters: " + words[:2]
     out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": words,
          "session_id": SESSION, "total_cost_usd": 0})
 
