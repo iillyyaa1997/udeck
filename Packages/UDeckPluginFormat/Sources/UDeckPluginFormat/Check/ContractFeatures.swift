@@ -153,8 +153,9 @@ public enum ContractFeatures {
     /// 0.9.33 and 0.9.34 change nothing in it; 0.9.35 brings a picker's panel;
     /// 0.9.36 changes nothing in it; 0.9.37 brings a menu's group headings,
     /// right-click menus and drops, and a feed's earlier entries; 0.9.38
-    /// changes nothing in it.
-    static let reviewedAt = "0.9.38"
+    /// changes nothing in it; 0.9.39 brings a card's look, the colour
+    /// setting, a badge of parts and the menu it opens.
+    static let reviewedAt = "0.9.39"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -285,13 +286,14 @@ public enum ContractFeatures {
         add(menuGroupsRelease, [.rowField(row: "feed", field: "before")])
 
         // A card's look — its feed's style, colours and text — and the
-        // setting type for a colour (Q202, Q204, Q210): the release after 0.9.38.
-        add(.next, [.cardField("look"), .settingType("color")])
-        add(.next, CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) })
+        // setting type for a colour (Q202, Q204, Q210): 0.9.39.
+        let lookRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 39))
+        add(lookRelease, [.cardField("look"), .settingType("color")])
+        add(lookRelease, CardLook.CodingKeys.allCases.map { .rowField(row: "look", field: $0.stringValue) })
         // A badge drawn as a capsule of parts, and a menu it opens: the
         // counts of the sessions by state, each one a click away (11-29).
-        add(.next, [.rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu")])
-        add(.next, BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
+        add(lookRelease, [.rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu")])
+        add(lookRelease, BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

@@ -110,7 +110,7 @@ struct BadgePartsTests {
         #expect(BarBadge(text: "x", parts: []).parts == nil, "no parts, none")
     }
 
-    @Test("what a card uses in a badge's parts and menu is dated, the release after 0.9.38")
+    @Test("what a card uses in a badge's parts and menu is dated, 0.9.39")
     func used() throws {
         let object = try #require(StrictJSON.parse(Array(card.utf8)).value?.object)
         let used = ContractFeatures.used(byCard: object)
@@ -119,8 +119,8 @@ struct BadgePartsTests {
                                          .rowField(row: "menu.groups", field: "count"), .barIcon("done")] {
             #expect(used.contains(feature), "\(feature)")
         }
-        #expect(ContractFeatures.release(of: .rowField(row: "bar.badge.parts", field: "busy")) == .next)
-        #expect(ContractFeatures.release(of: .rowField(row: "bar.badge", field: "menu")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "bar.badge.parts", field: "busy")) == .released(SemanticVersion(major: 0, minor: 9, patch: 39)))
+        #expect(ContractFeatures.release(of: .rowField(row: "bar.badge", field: "menu")) == .released(SemanticVersion(major: 0, minor: 9, patch: 39)))
     }
 }
 

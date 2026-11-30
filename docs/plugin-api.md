@@ -340,7 +340,7 @@ What uDeck writes:
   `drop` (uDeck 0.9.37 and later): the row's `id`, the menu's `id`, the
   option's `id` and the group's name as `id`.
 * `move` — a menu's group heading was dragged onto another group whose heading
-  says `drop` (the release after 0.9.38): the row's `id`, the menu's `id`, the
+  says `drop` (uDeck 0.9.39 and later): the row's `id`, the menu's `id`, the
   moved group's name as `id` and the group it goes before as `to` — the
   person's own order of the groups, for the plugin to keep and send back.
 * `feed` — the person scrolled your `feed` (uDeck 0.9.37 and later), `at`:
@@ -419,7 +419,7 @@ A `poll` plugin prints exactly one JSON object to standard output and exits.
 | `actions` | `[]` | Buttons. See [Actions](#actions). |
 | `ttl` | the host's default (60 s) | **How long this card can be trusted.** See below. |
 | `attention` | none | Something waits for the person (uDeck 0.9.10 and later): `{"count": 2, "ask": { an ask row }}`. The island says so — ears or a glow beside a notch, a glowing island without one, as the person chose in Settings → Look — and `ask`, if given, is shown first when the panel is peeked at, its buttons sent back as `press` as from the card. Leave it out when nothing waits. |
-| `look` | none | How the card's conversation looks — its `feed` and its `input` field (the release after 0.9.38): `{"style": "reader", "background": "#1d2027 #f5f6f8", "field": …, "mine": …, "accent": …, "size": 14, "spacing": 1.6, "width": 70}`. `style` is `reader` (the answer as plain text with air between lines, the person's messages as soft plates on the right), `messenger` (bubbles on both sides) or `terminal` (marks on the left: `›` for the person, `✻` for the answer). A colour is `"#rrggbb"` for both the dark panel and the light one, or `"#rrggbb #rrggbb"` — dark, then light: `background` under the feed, `field` under the field, `mine` the person's messages, `accent` links, marks and the send button. `size` is the text's size in points (9–28), `spacing` the line height as a multiple of it (1–2.5), `width` an answer's longest line in characters (20–240). Every field may be left out; one uDeck cannot read is dropped and a number out of range brought into it. With no `look` the card follows uDeck's Look. |
+| `look` | none | How the card's conversation looks — its `feed` and its `input` field (uDeck 0.9.39 and later): `{"style": "reader", "background": "#1d2027 #f5f6f8", "field": …, "mine": …, "accent": …, "size": 14, "spacing": 1.6, "width": 70}`. `style` is `reader` (the answer as plain text with air between lines, the person's messages as soft plates on the right), `messenger` (bubbles on both sides) or `terminal` (marks on the left: `›` for the person, `✻` for the answer). A colour is `"#rrggbb"` for both the dark panel and the light one, or `"#rrggbb #rrggbb"` — dark, then light: `background` under the feed, `field` under the field, `mine` the person's messages, `accent` links, marks and the send button. `size` is the text's size in points (9–28), `spacing` the line height as a multiple of it (1–2.5), `width` an answer's longest line in characters (20–240). Every field may be left out; one uDeck cannot read is dropped and a number out of range brought into it. With no `look` the card follows uDeck's Look. |
 
 Anything printed to standard **error** is the producer explaining itself, and
 uDeck keeps it: the last 64 KiB of every run's — the end, which is where an
@@ -642,7 +642,7 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   list of rows — any a card has, up to 24 — that a click on the badge shows
   beside it: what a short badge stands for, said in full, with buttons that
   send their events as on the card; a badge among them shows none; with
-  `parts`, the uDeck release after 0.9.38, it is drawn as one capsule of up to
+  `parts`, uDeck 0.9.39 and later, it is drawn as one capsule of up to
   four parts in place of its text — each `{ "text", "tone", "icon", "busy",
   "quiet" }`, tinted by its tone, its icon (or a turning ✻ for `busy`) in the
   tone's colour, a `quiet` one — a zero — faint, so the parts keep their
@@ -846,7 +846,7 @@ Your plugin never has to ship a settings UI or invent a config file.
 | `int` | a number | `min`, `max` |
 | `string` | a string | — |
 | `enum` | one of the option values | `options`: `[{ "value": "x", "label": "X" }]` |
-| `color` | `""`, `"#rrggbb"` or `"#rrggbb #rrggbb"` | none. A colour for the dark panel and one for the light (the release after 0.9.38), drawn as two wells with «Reset»; the value is the text a card's `look` takes, so a plugin hands it on as it is. `""` is none. |
+| `color` | `""`, `"#rrggbb"` or `"#rrggbb #rrggbb"` | none. A colour for the dark panel and one for the light (uDeck 0.9.39 and later), drawn as two wells with «Reset»; the value is the text a card's `look` takes, so a plugin hands it on as it is. `""` is none. |
 
 `key` is lowercase letters, digits and underscores. `label` is what the operator
 sees and must not be blank. A value the operator stored that no longer fits the

@@ -53,9 +53,9 @@ struct CardLookTests {
 
     @Test("what it uses comes with the release after 0.9.38")
     func dated() {
-        #expect(ContractFeatures.registry[.cardField("look")] == .next)
-        #expect(ContractFeatures.registry[.settingType("color")] == .next)
-        #expect(ContractFeatures.registry[.rowField(row: "look", field: "style")] == .next)
+        #expect(ContractFeatures.registry[.cardField("look")] == .released(SemanticVersion(major: 0, minor: 9, patch: 39)))
+        #expect(ContractFeatures.registry[.settingType("color")] == .released(SemanticVersion(major: 0, minor: 9, patch: 39)))
+        #expect(ContractFeatures.registry[.rowField(row: "look", field: "style")] == .released(SemanticVersion(major: 0, minor: 9, patch: 39)))
     }
 
     @Test("a group heading moved before another is told as `move`: the group as id, the one it goes before as to")

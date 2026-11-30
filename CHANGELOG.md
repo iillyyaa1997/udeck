@@ -8,6 +8,25 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.39] — 2026-11-30
+
+- **A chat's look**: Читалка, Мессенджер or Терминал, the feed's and the
+  field's colours, your messages', the links' and the text's size, for every
+  chat in Settings and for one chat by ◐ — a plugin's card may now say how its
+  conversation looks (`look`), and a setting may be a colour for the dark and
+  the light panel (`color`).
+- **A badge of parts**: three numbers in one capsule, each tinted by its own
+  colour, a zero faint — and a menu its click opens.
+- **A site named without https:// is a link** in a chat — nexusmods.com — but
+  not a file (`notes.md`), a path or an address.
+- What stands alone starts with a capital letter: states, buttons, summaries,
+  notes.
+- The groups of a menu are moved by dragging their headings.
+- Agents (installed separately): the sessions as three numbers — working,
+  waiting for you, ready — in place of «ещё 7», by state on a click; a new
+  answer you have not seen waits for you too; sessions go on while Agents
+  restarts; «Новый с итогом» closes the old chat; Stop stops a compaction.
+
 ## [0.9.38] — 2026-11-29
 
 - **An update no longer restarts the chat's helper**, nor the agents it runs:
