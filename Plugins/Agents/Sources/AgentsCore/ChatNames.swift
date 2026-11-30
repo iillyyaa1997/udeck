@@ -29,11 +29,15 @@ public struct ChatNames: Sendable, Equatable, Codable {
         public var name: String?
         public var byPerson: Bool
         public var at: Date
+        /// The two letters of its square in the side rail, from the model
+        /// that named it (Q246).
+        public var code: String?
 
-        public init(name: String? = nil, byPerson: Bool = false, at: Date = Date()) {
+        public init(name: String? = nil, byPerson: Bool = false, at: Date = Date(), code: String? = nil) {
             self.name = name
             self.byPerson = byPerson
             self.at = at
+            self.code = code
         }
 
         /// The name with where it came from, if there is one.
@@ -84,7 +88,15 @@ public struct ChatNames: Sendable, Equatable, Codable {
     /// never replaces.
     public mutating func name(_ key: String, _ name: String, byPerson: Bool) {
         if !byPerson, entries[key]?.byPerson == true { return }
-        entries[key] = Entry(name: name, byPerson: byPerson)
+        entries[key] = Entry(name: name, byPerson: byPerson, code: entries[key]?.code)
+        prune()
+    }
+
+    /// The two letters of its square, kept with its name.
+    public mutating func letters(_ key: String, _ code: String) {
+        var entry = entries[key] ?? Entry()
+        entry.code = code
+        entries[key] = entry
         prune()
     }
 

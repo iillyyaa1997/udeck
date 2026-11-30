@@ -1,0 +1,207 @@
+import Foundation
+import Testing
+@testable import AgentsCore
+import UDeckAgents
+
+/// The chats as a rail on the card's left (uDeck after 0.9.39, Q246 variant
+/// 8): by state or by project, two letters on the group's colour, the state
+/// on the corner, what waits in each answered there.
+@Suite("The side rail", .serialized)
+@MainActor
+struct AgentsSideTests {
+    final class Said {
+        var lines: [String] = []
+        var cards: [JSONValue] { lines.compactMap { JSONValue.line(Substring($0))?["card"] } }
+    }
+
+    func side(_ said: Said) -> JSONValue? { said.cards.last?["side"] }
+
+    func sections(_ side: JSONValue?) -> [(title: String, ids: [String])] {
+        (side?["sections"]?.array ?? []).map { section in
+            (section["title"]?.string ?? "", (section["items"]?.array ?? []).compactMap { $0["id"]?.string })
+        }
+    }
+
+    func item(_ side: JSONValue?, _ conversation: Conversation) -> JSONValue? {
+        (side?["sections"]?.array ?? []).flatMap { $0["items"]?.array ?? [] }
+            .first { $0["id"]?.string == "side:s:" + conversation.id.uuidString }
+    }
+
+    @Test("by state: waiting with its ask, ready; a square's code, mark, note and line; a press shows one; the mode kept")
+    func byState() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-side-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: home) }
+        let said = Said()
+        let app = AgentsApp(home: home) { said.lines.append($0) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+
+        await app.newConversation(in: home, provider: .claude)
+        let asking = try #require(app.conversations.first)
+        try await until("idle") { asking.claude?.state == .idle }
+        await app.newConversation(in: home, provider: .claude)
+        let shown = try #require(app.conversations.last)
+        try await until("idle") { shown.claude?.state == .idle }
+        asking.first.name("Сертификаты на узлах", from: .person)
+        shown.first.name("Плагины uDeck", from: .person)
+
+        asking.send("Look at the folder")
+        try await until("asks") { asking.current.waiting == 1 }
+        app.render()
+        let rail = try #require(side(said))
+        #expect(sections(rail).map(\.title) == ["Ждут тебя", "Готовы"])
+        #expect(rail["sections"]?.array?.first?["short"]?.string == "ЖДУТ")
+        #expect(rail["sections"]?.array?.first?["tone"]?.string == "wait")
+        #expect(rail["mode"]?.string == "side:mode:state")
+        #expect(rail["modes"]?.array?.compactMap { $0["label"]?.string } == ["По состоянию", "По проектам"])
+        #expect(rail["buttons"]?.array?.first?["id"]?.string == "side:new")
+        #expect(rail["search"]?.string == "Найти чат")
+
+        let waiting = try #require(item(rail, asking))
+        #expect(waiting["text"]?.string == "Сертификаты на узлах")
+        #expect(waiting["code"]?.string == "Се")
+        #expect(waiting["mark"]?.string == "wait" && waiting["tone"]?.string == "wait")
+        #expect(waiting["note"]?.string == "меньше минуты")
+        let request = try #require(asking.claude?.asks.first?.requestID)
+        #expect(waiting["ask"]?["buttons"]?.array?.compactMap { $0["id"]?.string }.contains("allow:" + request) == true,
+                "what waits in it, answered from the side as anywhere")
+        #expect(waiting["line"]?.string?.isEmpty == false)
+        #expect(waiting["color"]?.string == "gray", "in no group: grey")
+        #expect(waiting["selected"] == nil)
+
+        let ready = try #require(item(rail, shown))
+        #expect(ready["code"]?.string == "Пл" && ready["mark"]?.string == "idle" && ready["selected"]?.bool == true)
+
+        #expect(rail["next"]?.string == "side:next" && rail["board"]?.string == "Все чаты")
+        #expect(rail["sections"]?.array?.first?["note"]?.string == "⌥↓ следующий")
+        #expect(waiting["actions"]?.array?.compactMap { $0["id"]?.string }
+                    == ["side:rename:" + asking.id.uuidString, "close:" + asking.id.uuidString])
+
+        // ⌥↓: the one waiting, from the one shown.
+        await app.handle(#"{"event":"press","id":"side:next"}"#)
+        #expect(app.selection == asking.id)
+        await app.handle(#"{"event":"press","id":"side:s:\#(shown.id.uuidString)"}"#)
+        #expect(app.selection == shown.id, "a press on a square shows it")
+        await app.handle(#"{"event":"press","id":"side:s:\#(asking.id.uuidString)"}"#)
+        #expect(app.selection == asking.id)
+
+        // «Предложить имя»: a line while Haiku thinks, then three names; the one chosen is the person's.
+        await app.handle(#"{"event":"press","id":"side:rename:\#(shown.id.uuidString)"}"#)
+        #expect(app.nameChoices?.id == shown.id)
+        try await until("three names") { app.nameChoices?.names?.count == 3 }
+        let offer = try #require(said.cards.last?["rows"]?.array?.compactMap { $0["ask"] }
+            .first { $0["id"]?.string == "name-" + shown.id.uuidString })
+        #expect(offer["buttons"]?.array?.compactMap { $0["label"]?.string }
+                    == ["Осмотр папки", "Заметки в папке", "Папка с заметками", "Оставить как есть"])
+        await app.handle(#"{"event":"press","id":"side:name:\#(shown.id.uuidString):1"}"#)
+        #expect(shown.title == "Заметки в папке" && shown.first.titleSource == .person)
+        #expect(app.nameChoices == nil)
+
+        // By project: one section, the chats in it waiting first; the choice kept.
+        await app.handle(#"{"event":"press","id":"side:mode:project"}"#)
+        #expect(app.sideMode == .project)
+        let byProject = try #require(side(said))
+        #expect(byProject["mode"]?.string == "side:mode:project")
+        #expect(sections(byProject).map(\.title) == ["Без группы"])
+        #expect(sections(byProject).first?.ids.first == "side:s:" + asking.id.uuidString)
+        #expect(item(byProject, asking)?["corner"] == nil, "by project, the section is the group")
+        #expect(SideMode.load(home: home) == .project)
+
+        // Allowed from the side: it goes on.
+        await app.handle(#"{"event":"press","id":"allow:\#(request)"}"#)
+        try await until("its turn ends") { asking.claude?.state == .idle }
+    }
+
+    @Test("three names read without their numbers, each once")
+    func suggested() {
+        #expect(AgentsApp.suggested("1. Кондиционер днём\n2) Нагрев\n- Нагрев\n• Умный дом\nЕщё один")
+                    == ["Кондиционер днём", "Нагрев", "Умный дом"])
+        #expect(AgentsApp.suggested("").isEmpty)
+    }
+
+    @Test("two letters of the name; two the same in one group, the first letters of two words")
+    func codes() {
+        #expect(AgentsCard.twoLetters("Плагины uDeck: этап 4") == "Пл")
+        #expect(AgentsCard.twoLetters("PoP на thin-узлы") == "Po")
+        #expect(AgentsCard.initials("PoP на thin-узлы") == "PН")
+        #expect(AgentsCard.initials("Сертификаты") == nil)
+        #expect(AgentsCard.twoLetters("…") == "·")
+    }
+
+    @Test("ready since before today: folded under «Давно без дела»")
+    func longIdle() {
+        let now = Date()
+        #expect(AgentsCard.longIdle(Calendar.current.startOfDay(for: now).addingTimeInterval(-60), now: now))
+        #expect(!AgentsCard.longIdle(now, now: now))
+    }
+}
+
+/// Names at milestones, with the square's letters (Q246, Q247).
+@Suite("Names at milestones")
+@MainActor
+struct AgentsMilestoneNamesTests {
+    @Test("Haiku's answer: the name, the group and the two letters, in any order after the name")
+    func reads() {
+        let read = AgentsApp.named("Кондиционер днём не греет\nGroup: Умный дом\nLetters: Ко")
+        #expect(read.name == "Кондиционер днём не греет" && read.group == "Умный дом" && read.letters == "Ко")
+        #expect(AgentsApp.named("Release notes v2\nLetters: «rn».").letters == "Rn")
+        #expect(AgentsApp.named("Release notes v2\nБуквы: RN").letters == "RN")
+        #expect(AgentsApp.named("Flaky login test\nLetters: Fla").letters == nil, "two, or none")
+        #expect(AgentsApp.named("Flaky login test").letters == nil && AgentsApp.named("Flaky login test").name == "Flaky login test")
+        #expect(AgentsApp.nameAndGroup("A\nGroup: B\nLetters: AB") == ("A", "B"))
+    }
+
+    @Test("asked for the letters in both forms of the question")
+    func asked() {
+        #expect(AgentsApp.namingInstructions.contains("«Letters: »"))
+        #expect(AgentsApp.namingInstructions(groups: ["Warren"]).contains("«Group: »"))
+        #expect(AgentsApp.namingInstructions(groups: ["Warren"]).contains("«Letters: »"))
+        #expect(AgentsApp.namingInstructions.contains(AgentsApp.nameOnly))
+    }
+
+    @Test("what it is about now: the summary's end and the last things said")
+    func now() {
+        let items: [FeedItem] = [
+            .user(id: UUID(), text: "сделай полосу чатов"),
+            .assistant(id: UUID(), text: "Сделал контракт side", streaming: false),
+            .user(id: UUID(), text: "теперь имена по вехам"),
+            .assistant(id: UUID(), text: "Имена теперь меняются после сжатия", streaming: false),
+        ]
+        let text = AgentsApp.nowExcerpt(String(repeating: "x", count: 4000) + "конец итога", items)
+        #expect(text.contains("конец итога") && !text.contains(String(repeating: "x", count: 3500)))
+        #expect(text.contains("Person, last: теперь имена по вехам"))
+        #expect(text.contains("Agent, last: Имена теперь меняются после сжатия"))
+        #expect(AgentsApp.nowExcerpt("", []).isEmpty)
+    }
+
+    @Test("why a session is named: carried, compacted since, unnamed, no letters yet — the pass tried a few times")
+    func reasons() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-names-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = AgentsApp(home: home) { _ in }
+        let session = ChatSession(folder: home, account: ChatAccount(name: "main", configDir: nil), history: [
+            .user(id: UUID(), text: "look at the build"),
+        ])
+        let conversation = Conversation(.claude(session))
+        let key = "claude:test"
+
+        #expect(app.namingReason(conversation, key: key) == .start, "first words only: named")
+        session.name("Сборка падает", from: .model)
+        for _ in 0..<AgentsApp.namingTries { #expect(app.namingReason(conversation, key: key) == .pass) }
+        #expect(app.namingReason(conversation, key: key) == nil, "the pass is not asked for ever")
+        app.names.letters(key, "Сб")
+        #expect(app.namingReason(conversation, key: key) == nil)
+
+        app.carriedForNaming[conversation.id] = "итог"
+        #expect(app.namingReason(conversation, key: key) == .milestone("итог"))
+        #expect(app.namingReason(conversation, key: key) == nil, "once")
+
+        session.contextTrack.compacted(at: Date(), from: 100)
+        session.contextTrack.summary("сжатый итог")
+        #expect(app.namingReason(conversation, key: key) == .milestone("сжатый итог"))
+        #expect(app.namingReason(conversation, key: key) == nil, "once a compaction")
+    }
+}

@@ -299,6 +299,13 @@ public enum ContractFeatures {
         // What a group heading's mark means, said on hover (11-30): the
         // release after 0.9.39.
         add(.next, [.rowField(row: "menu.groups", field: "markNote")])
+        // A rail of the card's chats on its left, widened into a list by
+        // dragging its edge (Q246, variant 8): the release after 0.9.39.
+        add(.next, [.cardField("side")])
+        add(.next, CardSide.CodingKeys.allCases.map { .rowField(row: "side", field: $0.stringValue) })
+        add(.next, SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) })
+        add(.next, SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) })
+        add(.next, SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
@@ -396,6 +403,41 @@ public enum ContractFeatures {
         for field in present(card) { used.insert(.cardField(field)) }
         for field in present(card.first("attention")?.object) { used.insert(.rowField(row: "attention", field: field)) }
         for field in present(card.first("look")?.object) { used.insert(.rowField(row: "look", field: field)) }
+        if let side = card.first("side")?.object {
+            for field in present(side) { used.insert(.rowField(row: "side", field: field)) }
+            func buttons(_ list: [StrictJSON.Value]?) {
+                for button in list ?? [] {
+                    for field in present(button.object) { used.insert(.rowField(row: "side.buttons", field: field)) }
+                }
+            }
+            buttons(side.first("modes")?.array)
+            buttons(side.first("buttons")?.array)
+            for section in side.first("sections")?.array ?? [] {
+                for field in present(section.object) { used.insert(.rowField(row: "side.sections", field: field)) }
+                if let color = section.object?.first("color")?.string { used.insert(.menuColor(color)) }
+                if let tone = section.object?.first("tone")?.string { used.insert(.tone(tone)) }
+                buttons(section.object?.first("button").map { [$0] })
+                for item in section.object?.first("items")?.array ?? [] {
+                    for field in present(item.object) { used.insert(.rowField(row: "side.items", field: field)) }
+                    for key in ["color", "cornerColor"] {
+                        if let color = item.object?.first(key)?.string { used.insert(.menuColor(color)) }
+                    }
+                    for key in ["mark", "tone"] {
+                        if let tone = item.object?.first(key)?.string { used.insert(.tone(tone)) }
+                    }
+                    for action in item.object?.first("actions")?.array ?? [] {
+                        for field in present(action.object) { used.insert(.rowField(row: "menu.actions", field: field)) }
+                        if let tone = action.object?.first("tone")?.string { used.insert(.tone(tone)) }
+                    }
+                    if let ask = item.object?.first("ask")?.object {
+                        for field in present(ask) { used.insert(.rowField(row: "ask", field: field)) }
+                        for button in ask.first("buttons")?.array ?? [] {
+                            for field in present(button.object) { used.insert(.rowField(row: "ask.buttons", field: field)) }
+                        }
+                    }
+                }
+            }
+        }
         state(card.first("state"))
         func walk(_ rows: [StrictJSON.Value]) {
         for row in rows {
