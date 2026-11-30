@@ -82,6 +82,10 @@ public struct MenuGroup: Codable, Equatable, Sendable {
     public var count: Bool?
     /// A quiet word after them: «✦ Haiku».
     public var mark: String?
+    /// What the mark means, said when the pointer rests on it (the release
+    /// after 0.9.39; the operator, 11-30: «не понятно что это значит хайку,
+    /// когда навожусь, не появляется всплывашка»).
+    public var markNote: String?
     /// A plain sign at the heading's end: `＋`. A click sends `press` with
     /// its id and closes the menu.
     public var button: MenuOptionButton?
@@ -92,16 +96,17 @@ public struct MenuGroup: Codable, Equatable, Sendable {
     /// this group's name; the menu stays open.
     public var drop: Bool?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case name, badge, color, count, mark, button, actions, drop }
+    enum CodingKeys: String, CodingKey, CaseIterable { case name, badge, color, count, mark, markNote, button, actions, drop }
 
     public init(name: String, badge: String? = nil, color: MenuColor? = nil, count: Bool? = nil, mark: String? = nil,
-                button: MenuOptionButton? = nil, actions: [MenuAction]? = nil, drop: Bool? = nil)
+                markNote: String? = nil, button: MenuOptionButton? = nil, actions: [MenuAction]? = nil, drop: Bool? = nil)
     {
         self.name = name
         self.badge = badge
         self.color = color
         self.count = count
         self.mark = mark
+        self.markNote = markNote
         self.button = button
         self.actions = actions
         self.drop = drop
@@ -116,6 +121,7 @@ public struct MenuGroup: Codable, Equatable, Sendable {
                   color: try? c.decodeIfPresent(MenuColor.self, forKey: .color),
                   count: try c.decodeIfPresent(Bool.self, forKey: .count),
                   mark: try c.decodeIfPresent(String.self, forKey: .mark),
+                  markNote: try c.decodeIfPresent(String.self, forKey: .markNote),
                   button: try? c.decodeIfPresent(MenuOptionButton.self, forKey: .button),
                   actions: MenuAction.lenient(c, .actions),
                   drop: try c.decodeIfPresent(Bool.self, forKey: .drop))

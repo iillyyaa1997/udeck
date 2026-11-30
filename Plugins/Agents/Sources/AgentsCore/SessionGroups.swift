@@ -528,7 +528,12 @@ extension AgentsApp {
                 "color": .string(sessionGroups.color(key)), "count": true, "drop": true,
                 "actions": .array(groupActions(key, name: name)),
             ]
-            if byHaiku { heading["mark"] = "✦ Haiku" }
+            if byHaiku {
+                heading["mark"] = "✦ Haiku"
+                // Said on hover (uDeck after 0.9.39; the operator, 11-30, Q243 «3»).
+                heading["markNote"] = .string(t("Haiku сам отнёс сюда эти чаты по смыслу разговора. Если ошибся, перетащи чат на другую группу",
+                                                "Haiku put these chats here by what they are about. If it got one wrong, drag it onto another group"))
+            }
             if groupsPlusShown {
                 heading["button"] = ["id": .string("grp:new:" + key), "label": "＋",
                                      "note": .string(t("Новый чат в «\(name)»", "New chat in «\(name)»"))]

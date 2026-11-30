@@ -135,6 +135,14 @@ struct AgentsGroupsTests {
         let moves = menu()["options"]?.array?.first { $0["id"]?.string == "s:" + loose.id.uuidString }?["actions"]?.array ?? []
         #expect(moves.compactMap { $0["text"]?.string } == ["Udeck", "Warren", "New group…"])
 
+        // Put there by Haiku: «✦ Haiku», and what it means on hover (11-30, Q243 «3»).
+        #expect(heading("Warren")?["mark"] == nil)
+        app.sessionGroups.placeByHaiku(try #require(loose.first.nameKey), in: "Warren")
+        #expect(group(of: loose) == "Warren")
+        #expect(heading("Warren")?["mark"]?.string == "✦ Haiku")
+        #expect(heading("Warren")?["markNote"]?.string?.hasPrefix("Haiku put these chats here") == true)
+        #expect(heading("Udeck")?["markNote"] == nil, "the person's or the files' group has none")
+
         // Dragged onto «Udeck»: there by the person's choice, kept on disk.
         await app.handle(try JSONValue.object(["event": "drop", "row": "head", "menu": "session",
                                                "option": .string("s:" + loose.id.uuidString), "id": "Udeck"]).encodedLine())

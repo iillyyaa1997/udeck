@@ -280,7 +280,8 @@ public enum ContractFeatures {
         let menuGroupsRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 37))
         add(menuGroupsRelease, [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
                     .rowField(row: "menu.options.button", field: "note")])
-        add(menuGroupsRelease, MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) })
+        add(menuGroupsRelease, MenuGroup.CodingKeys.allCases.filter { $0 != .markNote }
+            .map { .rowField(row: "menu.groups", field: $0.stringValue) })
         add(menuGroupsRelease, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
         add(menuGroupsRelease, MenuColor.allCases.map { .menuColor($0.rawValue) })
         add(menuGroupsRelease, [.rowField(row: "feed", field: "before")])
@@ -294,6 +295,10 @@ public enum ContractFeatures {
         // counts of the sessions by state, each one a click away (11-29).
         add(lookRelease, [.rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu")])
         add(lookRelease, BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
+
+        // What a group heading's mark means, said on hover (11-30): the
+        // release after 0.9.39.
+        add(.next, [.rowField(row: "menu.groups", field: "markNote")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

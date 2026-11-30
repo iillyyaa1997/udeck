@@ -671,7 +671,7 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   whose `group` is that name, with a `badge` — a letter or two in a rounded
   square of its `color` (`blue`, `green`, `orange`, `red`, `purple`, `pink`,
   `teal`, `brown`, `gray`) — the number of its options after the name with
-  `count`, a quiet `mark` after them (`✦ Haiku`), a `button` at its end — a
+  `count`, a quiet `mark` after them (`✦ Haiku`) — with `markNote`, the uDeck release after 0.9.39, said when the pointer rests on the mark — a `button` at its end — a
   plain sign such as `＋`, no background; a click sends `press` with its `id`
   and closes the menu — and `actions`, its right-click menu. An option may
   have `actions` too. An action — `{ "id": "rename:g1", "text": "Rename…" }` —

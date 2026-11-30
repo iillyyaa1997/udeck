@@ -1865,6 +1865,7 @@ private struct GroupHeading: View {
             }
             if let mark = heading?.mark, !mark.isEmpty {
                 Text(mark).font(.system(size: 10)).foregroundStyle(Color.purple.opacity(0.85)).lineLimit(1)
+                    .help(heading?.markNote ?? "")
             }
             Spacer(minLength: 4)
             if let button = heading?.button, let act {

@@ -15,7 +15,7 @@ struct MenuGroupTests {
                     {"id":"nope","group":"broken"}]},
         {"id":"s:2","text":"Plugins","group":"uDeck"}],
       "groups":[
-        {"name":"Warren","badge":"Warren","color":"blue","count":true,"mark":"✦ Haiku","drop":true,
+        {"name":"Warren","badge":"Warren","color":"blue","count":true,"mark":"✦ Haiku","markNote":"Haiku put these here","drop":true,
          "button":{"id":"new:g1","label":"＋","note":"New chat in Warren"},
          "actions":[{"id":"new:g1","text":"New chat here"},{"id":"rename:g1","text":"Rename…"},
                     {"id":"color:g1:green","text":"Green","group":"Colour"},{"id":"drop:g1","text":"Dissolve","tone":"crit"}]},
@@ -36,6 +36,8 @@ struct MenuGroupTests {
         #expect(groups[0].color == .blue)
         #expect(groups[0].count == true)
         #expect(groups[0].mark == "✦ Haiku")
+        #expect(groups[0].markNote == "Haiku put these here")
+        #expect(groups[1].markNote == nil)
         #expect(groups[0].button == MenuOptionButton(id: "new:g1", label: "＋", note: "New chat in Warren"))
         #expect(groups[0].actions?.map(\.id) == ["new:g1", "rename:g1", "color:g1:green", "drop:g1"])
         #expect(groups[0].actions?.last?.tone == .crit)
@@ -55,6 +57,7 @@ struct MenuGroupTests {
         let drawn = try menu(try JSONDecoder().decode(Card.self, from: Data(card.utf8)).withinDrawingLimits())
         #expect(drawn.groups?.first?.badge == "Wa")
         #expect(drawn.groups?.first?.mark == "✦ Haiku")
+        #expect(drawn.groups?.first?.markNote == "Haiku put these here", "kept within limits")
         let actions = (0 ..< 20).map { #"{"id":"a\#($0)","text":"a"}"# }.joined(separator: ",")
         let headings = (0 ..< 40).map { #"{"name":"g\#($0)","actions":[\#(actions)]}"# }.joined(separator: ",")
         let many = try menu(try JSONDecoder().decode(Card.self, from: Data(

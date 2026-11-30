@@ -160,7 +160,7 @@ struct ContractFeaturesTests {
         let menuGroups: Set<ContractFeature> = Set(
             [.rowField(row: "menu", field: "groups"), .rowField(row: "menu.options", field: "actions"),
              .rowField(row: "menu.options.button", field: "note"), .rowField(row: "feed", field: "before")]
-                + MenuGroup.CodingKeys.allCases.map { .rowField(row: "menu.groups", field: $0.stringValue) }
+                + MenuGroup.CodingKeys.allCases.filter { $0 != .markNote }.map { .rowField(row: "menu.groups", field: $0.stringValue) }
                 + MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) }
                 + MenuColor.allCases.map { .menuColor($0.rawValue) })
         // 0.9.39: a card's look, the colour setting, a
@@ -171,6 +171,8 @@ struct ContractFeaturesTests {
             + BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
+            case .rowField(row: "menu.groups", field: "markNote"):
+                #expect(release == .next, "\(feature)")
             case _ where look.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 39)), "\(feature)")
             case _ where menuGroups.contains(feature):
@@ -206,7 +208,8 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == [.rowField(row: "menu.groups", field: "markNote")],
+                "only a mark's note waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))
