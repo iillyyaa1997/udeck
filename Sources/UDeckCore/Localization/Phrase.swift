@@ -868,6 +868,10 @@ public enum Phrase: Sendable, Equatable {
     case feedEarlier(count: Int)
     /// The button back to the newest entry, said on hover.
     case feedToNewest
+    /// The handle on a card's side rail (the release after 0.9.39).
+    case sideDragToWiden
+    /// A folded section of a side, unfolded by a click.
+    case sideUnfold(count: Int)
     /// A colour setting back to none (the release after 0.9.38).
     case colorReset
     case feedActionFailed

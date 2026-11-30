@@ -57,6 +57,9 @@ public final class AgentsApp {
     /// Sessions whose turn ended while no place showed them: their answer
     /// not seen yet — they wait for the person (11-29, Q239).
     var unseen: Set<UUID> = []
+    /// How the side rail orders the chats (uDeck after 0.9.39): kept in
+    /// `~/.udeck/agents/side.json`.
+    lazy var sideMode: SideMode = SideMode.load(home: home)
     /// The state each session is in, and since when (`SessionStates`).
     var stateSince: [UUID: (state: SessionState, at: Date)] = [:]
     let placeFinder = PlaceFinder()
@@ -547,6 +550,9 @@ public final class AgentsApp {
         if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id.hasPrefix("task:") { pressTask(id); return }
         if id.hasPrefix("grp:") { pressGroup(id); return }
+        // ＋ on the side: a new Claude chat, its folder chosen next.
+        if id == "side:new" { select("new:claude"); return }
+        if id.hasPrefix("side:") { pressSide(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
         if id == "waiting:all" { selected?.current.sendNow(together: true); return }

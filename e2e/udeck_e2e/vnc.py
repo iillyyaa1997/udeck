@@ -140,6 +140,14 @@ class Screen:
         """The same with the right button — what opens a context menu."""
         self._act(["rightclick", str(x), str(y)], step)
 
+    def double_click(self, x: int, y: int, step: str) -> None:
+        """Two clicks at (x, y), as fast as a person's double-click."""
+        self._act(["doubleclick", str(x), str(y)], step)
+
+    def drag(self, x: int, y: int, to_x: int, to_y: int, step: str) -> None:
+        """The button held from (x, y) to (to_x, to_y), the pointer moved in small steps."""
+        self._act(["drag", str(x), str(y), str(to_x), str(to_y)], step)
+
     def key(self, name: str, step: str) -> None:
         """Press a key on the machine's keyboard, named as vncdotool names it (`esc`).
 

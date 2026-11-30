@@ -738,6 +738,8 @@ struct English: Vocabulary {
         case .feedActionRunning: "running"
         case .feedEarlier(let count): count == 1 ? "1 more entry above" : "\(count) more entries above"
         case .feedToNewest: "To the newest — and follow it"
+        case .sideDragToWiden: "Drag to widen it into a list; double-click to open or close it"
+        case .sideUnfold(let count): "\(count) more — show them"
         case .colorReset: "Reset"
         case .feedActionFailed: "failed"
         case .feedCopy: "Copy"

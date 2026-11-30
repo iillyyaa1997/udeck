@@ -759,6 +759,8 @@ struct Russian: Vocabulary {
         case .feedActionRunning: "работает"
         case .colorReset: "Сбросить"
         case .feedToNewest: "К последнему — и дальше следить"
+        case .sideDragToWiden: "Потяни, чтобы раскрыть списком; двойной щелчок — раскрыть или свернуть"
+        case .sideUnfold(let count): "Ещё \(count) — показать"
         case .feedEarlier(let count):
             switch count % 10 {
             case 1 where count % 100 != 11: "Выше ещё \(count) запись"

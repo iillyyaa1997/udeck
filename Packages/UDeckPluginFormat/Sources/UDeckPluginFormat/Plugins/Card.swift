@@ -492,6 +492,10 @@ public struct Card: Equatable, Sendable {
     /// 0.9.38, `CardLook`); none: uDeck's own Look.
     public var look: CardLook?
 
+    /// A rail of the things it holds on its left — a plugin's chats — that
+    /// the person widens into a list (the release after 0.9.39, `CardSide`).
+    public var side: CardSide?
+
     public init(
         state: CardState = .ok,
         title: String? = nil,
@@ -500,7 +504,8 @@ public struct Card: Equatable, Sendable {
         actions: [CardAction] = [],
         ttl: TimeInterval? = nil,
         attention: CardAttention? = nil,
-        look: CardLook? = nil
+        look: CardLook? = nil,
+        side: CardSide? = nil
     ) {
         self.state = state
         self.title = title
@@ -510,6 +515,7 @@ public struct Card: Equatable, Sendable {
         self.ttl = ttl
         self.attention = attention
         self.look = look
+        self.side = side
     }
 }
 
