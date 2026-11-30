@@ -1,0 +1,50 @@
+import CoreGraphics
+import Foundation
+import UDeckPluginFormat
+
+/// What a width draws (picker3/5): the rail up to 100 points, names and
+/// marks up to 240, everything past it.
+public enum SideLayout: Equatable, Sendable {
+    case rail, names, full
+
+    public static let railWidth: CGFloat = 42
+    /// Let go narrower than this, it goes back to the rail.
+    public static let snap: CGFloat = 120
+    /// The width a double-click opens it to the first time.
+    public static let opened: CGFloat = 280
+
+    public static func of(_ width: CGFloat) -> SideLayout {
+        width <= 100 ? .rail : width < 240 ? .names : .full
+    }
+
+    /// The width drawn: the one chosen, within what the card allows now — a
+    /// card made narrower after does not push the list past its edge.
+    public static func shown(_ width: CGFloat, widest: CGFloat) -> CGFloat {
+        min(width, max(widest, railWidth))
+    }
+
+    /// Where a drag that ends at `width` leaves it: back to the rail below
+    /// `snap`, at most `widest`.
+    public static func settled(_ width: CGFloat, widest: CGFloat) -> CGFloat {
+        width < snap ? railWidth : min(width, max(widest, railWidth))
+    }
+
+    /// The width a window's side starts at, or goes to on a double-click.
+    public static func toggled(_ width: CGFloat, last: CGFloat?, widest: CGFloat) -> CGFloat {
+        width > railWidth ? railWidth : min(max(last ?? opened, snap), max(widest, railWidth))
+    }
+
+    /// The sections with what `query` finds — by name, any case — the ones
+    /// with nothing found left out; with no query, all of them.
+    public static func filtered(_ side: CardSide, query: String) -> [SideSection] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return side.sections }
+        return side.sections.compactMap { section in
+            var found = section
+            found.items = section.items.filter { $0.text.localizedCaseInsensitiveContains(query) }
+            return found.items.isEmpty ? nil : found
+        }
+    }
+
+    public static func key(_ section: SideSection, _ index: Int) -> String { "\(index)·" + section.title }
+}

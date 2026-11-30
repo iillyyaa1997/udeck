@@ -192,6 +192,9 @@ def test_the_client_measures_how_much_of_a_frame_is_one_colour(tmp_path):
 def test_the_client_takes_exactly_one_action():
     assert vnc_client.parse_action(["move", "1280", "0"]) == ("move", ["1280", "0"])
     assert vnc_client.parse_action(["capture", "/r/01.png"]) == ("capture", ["/r/01.png"])
+    assert vnc_client.parse_action(["doubleclick", "10", "20"]) == ("doubleclick", ["10", "20"])
+    assert vnc_client.parse_action(["drag", "1", "2", "300", "2"]) == ("drag", ["1", "2", "300", "2"])
+    assert vnc_client.parse_action(["drag", "1", "2", "300"]) is None
     for wrong in ([], ["move", "-1", "0"], ["move", "1"], ["capture"], ["capture", "a", "b"], ["click", "1"]):
         assert vnc_client.parse_action(wrong) is None
 

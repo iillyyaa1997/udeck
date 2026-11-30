@@ -153,6 +153,15 @@ extension DeckModel {
         restartResidents()
     }
 
+    /// The window with `id` has a side `points` wide: its plugin is told the
+    /// columns that leaves, when that changes.
+    public func sideTakes(_ points: CGFloat, for id: UUID) {
+        let columns = gridColumnWidth > 0 ? Int((points / gridColumnWidth).rounded()) : 0
+        guard sideColumns[id, default: 0] != columns else { return }
+        sideColumns[id] = columns
+        restartResidents()
+    }
+
     /// The board was drawn `width` points to a column: what a window shown
     /// elsewhere is measured in.
     func boardColumnWidth(_ width: CGFloat) {
