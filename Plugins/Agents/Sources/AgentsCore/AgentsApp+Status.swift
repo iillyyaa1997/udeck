@@ -20,6 +20,9 @@ public struct ModelStatus: Sendable, Equatable {
     /// The least time between two lines of one turn: more often, a call is
     /// swallowed without a word — a line changed at every step would flicker.
     public static let every: TimeInterval = 20
+    /// How long a turn goes on with no line of the model's own before it is
+    /// reminded to say one (Q265 «1»): once a turn.
+    public static let remindAfter: TimeInterval = 60
 
     /// The model's words as one line: no line breaks, no Markdown's marks,
     /// no more than `longest` characters.
@@ -62,6 +65,52 @@ extension AgentsApp {
         conversation.modelStatus = ModelStatus(text: line, at: now, turn: turn)
         log.say("status of «\(conversation.title)»: «\(line)»")
         return UDeckMCP.Reply(done)
+    }
+
+    /// The reminder, as the model of `provider` is given it: Claude's tool by
+    /// its full name, as its prompt has it.
+    static func nudgeWords(_ provider: Provider) -> String {
+        let tool = provider == .claude ? "mcp__udeck__status" : "status сервера udeck"
+        return "Напоминание uDeck, не слова человека: ход идёт больше минуты, а у чата нет строки «чем занят». "
+            + "Вызови \(tool) и в нескольких словах, по-человечески скажи, что делаешь."
+    }
+
+    /// Whether the model of `conversation` is to be reminded to say what it
+    /// does (Q265 «1»): once in a turn that has gone on for a minute with no
+    /// line of its own — its words then, nothing otherwise. Not said again in
+    /// that turn, whether it heeds them or not.
+    func nudge(_ conversation: Conversation, now: Date = Date()) -> UDeckMCP.Reply {
+        guard statusEnabled else { return "" }
+        let agent = conversation.current
+        guard agent.state == .working, let turn = agent.turnStartedAt,
+              now.timeIntervalSince(turn) >= ModelStatus.remindAfter,
+              conversation.modelStatus?.turn != turn, conversation.nudgedTurn != turn else { return "" }
+        conversation.nudgedTurn = turn
+        log.say("status: «\(conversation.title)» reminded \(Int(now.timeIntervalSince(turn))) s into its turn")
+        return UDeckMCP.Reply(Self.nudgeWords(agent.provider))
+    }
+
+    /// Codex runs no hook: Agents itself gives the reminder to a Codex chat's
+    /// running turn (`CodexSession.remind`) — looked at with every render.
+    func remindCodex(now: Date = Date()) {
+        for conversation in conversations {
+            guard case .codex(let session) = conversation.current, session.state == .working else { continue }
+            let words = nudge(conversation, now: now)
+            guard !words.text.isEmpty else { continue }
+            Task { await session.remind(words.text) }
+        }
+    }
+
+    /// The `--settings` a session's `claude` is given, besides the person's
+    /// own, which it adds to: the plugin's own binary as a PostToolUse hook
+    /// (`UDeckMCP.hookMain`) — the reminder to say what the model does.
+    nonisolated static func claudeSettings(executable: URL, socket: String) -> String {
+        func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let command = quoted(executable.path) + " hook --socket " + quoted(socket)
+        let settings: JSONValue = ["hooks": ["PostToolUse": [
+            ["matcher": "*", "hooks": [["type": "command", "command": .string(command), "timeout": 5]]],
+        ]]]
+        return (try? settings.encodedLine()) ?? "{}"
     }
 
     /// The model's line, while the turn it was said in goes on, for 30

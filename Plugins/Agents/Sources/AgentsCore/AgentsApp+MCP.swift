@@ -191,6 +191,7 @@ extension AgentsApp {
         case "here": return UDeckMCP.Reply(hereText(conversation, now: now))
         case "chats": return UDeckMCP.Reply(chatsText(besides: conversation, now: now))
         case "status": return setStatus(arguments, of: conversation, now: now)
+        case "nudge": return nudge(conversation, now: now)
         default: return UDeckMCP.Reply(t("Нет такого инструмента: \(tool)", "No tool \(tool)"), isError: true)
         }
     }

@@ -416,10 +416,26 @@ struct RealStatusTests {
                                _ seen: StatusSeen) -> UDeckMCPListener {
         UDeckMCPListener(path: socket) { tool, arguments, _, _ in
             await MainActor.run {
-                seen.tools.append(tool)
-                return tool == "status" ? app.setStatus(arguments, of: conversation) : UDeckMCP.Reply("—")
+                switch tool {
+                case "status":
+                    seen.tools.append(tool)
+                    return app.setStatus(arguments, of: conversation)
+                case "nudge":
+                    // Claude's hook after each step: the reminder, once a turn.
+                    let words = app.nudge(conversation)
+                    if !words.text.isEmpty { seen.tools.append("reminded") }
+                    return words
+                default:
+                    seen.tools.append(tool)
+                    return UDeckMCP.Reply("—")
+                }
             }
         }
+    }
+
+    /// Whether the feed shows Agents' reminder as a message.
+    static func saysTheReminder(_ items: [FeedItem]) -> Bool {
+        items.contains { if case .user(_, let text) = $0 { text.contains("Напоминание uDeck") } else { false } }
     }
 
     @MainActor
@@ -442,7 +458,8 @@ struct RealStatusTests {
         let socket = "/tmp/udeck-real-status-\(UUID().uuidString.prefix(8)).sock"
         let arguments = ClaudeOutbound.arguments(model: ProcessInfo.processInfo.environment["REAL_CLAUDE_MODEL"] ?? "haiku")
             + ["--setting-sources", "project", "--no-session-persistence", "--strict-mcp-config",
-               "--mcp-config", AgentsApp.mcpConfig(executable: agents, socket: socket, status: true)]
+               "--mcp-config", AgentsApp.mcpConfig(executable: agents, socket: socket, status: true),
+               "--settings", AgentsApp.claudeSettings(executable: agents, socket: socket)]
             + AgentsApp.claudeAllowed(status: true)
         let process = try AgentProcess(executable: claude, arguments: arguments, environment: shell, directory: folder)
         let session = ChatSession(folder: folder, account: ChatAccount(name: "main", configDir: nil))
@@ -456,7 +473,7 @@ struct RealStatusTests {
         await session.start(channel: process)
         try await until("ready", timeout: .seconds(60)) { session.state == .idle }
         session.send(Self.statusTask)
-        try await until("the turn's end", timeout: .seconds(180)) {
+        try await until("the turn's end", timeout: .seconds(300)) {
             for ask in session.asks {
                 asked.append(ask.ask.toolName)
                 session.answer(ask, with: .allow)
@@ -467,9 +484,11 @@ struct RealStatusTests {
         print("tools:", seen.tools, "asked:", asked, "lines:", seen.lines, "live:", seen.live, "answer:", session.lastAnswer)
         #expect(seen.tools.contains("status"))
         #expect(!asked.contains { $0.contains("status") }, "status runs without a question")
-        #expect(seen.lines.contains { $0.hasPrefix("✦ проверяю строку статуса") }, "the list and the peek")
-        #expect(seen.live.contains { $0.hasPrefix("✦ проверяю строку статуса") }, "the card")
+        let line = ProcessInfo.processInfo.environment["REAL_STATUS_TASK"] == nil ? "✦ проверяю строку статуса" : "✦ "
+        #expect(seen.lines.contains { $0.hasPrefix(line) }, "the list and the peek")
+        #expect(seen.live.contains { $0.hasPrefix(line) }, "the card")
         #expect(AgentsCard.doingNow(conversation, app) == nil && app.shownStatus(conversation) == nil, "gone with the turn")
+        #expect(!Self.saysTheReminder(session.items), "the reminder is no message of the person's in the feed")
         await session.close()
     }
 
@@ -499,17 +518,25 @@ struct RealStatusTests {
                             instructions: UDeckMCP.codexInstructions(status: true))
         #expect(session.state == .idle, "\(session.items)")
         session.send(Self.statusTask)
-        try await until("the turn's end", timeout: .seconds(180)) {
+        try await until("the turn's end", timeout: .seconds(300)) {
             for ask in session.asks { session.answer(ask, with: "accept") }
+            // What `AgentsApp.remindCodex` does with every render.
+            let words = app.nudge(conversation)
+            if !words.text.isEmpty {
+                seen.tools.append("reminded")
+                Task { await session.remind(words.text) }
+            }
             Self.look(app, conversation, seen)
             return session.state == .idle && !session.lastAnswer.isEmpty
         }
         print("tools:", seen.tools, "asked:", asked, "lines:", seen.lines, "live:", seen.live, "answer:", session.lastAnswer)
         #expect(seen.tools.contains("status"))
         #expect(!asked.contains { $0.contains("status") }, "status runs without a question")
-        #expect(seen.lines.contains { $0.hasPrefix("✦ проверяю строку статуса") })
-        #expect(seen.live.contains { $0.hasPrefix("✦ проверяю строку статуса") })
+        let line = ProcessInfo.processInfo.environment["REAL_STATUS_TASK"] == nil ? "✦ проверяю строку статуса" : "✦ "
+        #expect(seen.lines.contains { $0.hasPrefix(line) })
+        #expect(seen.live.contains { $0.hasPrefix(line) })
         #expect(AgentsCard.doingNow(conversation, app) == nil && app.shownStatus(conversation) == nil, "gone with the turn")
+        #expect(!Self.saysTheReminder(session.items), "the reminder is no message of the person's in the feed")
         await session.archive()
         await session.close()
     }

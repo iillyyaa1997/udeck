@@ -157,6 +157,18 @@ public final class CodexSession: Identifiable {
         _ = try? await connection.request("thread/archive", ["threadId": .string(threadID)], timeout: .seconds(10))
     }
 
+    /// Words for the model in the middle of its turn, not the person's: a
+    /// developer message put into the thread (`thread/inject_items`) — heeded
+    /// within the turn, and no item comes for it, so the feed shows none
+    /// (measured 12-01, codex 0.160; `turn/steer` gives a user's message).
+    public func remind(_ text: String) async {
+        guard let connection, let threadID else { return }
+        let items: JSONValue = ["threadId": .string(threadID), "items": [[
+            "type": "message", "role": "developer", "content": [["type": "input_text", "text": .string(text)]],
+        ]]]
+        _ = try? await connection.request("thread/inject_items", items, timeout: .seconds(10))
+    }
+
     /// Gives the thread the name `text` in Codex itself — its app and its
     /// thread list show it too. Codex answers with `thread/name/updated`.
     public func setName(_ text: String) async {

@@ -84,6 +84,114 @@ struct StatusTests {
         #expect(plain["tools"] == nil)
     }
 
+    @Test("the hook: Agents' words to the model as context, nothing when it has none or cannot be reached; Claude's settings run the plugin's binary as it; status in Claude's prompt from the start")
+    func hook() throws {
+        var asked: (tool: String, arguments: JSONValue)?
+        let out = try #require(UDeckMCP.hook(#"{"hook_event_name":"PostToolUse","tool_name":"Bash","session_id":"s"}"#) { tool, arguments in
+            asked = (tool, arguments)
+            return "Напоминание"
+        })
+        #expect(asked?.tool == "nudge" && asked?.arguments["tool"]?.string == "Bash" && asked?.arguments["event"]?.string == "PostToolUse")
+        let given = JSONValue.line(Substring(out))
+        #expect(given?["hookSpecificOutput"]?["hookEventName"]?.string == "PostToolUse")
+        #expect(given?["hookSpecificOutput"]?["additionalContext"]?.string == "Напоминание")
+        #expect(UDeckMCP.hook("{}") { _, _ in "" } == nil, "nothing to say: nothing printed")
+        #expect(UDeckMCP.hook("{}") { _, _ in nil } == nil, "Agents away: quiet")
+        #expect(UDeckMCP.hook("not json") { _, _ in UDeckMCP.Reply("x", isError: true) } == nil)
+
+        let settings = JSONValue.line(Substring(AgentsApp.claudeSettings(executable: URL(fileURLWithPath: "/Users/me/it's/agents"),
+                                                                         socket: "/s.sock")))
+        let hook = settings?["hooks"]?["PostToolUse"]?[0]
+        #expect(hook?["matcher"]?.string == "*")
+        #expect(hook?["hooks"]?[0]?["type"]?.string == "command")
+        #expect(hook?["hooks"]?[0]?["command"]?.string == #"'/Users/me/it'\''s/agents' hook --socket '/s.sock'"#)
+        #expect(UDeckMCP.statusTool["_meta"]?["anthropic/alwaysLoad"]?.bool == true, "no ToolSearch first")
+    }
+
+    @Test("reminded once in a turn that goes on for a minute with no line of its own — the tool named as Claude has it; not when it said one, nor when switched off")
+    func reminded() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        setenv("FAKE_CLAUDE_THINK", "3", 1)
+        defer { unsetenv("FAKE_CLAUDE_THINK") }
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-remind-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = AgentsApp(home: home) { _ in }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let chat = try #require(app.conversations.first)
+        try await until("idle") { chat.claude?.state == .idle }
+        let pid = try #require(chat.claude?.processIdentifier)
+        func nudge(_ after: TimeInterval, of turn: Date) -> String {
+            app.mcpReply("nudge", callers: [pid], now: turn.addingTimeInterval(after)).text
+        }
+        #expect(app.mcpReply("nudge", callers: [pid]).text.isEmpty, "no turn")
+
+        chat.send("[think] Build it")
+        try await until("thinking") { chat.current.state == .working && chat.current.turnStartedAt != nil }
+        let turn = try #require(chat.current.turnStartedAt)
+        #expect(nudge(30, of: turn).isEmpty, "under a minute")
+        let words = nudge(61, of: turn)
+        #expect(words.hasPrefix("Напоминание uDeck, не слова человека") && words.contains("mcp__udeck__status"), "\(words)")
+        #expect(nudge(90, of: turn).isEmpty, "once a turn, heeded or not")
+        try await until("the turn over", timeout: .seconds(20)) {
+            if let claude = chat.claude { for ask in claude.asks { claude.answer(ask, with: .allow) } }
+            return chat.claude?.state == .idle
+        }
+
+        // A turn whose model said its line: no reminder.
+        chat.send("[think] Again")
+        try await until("thinking again") { chat.current.state == .working && chat.current.turnStartedAt != nil }
+        let next = try #require(chat.current.turnStartedAt)
+        #expect(!app.mcpReply("status", arguments: ["text": "собираю"], callers: [pid], now: next.addingTimeInterval(5)).isError)
+        #expect(nudge(61, of: next).isEmpty)
+        // Switched off: none either.
+        await app.handle(#"{"event":"settings","settings":{"udeck_actions_status":false}}"#)
+        chat.nudgedTurn = nil
+        chat.modelStatus = nil
+        #expect(nudge(61, of: next).isEmpty)
+        for agent in chat.agents.values { await agent.close() }
+    }
+
+    @Test("Codex runs no hook: the reminder goes into its running turn as a developer message, once")
+    func remindedCodex() async throws {
+        setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-remind-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let record = home.appendingPathComponent(".fake-codex-record")
+        FileManager.default.createFile(atPath: record.path, contents: Data())
+        func injected() throws -> [JSONValue] {
+            try String(contentsOf: record, encoding: .utf8).split(separator: "\n").compactMap { JSONValue.line($0) }
+                .filter { $0["method"]?.string == "thread/inject_items" }
+        }
+        let app = AgentsApp(home: home) { _ in }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        await app.newConversation(in: home, provider: .codex)
+        let chat = try #require(app.conversations.first)
+        let codex = try #require(chat.codex)
+        try await until("idle") { codex.state == .idle }
+        chat.send("Look at the folder")
+        try await until("its question") { codex.state == .working && !codex.asks.isEmpty }
+        let turn = try #require(codex.turnStartedAt)
+        app.remindCodex(now: turn.addingTimeInterval(30))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try injected().isEmpty, "under a minute")
+        app.remindCodex(now: turn.addingTimeInterval(61))
+        app.remindCodex(now: turn.addingTimeInterval(90))
+        try await until("given") { (try? injected().count) == 1 }
+        try await Task.sleep(for: .milliseconds(300))
+        let given = try injected()
+        #expect(given.count == 1, "once a turn")
+        let item = given.first?["params"]?["items"]?[0]
+        #expect(item?["role"]?.string == "developer")
+        #expect(item?["content"]?[0]?["text"]?.string?.contains("status сервера udeck") == true)
+        for ask in codex.asks { codex.answer(ask, with: "decline") }
+        for agent in chat.agents.values { await agent.close() }
+    }
+
     @Test("said in a turn: shown with ✦ in the list and the card, once in 20 s at most, for 30 minutes, gone with the turn; refused outside one and when switched off")
     func shown() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)

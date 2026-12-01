@@ -922,6 +922,10 @@ public final class AgentsApp {
             arguments += ["--mcp-config", Self.mcpConfig(executable: executable, socket: Self.mcpSocket(home: home),
                                                          status: statusEnabled)]
             arguments += Self.claudeAllowed(status: statusEnabled)
+            // Reminded, in a long turn, to say what it does (Q265 «1»).
+            if statusEnabled {
+                arguments += ["--settings", Self.claudeSettings(executable: executable, socket: Self.mcpSocket(home: home))]
+            }
         }
         // Its background tasks kept as they change (11-29).
         session.onTasks = { [weak self, weak session] in
@@ -1091,6 +1095,7 @@ public final class AgentsApp {
         keepOpen()
         updateKeepAwake()
         noteStates()
+        remindCodex()
         let current = here
         defer { here = current }
         for name in places.keys.sorted() {

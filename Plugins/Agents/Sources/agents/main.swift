@@ -16,6 +16,12 @@ if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "mcp" {
     UDeckMCP.main(Array(CommandLine.arguments.dropFirst(2)))
 }
 
+// `agents hook --socket <path>`: the reminder to say what the model does
+// (`UDeckMCP.hookMain`), run by the session's `claude` after each step.
+if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "hook" {
+    UDeckMCP.hookMain(Array(CommandLine.arguments.dropFirst(2)))
+}
+
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
 

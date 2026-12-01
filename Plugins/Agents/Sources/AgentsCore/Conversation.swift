@@ -303,6 +303,9 @@ public final class Conversation: Identifiable {
     /// What its model last said it does (`status`), with the turn it said it
     /// in: shown while that turn goes on (`AgentsApp.shownStatus`).
     public internal(set) var modelStatus: ModelStatus?
+    /// The turn its model was last reminded to say what it does in: once a
+    /// turn (`AgentsApp.nudge`).
+    public internal(set) var nudgedTurn: Date?
 
     public init(_ agent: Agent) {
         folder = agent.folder

@@ -94,6 +94,9 @@ public enum UDeckMCP {
                         "required": ["text"]],
         "annotations": ["title": "Status line", "readOnlyHint": false, "destructiveHint": false,
                         "idempotentHint": true, "openWorldHint": false],
+        // In Claude's prompt from the start, not behind its tool search: no
+        // ToolSearch to take first (claude 2.1.332, read in its binary).
+        "_meta": ["anthropic/alwaysLoad": true],
     ]
 
     /// The tools that only read: marked so, which Codex calls without asking
@@ -230,6 +233,39 @@ public enum UDeckMCP {
               let answer = JSONValue.line(Substring(decoding: received[..<end], as: UTF8.self)),
               let text = answer["text"]?.string else { return nil }
         return Reply(text, isError: answer["isError"]?.bool == true)
+    }
+
+    // MARK: - The hook
+
+    /// `agents hook --socket <path>`: Claude's PostToolUse hook in a session
+    /// Agents starts (`AgentsApp.claudeSettings`). After every step it asks
+    /// Agents whether the model is to be reminded to say what it does
+    /// (`AgentsApp.nudge`), and gives Claude the reminder as context for the
+    /// model — not a message of the person's. Quiet, and quick, otherwise:
+    /// nothing printed when Agents says nothing or cannot be reached.
+    public static func hookMain(_ arguments: [String]) -> Never {
+        signal(SIGPIPE, SIG_IGN)
+        let socket = arguments.firstIndex(of: "--socket").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        let input = FileHandle.standardInput.readDataToEndOfFile()
+        let callers = ancestors(of: getpid())
+        if let out = hook(String(decoding: input, as: UTF8.self), ask: { tool, toolArguments in
+            guard let socket else { return nil }
+            return ask(socket: socket, callers: callers, tool: tool, arguments: toolArguments, seconds: 2)
+        }) {
+            FileHandle.standardOutput.write(Data((out + "\n").utf8))
+        }
+        exit(0)
+    }
+
+    /// The hook's output for one input — Claude's JSON on stdin — or nil:
+    /// Agents' words as `additionalContext`, when it has any.
+    public static func hook(_ input: String, ask: (String, JSONValue) -> Reply?) -> String? {
+        let given = JSONValue.line(Substring(input))
+        let event = given?["hook_event_name"]?.string ?? "PostToolUse"
+        let arguments: JSONValue = ["event": .string(event), "tool": .string(given?["tool_name"]?.string ?? "")]
+        guard let reply = ask("nudge", arguments), !reply.isError, !reply.text.isEmpty else { return nil }
+        let out: JSONValue = ["hookSpecificOutput": ["hookEventName": .string(event), "additionalContext": .string(reply.text)]]
+        return try? out.encodedLine()
     }
 
     /// This process's parent and the ones above it, nearest first: the CLI
