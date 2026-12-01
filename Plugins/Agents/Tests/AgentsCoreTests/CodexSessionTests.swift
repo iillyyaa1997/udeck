@@ -128,7 +128,7 @@ struct CodexSessionTests {
         await session.close()
     }
 
-    @Test("uDeck's server and words go with the thread's start; the server again with a resume, the words not; none without them")
+    @Test("uDeck's server and words go with the thread's start; at a resume the server again, the words put into its history; none without them")
     func startedWithServer() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -144,16 +144,21 @@ struct CodexSessionTests {
             await session.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
                                 environment: environment, config: config, instructions: UDeckMCP.codexInstructions)
             #expect(session.state == .idle)
+            #expect(session.toldInstructions)
             await session.close()
         }
         let plain = CodexSession(folder: folder)
         await plain.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
                           environment: environment)
+        #expect(!plain.toldInstructions)
         await plain.close()
 
         let lines = try String(contentsOf: record, encoding: .utf8).split(separator: "\n").compactMap { JSONValue.line($0) }
-        #expect(lines.map { $0["method"]?.string } == ["thread/start", "thread/resume", "thread/start"])
-        let start = lines[0]["params"], resume = lines[1]["params"], bare = lines[2]["params"]
+        #expect(lines.map { $0["method"]?.string } == ["thread/start", "thread/resume", "thread/inject_items", "thread/start"])
+        let start = lines[0]["params"], resume = lines[1]["params"], told = lines[2]["params"], bare = lines[3]["params"]
+        #expect(told?["threadId"]?.string == "saved-thread-1")
+        #expect(told?["items"] == [["type": "message", "role": "developer",
+                                    "content": [["type": "input_text", "text": .string(UDeckMCP.codexInstructions)]]]])
         #expect(start?["cwd"]?.string == folder.path)
         #expect(start?["config"] == config)
         #expect(start?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string)
@@ -161,7 +166,7 @@ struct CodexSessionTests {
         #expect(start?["developerInstructions"]?.string == UDeckMCP.codexInstructions)
         #expect(resume?["threadId"]?.string == "saved-thread-1")
         #expect(resume?["config"] == config, "Codex keeps no config with the thread: given again")
-        #expect(resume?["developerInstructions"] == nil, "Codex takes none at a resume")
+        #expect(resume?["developerInstructions"] == nil, "Codex takes none at a resume: put into its history instead")
         #expect(bare?["config"] == nil && bare?["developerInstructions"] == nil)
     }
 

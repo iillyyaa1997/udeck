@@ -986,14 +986,26 @@ public final class AgentsApp {
             return
         }
         // uDeck's own MCP server, as Claude's sessions have it (Q253): given
-        // per thread, with the chat's id; the words about uDeck at the start.
+        // per thread, with the chat's id; the words about uDeck at the start,
+        // or once at a resume — a thread begun in the terminal gets them too.
         var config: JSONValue?
         if udeckMCPEnabled, let keeperExecutable, let chat = conversations.first(where: { $0.codex === session })?.id {
             config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat)
         }
         await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
-                            config: config, instructions: config == nil ? nil : UDeckMCP.codexInstructions)
+                            config: config, instructions: config == nil ? nil : codexWords(for: session))
+        if session.toldInstructions, let key = Agent.codex(session).nameKey {
+            names.told(key)
+            names.save(home: home)
+        }
         if !session.models.isEmpty { knownModels[.codex] = session.models }
+    }
+
+    /// uDeck's words for a Codex thread: at its start; at a resume, unless
+    /// its model has been given them already — they stay in its history.
+    func codexWords(for session: CodexSession) -> String? {
+        guard let threadID = session.threadID else { return UDeckMCP.codexInstructions }
+        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil : UDeckMCP.codexInstructions
     }
 
     /// The models Codex offers, for the menu of a conversation that has not

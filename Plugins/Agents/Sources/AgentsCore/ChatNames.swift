@@ -38,6 +38,9 @@ public struct ChatNames: Sendable, Equatable, Codable {
         /// Its own sound, from the model that named it — or its hash's, when
         /// the model's would not do (Q256 «1»).
         public var sound: ChatSound?
+        /// A Codex thread's model has been given uDeck's words: at its start,
+        /// or once, at a resume, into its history.
+        public var told: Bool?
 
         public init(name: String? = nil, byPerson: Bool = false, at: Date = Date(), code: String? = nil,
                     born: Date? = nil, sound: ChatSound? = nil) {
@@ -58,6 +61,7 @@ public struct ChatNames: Sendable, Equatable, Codable {
             code = try c.decodeIfPresent(String.self, forKey: .code)
             born = try c.decodeIfPresent(Date.self, forKey: .born)
             sound = (try? c.decodeIfPresent(ChatSound.self, forKey: .sound)) ?? nil
+            told = (try? c.decodeIfPresent(Bool.self, forKey: .told)) ?? nil
         }
 
         /// The name with where it came from, if there is one.
@@ -108,8 +112,10 @@ public struct ChatNames: Sendable, Equatable, Codable {
     /// never replaces.
     public mutating func name(_ key: String, _ name: String, byPerson: Bool) {
         if !byPerson, entries[key]?.byPerson == true { return }
-        entries[key] = Entry(name: name, byPerson: byPerson, code: entries[key]?.code, born: entries[key]?.born,
-                             sound: entries[key]?.sound)
+        var entry = Entry(name: name, byPerson: byPerson, code: entries[key]?.code, born: entries[key]?.born,
+                          sound: entries[key]?.sound)
+        entry.told = entries[key]?.told
+        entries[key] = entry
         prune()
     }
 
@@ -118,6 +124,14 @@ public struct ChatNames: Sendable, Equatable, Codable {
         var entry = entries[key] ?? Entry()
         guard entry.born == nil else { return }
         entry.born = date
+        entries[key] = entry
+        prune()
+    }
+
+    /// A Codex thread's model has been given uDeck's words.
+    public mutating func told(_ key: String) {
+        var entry = entries[key] ?? Entry()
+        entry.told = true
         entries[key] = entry
         prune()
     }

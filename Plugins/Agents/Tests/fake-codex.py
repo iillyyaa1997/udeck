@@ -11,7 +11,7 @@ elicitation of no approval kind and a method of no name it knows — and goes on
 answered, saying the answers. One that says "[permissions]" asks for the network as the model's
 `request_permissions` tool does (codex 0.160, measured 12-01) and says GRANTED with the scope given, or
 DENIED — as for an answer without `permissions`, which codex cannot read. A file `.fake-codex-record` in the folder it runs in gets each
-thread/start and thread/resume written to it, a JSON line each.
+thread/start, thread/resume and thread/inject_items written to it, a JSON line each.
 
 `turn/interrupt` ends the running turn as interrupted, its question withdrawn. A message steered into a running turn (`turn/steer`) is taken as codex 0.160 takes one (measured
 11-25): after the command running — a `userMessage` item under the id it was sent with — and the
@@ -241,6 +241,11 @@ while True:
         THREAD = params.get("threadId", THREAD)
         NAMING = params.get("ephemeral") is True
         out({"id": request_id, "result": {"thread": {"id": THREAD}, "model": "fake-codex-1", "reasoningEffort": "medium"}})
+    elif method == "thread/inject_items":
+        if os.path.exists(".fake-codex-record"):
+            with open(".fake-codex-record", "a") as record:
+                record.write(json.dumps({"method": method, "params": params}) + "\n")
+        out({"id": request_id, "result": {}})
     elif method == "turn/start":
         kinds = [part.get("type") for part in params.get("input", [])]
         unknown = [kind for kind in kinds if kind not in ("text", "image", "localImage", "audio", "localAudio", "skill", "mention")]

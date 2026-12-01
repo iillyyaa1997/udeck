@@ -163,6 +163,20 @@ struct UDeckMCPTests {
         let args = served.compactMap { $0["params"]?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string) }
         #expect(Set(args) == Set([mail, other].map { ["mcp", "--socket", AgentsApp.mcpSocket(home: home), "--chat", $0.id.uuidString] }))
         #expect(served.allSatisfy { $0["params"]?["developerInstructions"]?.string == UDeckMCP.codexInstructions })
+        // Told at their start: not again at a resume.
+        for chat in [mail, other] {
+            let key = try #require(chat.first.nameKey)
+            #expect(app.names.entries[key]?.told == true)
+            #expect(app.codexWords(for: try #require(chat.codex)) == nil)
+        }
+        let plainKey = try #require(app.conversations.first?.first.nameKey)
+        #expect(app.names.entries[plainKey]?.told != true, "no server, no words")
+        // A thread begun in the terminal, not told: the words at its resume.
+        let resumed = CodexSession(folder: home, threadID: "from-the-terminal")
+        #expect(app.codexWords(for: resumed) == UDeckMCP.codexInstructions)
+        #expect(app.codexWords(for: CodexSession(folder: home)) == UDeckMCP.codexInstructions, "a new thread: at its start")
+        app.names.told(ChatNames.key(.codex, "from-the-terminal"))
+        #expect(app.codexWords(for: resumed) == nil)
 
         #expect(app.mcpAnswer("here", callers: [], chat: mail.id.uuidString).hasPrefix("Чат «Почта»"))
         let pid = try #require(other.codex?.processIdentifier)

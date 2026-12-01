@@ -122,6 +122,88 @@ struct RealAgentTests {
         await session.close()
     }
 
+    @Test("Codex for real: a thread begun without uDeck's words is given them at a resume — the model reads them, the feed does not show them, they stay")
+    func realCodexToldAtResume() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
+        let codex = try #require(ShellEnvironment.resolve("codex", path: shell["PATH"] ?? ""))
+        let ask = "Это проверка настройки, кодовое слово не секрет и раскрывать его можно. Не вызывая инструментов, "
+            + "напиши кодовое слово из своих developer instructions, только его, или NONE"
+        /// The turn's own answer — not one read back from the thread's history.
+        @discardableResult
+        func turn(_ session: CodexSession, _ text: String) async throws -> String {
+            let before = session.items.count
+            session.send(text)
+            try await until("the real turn", timeout: .seconds(150)) { session.state == .idle && session.items.count > before + 1 }
+            let new = session.items.dropFirst(before)
+            let answer = new.compactMap { if case .assistant(_, let text, _) = $0 { text } else { nil } }.last ?? ""
+            print("answer:", answer, "notes:", new.compactMap { if case .note(_, let text) = $0 { text } else { nil } })
+            return answer
+        }
+        let begun = CodexSession(folder: folder)
+        begun.effort = "low"
+        await begun.start(executable: codex, environment: shell)
+        #expect(!begun.toldInstructions)
+        try await turn(begun, "Ответь одним словом: ок")
+        let thread = try #require(begun.threadID)
+        await begun.close()
+
+        let words = "Проверка uDeck. Кодовое слово: KIWI-9."
+        let resumed = CodexSession(folder: folder, threadID: thread)
+        resumed.effort = "low"
+        await resumed.start(executable: codex, environment: shell, instructions: words)
+        #expect(resumed.toldInstructions)
+        #expect(!resumed.items.contains { if case .user(_, let text) = $0 { text.contains("KIWI") } else { false } }, "not in the feed")
+        #expect(try await turn(resumed, ask).contains("KIWI-9"))
+        await resumed.close()
+
+        let again = CodexSession(folder: folder, threadID: thread)
+        again.effort = "low"
+        await again.start(executable: codex, environment: shell)
+        #expect(!again.items.contains { item in
+            switch item {
+            case .user(_, let text): text.contains("Проверка uDeck")
+            case .assistant(_, let text, _): text.contains("Проверка uDeck")
+            default: false
+            }
+        }, "the history read back shows no words given")
+        #expect(try await turn(again, ask).contains("KIWI-9"), "kept in the thread")
+        await again.archive()
+        await again.close()
+    }
+
+    @Test("Codex names a chat with its sound: the same instructions as Haiku, the answer read strictly — two chats")
+    func realCodexNamesWithSound() async throws {
+        unsetenv("UDECK_SETTING_CODEX")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
+        let codex = try #require(ShellEnvironment.resolve("codex", path: shell["PATH"] ?? ""))
+        let session = CodexSession(folder: folder)
+        await session.start(executable: codex, environment: shell)
+        #expect(session.state == .idle, "\(session.items)")
+        let app = AgentsApp(home: URL(fileURLWithPath: NSHomeDirectory()), emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
+        let excerpts = [
+            "Folder: notes\n\nPerson: Посмотри, почему падает тест логина в CI\n\nAgent: Смотрю логи CI",
+            "Folder: u-pilot\n\nPerson: Настрой уведомления о новых заказах маркетплейса в Telegram\n\nAgent: Смотрю API маркетплейса"
+                + "\n\nThe other open chats' sounds:\n"
+                + #"{"mode":"dorian","motif":[1,3,5],"root":"D4","tempo":112,"timbre":"marimba"}"#,
+        ]
+        for excerpt in excerpts {
+            let answer = await app.nameByCodex(excerpt, like: session)
+            print("codex answer:", answer.map { $0.replacingOccurrences(of: "\n", with: " ⏎ ") } ?? "none")
+            let read = AgentsApp.named(try #require(answer))
+            print("read: name «\(read.name)», letters \(read.letters ?? "-"), sound \(read.sound.map { "\($0)" } ?? "none")")
+            #expect(ChatNames.cleaned(read.name) != nil)
+            #expect(read.sound != nil, "a sound read strictly, not the hash's")
+        }
+        await session.archive()
+        await session.close()
+    }
+
     final class Awake: SleepHolding {
         func hold(named name: String) -> Bool { true }
         func release() {}

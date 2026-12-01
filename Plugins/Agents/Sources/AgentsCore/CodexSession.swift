@@ -182,13 +182,19 @@ public final class CodexSession: Identifiable {
     /// it starts for the thread.
     public var processIdentifier: Int32? { connection?.processIdentifier }
 
+    /// The model has been given the `instructions` of `start`.
+    public private(set) var toldInstructions = false
+
     /// - Parameters:
     ///   - config: overrides of the person's Codex settings for this thread,
     ///     given at its start and at every resume — Codex keeps none of them
     ///     with the thread (measured 12-01): uDeck's MCP server.
-    ///   - instructions: words for the model at the thread's start, kept in
-    ///     the thread. Codex takes none at a resume (`developerInstructions`
-    ///     and `config.developer_instructions` both, measured 12-01).
+    ///   - instructions: words for the model, kept in the thread: at its
+    ///     start, `developerInstructions`; at a resume — where Codex takes
+    ///     neither that nor `config.developer_instructions` (measured 12-01) —
+    ///     a developer message put into its history (`thread/inject_items`):
+    ///     the model reads it, the thread's turns do not show it, and it stays
+    ///     for the resumes after (measured 12-01). Give them at a resume once.
     public func start(executable: URL, arguments: [String] = ["app-server"], environment: [String: String],
                       config: JSONValue? = nil, instructions: String? = nil) async {
         do {
@@ -213,6 +219,12 @@ public final class CodexSession: Identifiable {
                 var params: [String: JSONValue] = ["threadId": .string(threadID)]
                 if let config { params["config"] = config }
                 result = try await connection.request("thread/resume", .object(params))
+                if let instructions {
+                    let told: JSONValue = ["threadId": .string(threadID), "items": [[
+                        "type": "message", "role": "developer", "content": [["type": "input_text", "text": .string(instructions)]],
+                    ]]]
+                    toldInstructions = (try? await connection.request("thread/inject_items", told, timeout: .seconds(10))) != nil
+                }
             } else {
                 // The approval policy and the sandbox are the person's, from
                 // their Codex settings: it asks when a command leaves the
@@ -221,6 +233,7 @@ public final class CodexSession: Identifiable {
                 if let config { params["config"] = config }
                 if let instructions { params["developerInstructions"] = .string(instructions) }
                 result = try await connection.request("thread/start", .object(params))
+                toldInstructions = instructions != nil
             }
             let resumed = threadID != nil
             if let limits = try? await connection.request("account/rateLimits/read", [:], timeout: .seconds(10)) {
