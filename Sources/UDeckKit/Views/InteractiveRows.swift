@@ -85,6 +85,11 @@ struct FeedRowView: View {
     /// asked for.
     @State private var told: ResidentEvent.FeedEdge = .bottom
     @State private var asked: String?
+    /// Past the end of what it holds: looked at once each time it gets there.
+    /// And the feed — its first and last entries — last said in the log to
+    /// have grown much shorter at once.
+    @State private var pastSeen = false
+    @State private var shorterSaid: Ends?
     @Environment(\.strings) private var strings
 
     private struct Ends: Equatable {
@@ -110,8 +115,11 @@ struct FeedRowView: View {
                 changed(old: old, new: new, items: items, proxy)
             }
             .onChange(of: position) { _, now in if scrolling { moved(to: now) } }
-            .onChange(of: scrolling) { _, now in if !now { moved(to: position) } }
-            .onChange(of: offset) { old, now in scrolled(from: old, to: now) }
+            .onChange(of: scrolling) { _, now in if !now { moved(to: position); lookPastTheEnd(proxy) } }
+            .onChange(of: offset) { old, now in scrolled(from: old, to: now); lookPastTheEnd(proxy) }
+            // Much shorter at once — how a feed gets past its end — said in the
+            // log; past its end after it, looked at as at any time.
+            .onChange(of: contentHeight) { old, now in measured(from: old, to: now); lookPastTheEnd(proxy) }
             // Again once the lazy stack has been laid out: on appearing alone
             // it measured entries not drawn yet and stopped half-way.
             .onAppear { appeared(proxy) }
@@ -217,10 +225,8 @@ struct FeedRowView: View {
     /// seen after a notification (11-30) — started again at its newest entry.
     private func checkDrawn(_ proxy: ScrollViewProxy, _ why: String) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            let count = entries.count
-            let past = offset > max(0, contentHeight - visibleHeight) + 40
-            let empty = count > 0 && (contentHeight < 4 || past)
-            let line = "\(why): \(count) entries, \(Int(contentHeight)) pt tall, scrolled \(Int(offset)) in \(Int(visibleHeight)), following \(following)"
+            let empty = !entries.isEmpty && (contentHeight < 4 || isPastTheEnd)
+            let line = "\(why): \(measures)"
             if empty {
                 DeckLog.feed.error("feed drawn empty — \(line, privacy: .public); starting it again at its newest entry")
                 generation += 1
@@ -230,6 +236,58 @@ struct FeedRowView: View {
                 DeckLog.feed.notice("feed \(line, privacy: .public)")
             }
         }
+    }
+
+    /// What it holds grew much shorter at once — a plugin's feed sent again
+    /// with fewer entries, as after it was started again: said in the log,
+    /// once for each feed, with where it stood then. 12-01: Agents' card over
+    /// a black feed, half an hour after Agents was started again; five lab
+    /// runs of shorter feeds and plugins started again did not show it.
+    private func measured(from old: CGFloat, to now: CGFloat) {
+        guard !scrolling, FeedScroll.grewMuchShorter(from: old, to: now, visibleHeight: visibleHeight) else { return }
+        let ends = Ends(first: entries.first?.id, last: entries.last?.id)
+        guard shorterSaid != ends else { return }
+        shorterSaid = ends
+        DeckLog.feed.notice("feed grew shorter from \(Int(old)) pt: \(measures, privacy: .public)")
+    }
+
+    /// Scrolled past the end of what it holds — the black stretch — and still
+    /// there a moment later, the person not scrolling: said in the log once
+    /// each time it gets there. With the person at the newest entry it is
+    /// mended there, the scroll view kept; reading above, it is left where it
+    /// is — nothing pulled away from under the eyes (the operator, 11-28).
+    private func lookPastTheEnd(_ proxy: ScrollViewProxy) {
+        guard isPastTheEnd else {
+            if pastSeen { pastSeen = false }
+            return
+        }
+        guard !scrolling, !pastSeen else { return }
+        pastSeen = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            guard isPastTheEnd, !scrolling else {
+                pastSeen = false
+                return
+            }
+            guard following else {
+                DeckLog.feed.notice("feed scrolled past its end — \(measures, privacy: .public); read above, left where it is")
+                return
+            }
+            DeckLog.feed.error("feed scrolled past its end — \(measures, privacy: .public); mended: to its newest entry")
+            toTheEnd(proxy)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                if isPastTheEnd { DeckLog.feed.error("feed still past its end once mended — \(measures, privacy: .public)") }
+            }
+        }
+    }
+
+    private var isPastTheEnd: Bool {
+        FeedScroll.isPastTheEnd(offset: offset, contentHeight: contentHeight, visibleHeight: visibleHeight)
+    }
+
+    /// What it shows, for the log.
+    private var measures: String {
+        FeedScroll.measures(entries: entries.count, contentHeight: contentHeight, offset: offset,
+                            visibleHeight: visibleHeight, following: following)
     }
 
     /// Another feed: from its newest entry, following it.
