@@ -22,6 +22,11 @@ for what that promises.
   (`views`).
 - **«Тихо»** in uDeck's menu: plugins' notices without a sound until it is
   switched off.
+- **uDeck's own sounds**, in a glass timbre of its own: done or needs you for
+  a plugin's notice without a sound of its own, in place of macOS's; an
+  update installed; paused at a limit (a plugin names it: `"sound":
+  "pause"`); something broke, when a plugin stops running. «Тихо» silences
+  them too.
 - Agents (installed separately): each chat's sound is chosen by Haiku with its
   name in its first hour; a session whose account ran out goes on under
   another at once — one claude woke for a background task too — and a message
