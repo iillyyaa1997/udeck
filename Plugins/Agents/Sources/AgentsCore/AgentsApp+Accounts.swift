@@ -71,8 +71,10 @@ extension AgentsApp {
         let now = Date()
         let from = session.account
         // The message the turn stopped at, taken now: starting again, the
-        // session sends a note of its stopped tasks first (12-01).
-        let stopped = session.lastSent
+        // session sends a note of its stopped tasks first (12-01). None when
+        // the CLI began the turn itself, for a background task's notice: the
+        // person's last message was answered long before (12-01).
+        let stopped = session.turnByCLI ? nil : session.lastSent
         let until = resets ?? limits[from.name]?.fiveHour?.resetsAt ?? now.addingTimeInterval(3600)
         limits[from.name, default: AccountLimits()].limitedUntil = until
         if autoAccount, let target = autoPick(excluding: [from.name], sharingWith: from, now: now)?.account {

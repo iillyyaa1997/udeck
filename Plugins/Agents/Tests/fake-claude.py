@@ -19,7 +19,9 @@ limit, as the real one reports it: a `rate_limit_event` rejected, then an error 
 `fake-limited-wait` file there makes it meet a week's limit as claude 2.1.332 does in a program's
 session (measured 11-26): the limit said at once, then «retry in 6 h» again and again, and no result
 until an interrupt. A message with "[hang]" in it waits for an interrupt the same way, without a
-limit — a model call that takes long. One with "[think]" thinks first, `FAKE_CLAUDE_THINK` seconds (3),
+limit — a model call that takes long. One with "[notice-limit]" is answered, and then a turn of its own for a
+background task's notice meets a week's limit that way, the notice echoed only when interrupted; "[notice-retry]"
+the same with only the retries said, as after being attached again in the middle of such a turn. One with "[think]" thinks first, `FAKE_CLAUDE_THINK` seconds (3),
 as the real one does: no text, only its size every second. An interrupt's turn ends with the message echoed, «[Request
 interrupted by user]» and an error result of two turns; the messages that came meanwhile start the
 next turn, unless the interrupt cancelled them (`cancel_queued`).
@@ -335,13 +337,14 @@ def control_answer(message):
     out({"type": "control_response", "response": reply})
 
 
-def wait_for_interrupt(message, limit):
-    """A turn that goes nowhere until it is interrupted: at a week's limit, or a long model call."""
+def wait_for_interrupt(message, limit, said=True):
+    """A turn that goes nowhere until it is interrupted: at a week's limit, or a long model call. `said`: the limit
+    told at the start — not when attached again in the middle of such a turn, where only «retry in 6 h» comes."""
     out({"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-fake-1-0",
          "permissionMode": "default", "cwd": os.getcwd(), "claude_code_version": "2.1.332",
          "slash_commands": [], "capabilities": []})
     out({"type": "system", "subtype": "status", "status": "requesting", "session_id": SESSION})
-    if limit:
+    if limit and said:
         time.sleep(0.5)  # as long as the real one took to say it
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "rateLimitType": "seven_day",
              "resetsAt": int(time.time()) + 6 * 86400, "overageStatus": "rejected", "isUsingOverage": False},
@@ -653,6 +656,15 @@ while True:
             echo(notice)
             say("The background task ended.")
             wait_for_interrupt(notice, False)
+        if not NAMING and ("[notice-limit]" in text or "[notice-retry]" in text):
+            # A turn of its own for a background task's notice that meets the account's week limit (12-01): the limit
+            # said and «retry in 6 h» — or only the retries, as after being attached again in the middle — and the
+            # notice echoed only when interrupted, as the real one echoes a message at a limit.
+            time.sleep(0.3)
+            notice = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text":
+                      "<task-notification>\n<task-id>bfake</task-id>\n<status>completed</status>\n"
+                      "<summary>Monitor event: \"fake watcher\"</summary>\n</task-notification>"}]}}
+            wait_for_interrupt(notice, True, said="[notice-limit]" in text)
 # A CLI that does not go when its stdin closes — the real one with a task of its own still running (11-27).
 time.sleep(float(os.environ.get("FAKE_CLAUDE_LINGER", "0")))
 sys.exit(0)

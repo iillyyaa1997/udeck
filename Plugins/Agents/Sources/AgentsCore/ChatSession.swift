@@ -205,6 +205,14 @@ public final class ChatSession: Identifiable {
     public private(set) var lastSent: Sent?
     /// A limit the CLI said it refused this turn over.
     @ObservationIgnored private var refused: ClaudeRateLimit?
+    /// Whether the turn under way was begun by the CLI itself — for a
+    /// background task's notice — not by a message of ours: stopped at a
+    /// limit, nothing of the person's is sent again where it goes on (12-01).
+    public private(set) var turnByCLI = false
+    /// A wait this long before the CLI calls again after a 429 is the
+    /// account's limit, said or not: claude waits 6 h at a week's limit
+    /// (21 600 000 ms, measured 12-01), seconds when it is only throttled.
+    static let limitRetryMs = 10 * 60 * 1000.0
 
     /// Messages a stop cancelled before the agent took them — the person's
     /// Stop, or the account's limit: kept, oldest first, until they are sent
@@ -452,6 +460,7 @@ public final class ChatSession: Identifiable {
         } else {
             if !again { items.append(.user(id: id, text: text)) }
             lastSent = (text, payload, images)
+            turnByCLI = false
         }
         unconfirmed.append((told, waits ? id : nil))
         state = .working
@@ -678,6 +687,7 @@ public final class ChatSession: Identifiable {
                     if let task = Self.taskNotice(text) { items.append(.note(id: UUID(), text: "task:" + task)) }
                     if text.hasPrefix("<local-command-stdout>") { commandAnswered = true }
                 }
+                if state == .idle { turnByCLI = true }
                 state = .working
                 beginTurnClock()
             }
@@ -774,7 +784,11 @@ public final class ChatSession: Identifiable {
                 // claude 2.1.332 does not end a turn at a limit: it waits for
                 // the reset — hours, a week's — saying «retry» every 30 s, and
                 // the card said «Working» all along (measured 11-26). Stopped
-                // here, the turn goes on under another account, or later.
+                // here, the turn goes on under another account, or later. So
+                // does one the CLI began on its own for a background task's
+                // notice, which it says the limit in before any echo (12-01:
+                // three chats drawn ready for two hours, claude retrying in 6 h).
+                turnUnderWay()
                 stop(.limit)
             }
         case .system(let subtype, let raw) where subtype.hasPrefix("task_") || subtype == "background_tasks_changed":
@@ -794,12 +808,22 @@ public final class ChatSession: Identifiable {
             items.append(.note(id: UUID(), text: "compacted:\(contextTrack.compactions.count - 1)"))
             if state == .working { activity = .requesting }
             refreshContext()
-        case .system("api_retry", let raw) where state == .working:
-            // The call failed and the CLI tries again: said, not «working».
+        case .system("api_retry", let raw):
+            // The call failed and the CLI tries again: said, not «working» —
+            // in a turn it began on its own too.
+            turnUnderWay()
             retries += 1
-            let delay = raw["retry_delay_ms"]?.number.map { Date().addingTimeInterval($0 / 1000) }
+            let delayMs = raw["retry_delay_ms"]?.number
+            let delay = delayMs.map { Date().addingTimeInterval($0 / 1000) }
             activity = .retrying(status: raw["error_status"]?.int, error: raw["error"]?.string ?? "",
                                  attempt: raw["attempt"]?.int ?? retries, next: delay)
+            // Hours to wait after a 429 are the account's limit, said or not —
+            // attached again in the middle of such a turn, only «retry» comes.
+            if refused == nil, raw["error_status"]?.int == 429, let delayMs, delayMs >= Self.limitRetryMs {
+                refused = ClaudeRateLimit(["status": "rejected",
+                                           "resetsAt": .number(Date().addingTimeInterval(delayMs / 1000).timeIntervalSince1970)])
+                stop(.limit)
+            }
         case .system("thinking_tokens", let raw):
             // Thinking comes as empty deltas; its size comes here instead.
             tokens.thought(raw["estimated_tokens_delta"]?.int ?? 0)
@@ -896,6 +920,7 @@ public final class ChatSession: Identifiable {
     /// drawn ready all through a long turn after Agents restarted).
     private func turnUnderWay() {
         guard state == .idle, !isEnded else { return }
+        turnByCLI = true
         state = .working
         inTurn = true
         beginTurnClock()

@@ -183,6 +183,36 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    /// 12-01: three chats drawn ready for two hours while claude, woken by a
+    /// background task's notice, waited 6 h at a spent week — the limit said
+    /// before anything echoed, so the session never saw a turn to stop.
+    @Test("a turn claude began itself for a background task's notice meets a week's limit: it stops at once and goes on under a mirror, nothing of the person's sent again",
+          arguments: ["[notice-limit]", "[notice-retry]"])
+    func movesOnATurnOfItsOwn(_ mode: String) async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try Data().write(to: home.appendingPathComponent(".claude-solo/fake-limited"))
+        let app = app(home)
+        setenv("UDECK_SETTING_ACCOUNT_MODE", "\"spareMain\"", 1)
+        defer { unsetenv("UDECK_SETTING_ACCOUNT_MODE") }
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        #expect(claude.account.name == "pers2")
+        try await until("idle") { claude.state == .idle }
+        conversation.send(mode + " Look at the folder")
+        try await until("going on under pers3", timeout: .seconds(20)) {
+            for ask in claude.asks { claude.answer(ask, with: .allow) }
+            return claude.account.name == "pers3"
+        }
+        try await until("idle under pers3", timeout: .seconds(20)) { claude.state == .idle }
+        try await Task.sleep(for: .milliseconds(500))
+        let users = claude.items.compactMap { if case .user(_, let text) = $0 { text } else { nil } }
+        #expect(users == [mode + " Look at the folder"], "the person's message once: a turn claude began itself sends none again")
+        #expect(claude.state == .idle && claude.unsentMessages.isEmpty)
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a session continued from the history goes on under the account Auto picks, not the main one")
     func historyUnderAuto() async throws {
         let home = try home()
