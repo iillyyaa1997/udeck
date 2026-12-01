@@ -81,7 +81,8 @@ struct AgentsSignInTests {
         #expect(app.accounts.map(\.name).contains("second"))
 
         await app.refreshSignIns()
-        #expect(app.signIns["second"]?.wanted() == true)
+        let account = try #require(app.accounts.first { $0.name == "second" })
+        #expect(app.signInState(account)?.wanted() == true)
         app.render()
         func bar() -> JSONValue? {
             said.cards.last?["rows"]?.array?.compactMap { $0["bar"] }.first { $0["id"]?.string == "signin-second" }
@@ -98,7 +99,7 @@ struct AgentsSignInTests {
 
         // Pressed: claude auth login under the account, its address on the page.
         await app.handle(#"{"event":"press","id":"signin:second"}"#)
-        try await until("signed in again", timeout: .seconds(20)) { app.signingIn == nil && app.signIns["second"]?.wanted() == false }
+        try await until("signed in again", timeout: .seconds(20)) { app.signingIn == nil && app.signInState(account)?.wanted() == false }
         let log = try String(contentsOf: second.appendingPathComponent("fake-claude-log"), encoding: .utf8)
         #expect(log.contains(#"["--setting-sources", "project", "auth", "login", "--email", "second@example.com"]"#),
                 "without the person's hooks, its address on the page")

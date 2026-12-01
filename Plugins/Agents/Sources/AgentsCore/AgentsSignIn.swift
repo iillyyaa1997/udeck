@@ -61,13 +61,70 @@ extension AgentsApp {
     func refreshSignIns(now: Date = Date()) async {
         for account in accounts {
             guard signingIn?.account != account.name || signingIn?.running != true else { continue }
-            guard let status = await runClaude(Self.authStatus, under: account, seconds: 30),
-                  let read = SignIn.read(status.output) else { continue }
-            if signIns[account.name] != read { log.say("sign-in \(account.name): \(read.loggedIn ? "until \(read.expires.map { "\($0)" } ?? "?")" : "signed out")") }
-            signIns[account.name] = read
-            noticeSignIn(account, read, now: now)
+            // Each folder of the account: one signed in longer carries it (Q255).
+            for variant in account.variants {
+                guard let status = await runClaude(Self.authStatus, under: variant, seconds: 30),
+                      let read = SignIn.read(status.output) else { continue }
+                let key = signInKey(variant)
+                if signIns[key] != read {
+                    log.say("sign-in \(account.name) (\(variant.folder(home: home).lastPathComponent)): "
+                            + (read.loggedIn ? "until \(read.expires.map { "\($0)" } ?? "?")" : "signed out"))
+                }
+                signIns[key] = read
+            }
+            if let state = signInState(account) { noticeSignIn(account, state, now: now) }
         }
         render()
+    }
+
+    /// Where a folder's sign-in is kept here: by the folder.
+    func signInKey(_ variant: ChatAccount) -> String { variant.folder(home: home).path }
+
+    /// The account's sign-in: of its folders, the one signed in longest — or,
+    /// none signed in, its own folder's.
+    func signInState(_ account: ChatAccount) -> SignIn? {
+        let states = account.variants.compactMap { signIns[signInKey($0)] }
+        let signedIn = states.filter(\.loggedIn).max { ($0.expires ?? .distantFuture) < ($1.expires ?? .distantFuture) }
+        return signedIn ?? states.first
+    }
+
+    /// The folder of `account` a session runs from (Q255): its own while its
+    /// sign-in holds, else another of the account's that shares its sessions
+    /// and is signed in longer.
+    func runnable(_ account: ChatAccount, now: Date = Date()) -> ChatAccount {
+        let full = accounts.first { $0.name == account.name } ?? account
+        let variants = full.variants
+        guard let own = variants.first else { return account }
+        if let state = signIns[signInKey(own)], !state.wanted(now: now) { return own }
+        let better = variants.dropFirst().filter { variant in
+            guard let state = signIns[signInKey(variant)], state.loggedIn, !state.wanted(now: now) else { return false }
+            return sharesSessions(variant, own)
+        }.max { (signIns[signInKey($0)]?.expires ?? .distantPast) < (signIns[signInKey($1)]?.expires ?? .distantPast) }
+        return better ?? own
+    }
+
+    /// Makes every other folder of an account a mirror of the main one,
+    /// losing nothing (Q255): the plugin's process does it at its start —
+    /// not a folder a session runs from now.
+    public func mergeAccounts() {
+        let main = home.appendingPathComponent(".claude", isDirectory: true)
+        for account in accounts {
+            for folder in account.alternates where AccountMerge.needed(folder, main: main) {
+                let label = folder.lastPathComponent.replacingOccurrences(of: ".claude-", with: "")
+                if conversations.contains(where: { $0.claude?.account.configDir == folder && !($0.claude?.isEnded ?? true) }) {
+                    log.say("merge \(label) into \(account.name): a session runs from it, later")
+                    continue
+                }
+                do {
+                    let done = try AccountMerge.adopt(folder, main: main, label: label)
+                    log.say("merge \(label) into \(account.name): \(done.copied) files copied into the shared sessions"
+                            + " (\(done.beside) beside one of the same name); kept whole, renamed .before-merge-…: "
+                            + (done.kept.isEmpty ? "-" : done.kept.joined(separator: ", ")) + "; the rest linked")
+                } catch {
+                    log.say("merge \(label) into \(account.name) failed: \(error)")
+                }
+            }
+        }
     }
 
     /// An hour before an account's sign-in ends — or once it has — a
@@ -99,10 +156,12 @@ extension AgentsApp {
     /// the page already, the browser opened by the CLI; the person
     /// authorizes, the status is asked again.
     func signIn(_ name: String) {
-        guard let account = accounts.first(where: { $0.name == name }), signingIn?.running != true else { return }
+        guard let full = accounts.first(where: { $0.name == name }), signingIn?.running != true else { return }
+        // The account's own folder: the one whose sessions are the shared ones.
+        let account = full.variants[0]
         signingIn = SigningIn(account: name, running: true, failed: nil)
         render()
-        let email = signIns[name]?.email
+        let email = signIns[signInKey(account)]?.email ?? signInState(full)?.email
         Task {
             // Without the person's settings: their hooks would run for a
             // sign-in too (SessionEnd, 12-01). The CLI listens on 127.0.0.1
@@ -114,9 +173,9 @@ extension AgentsApp {
             let succeeded = done?.status == 0
             if let status = await runClaude(Self.authStatus, under: account, seconds: 30),
                let read = SignIn.read(status.output) {
-                signIns[name] = read
+                signIns[signInKey(account)] = read
             }
-            let renewed = succeeded && signIns[name]?.wanted() == false
+            let renewed = succeeded && signIns[signInKey(account)]?.wanted() == false
             log.say("sign-in \(name): login \(succeeded ? "ended" : "failed"), \(renewed ? "renewed" : "still wanted")")
             if renewed {
                 signingIn = nil
@@ -161,7 +220,7 @@ extension AgentsCard {
     /// снова» — or what the sign-in under way is waiting for.
     static func signInRows(_ app: AgentsApp, now: Date = Date()) -> [JSONValue] {
         app.accounts.compactMap { account -> JSONValue? in
-            guard let signIn = app.signIns[account.name] else { return nil }
+            guard let signIn = app.signInState(account) else { return nil }
             let name = accountName(account, app)
             let mine = app.signingIn?.account == account.name ? app.signingIn : nil
             if mine?.running == true {

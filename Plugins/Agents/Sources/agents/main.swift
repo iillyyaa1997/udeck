@@ -27,6 +27,8 @@ func run() async {
         FileHandle.standardOutput.write(Data((line + "\n").utf8))
     }
     app.keeperExecutable = Bundle.main.executableURL?.resolvingSymlinksInPath()
+    // Folders of one account made one, losing nothing (Q255).
+    app.mergeAccounts()
     app.startMCP()
     // Every account's sign-in, every hour (Q254) — by the plugin, not by the
     // tests' apps, which would start a run of `claude` each.

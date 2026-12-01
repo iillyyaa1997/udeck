@@ -9,11 +9,21 @@ public struct ChatAccount: Sendable, Equatable, Hashable, Identifiable {
     public let name: String
     /// Nil for the main account: the CLI's default, no variable set.
     public let configDir: URL?
+    /// Other folders signed in to the same Anthropic account (Q255 «3»): one
+    /// account, not two, run from whichever folder's sign-in lasts longest.
+    public var alternates: [URL] = []
     public var id: String { name }
 
-    public init(name: String, configDir: URL?) {
+    public init(name: String, configDir: URL?, alternates: [URL] = []) {
         self.name = name
         self.configDir = configDir
+        self.alternates = alternates
+    }
+
+    /// The account and each folder of it, as accounts to run from: its own
+    /// folder first.
+    public var variants: [ChatAccount] {
+        [ChatAccount(name: name, configDir: configDir)] + alternates.map { ChatAccount(name: name, configDir: $0) }
     }
 
     /// The folder the account's config lives in.
@@ -27,14 +37,59 @@ public struct ChatAccount: Sendable, Equatable, Hashable, Identifiable {
     /// any run of the CLI with that folder: `~/.claude-pers` of 11-27, never
     /// signed in, was an account «pers» whose sign-in had «ended» (12-01).
     public static func discover(home: URL, mainName: String = "main") -> [ChatAccount] {
-        var accounts = [ChatAccount(name: mainName, configDir: nil)]
+        let mainProjects = home.appendingPathComponent(".claude/projects", isDirectory: true)
+        let mainIdentity = identity(of: home.appendingPathComponent(".claude.json"))
+        // Folders signed in to one Anthropic account are one account (Q255),
+        // in the order they are found.
+        var groups: [(identity: String?, folders: [URL])] = []
         let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
+        var mainAlternates: [URL] = []
         for name in names.sorted() where name.hasPrefix(".claude-") {
             let folder = home.appendingPathComponent(name, isDirectory: true)
             guard signedIn(folder) else { continue }
-            accounts.append(ChatAccount(name: String(name.dropFirst(".claude-".count)), configDir: folder))
+            let found = identity(of: folder.appendingPathComponent(".claude.json"))
+            if let found, found == mainIdentity {
+                mainAlternates.append(folder)
+            } else if let found, let index = groups.firstIndex(where: { $0.identity == found }) {
+                groups[index].folders.append(folder)
+            } else {
+                groups.append((found, [folder]))
+            }
+        }
+        var accounts = [ChatAccount(name: mainName, configDir: nil, alternates: mainAlternates)]
+        for group in groups {
+            // The one that leads: sharing the main folder's sessions, and not
+            // one merged into it (`projects.before-merge-…` beside its link).
+            let lead = group.folders.max { leadScore($0, mainProjects) < leadScore($1, mainProjects) } ?? group.folders[0]
+            accounts.append(ChatAccount(name: String(lead.lastPathComponent.dropFirst(".claude-".count)), configDir: lead,
+                                        alternates: group.folders.filter { $0 != lead }))
         }
         return accounts
+    }
+
+    /// How fit a folder is to lead its account: 2 for sharing the main
+    /// sessions, 1 for not having been merged into them; the first found wins
+    /// a tie (`max` keeps the first of equals).
+    static func leadScore(_ folder: URL, _ mainProjects: URL) -> Int {
+        let merged = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .contains { $0.hasPrefix("projects.before-merge-") }
+        return (shares(folder, mainProjects) ? 2 : 0) + (merged ? 0 : 1)
+    }
+
+    /// Which Anthropic account a `.claude.json` is signed in to: its account
+    /// and organization, as the CLI wrote them at the sign-in.
+    static func identity(of file: URL) -> String? {
+        guard let data = try? Data(contentsOf: file),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let account = object["oauthAccount"] as? [String: Any],
+              let uuid = account["accountUuid"] as? String, !uuid.isEmpty else { return nil }
+        return uuid + "|" + (account["organizationUuid"] as? String ?? "")
+    }
+
+    /// Whether `folder`'s sessions are the main folder's.
+    static func shares(_ folder: URL, _ mainProjects: URL) -> Bool {
+        folder.appendingPathComponent("projects", isDirectory: true).resolvingSymlinksInPath().standardizedFileURL.path
+            == mainProjects.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// Whether a config folder was ever signed in: its `.claude.json` names

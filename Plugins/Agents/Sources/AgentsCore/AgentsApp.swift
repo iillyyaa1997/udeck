@@ -887,6 +887,12 @@ public final class AgentsApp {
     }
 
     func startClaude(_ session: ChatSession, resume: String?) async {
+        // From the folder of its account whose sign-in holds (Q255).
+        let runAs = runnable(session.account)
+        if runAs.configDir != session.account.configDir {
+            log.say("claude \(resume ?? "new"): runs from \(runAs.folder(home: home).lastPathComponent), its account's sign-in there holds")
+            session.account = runAs
+        }
         let environment = session.account.environment(from: await environment())
         guard let (executable, prefix) = program("claude", setting: "UDECK_SETTING_CLAUDE", path: environment["PATH"] ?? "") else {
             session.fail(t("claude не найден в PATH вашей оболочки", "claude was not found in your shell's PATH"))
