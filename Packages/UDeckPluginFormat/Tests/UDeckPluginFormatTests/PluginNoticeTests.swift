@@ -25,6 +25,28 @@ struct PluginNoticeTests {
         #expect(ResidentMessage(line: #"{"unnotify":{"id":"c-1"}}"#) == .unnotify(id: "c-1"))
     }
 
+    @Test("a notice's own sound is read; one uDeck cannot read is no sound, never the notice lost")
+    func sound() {
+        let line = #"{"notify":{"id":"c-1","title":"Done","body":"ok","sound":{"mode":"major","root":"D4","motif":[1,5],"timbre":"felt","tempo":96,"state":"waiting"}}}"#
+        guard case .notify(let notice) = ResidentMessage(line: line) else {
+            Issue.record("not a notice")
+            return
+        }
+        #expect(notice.sound == NoticeSound(mode: "major", root: "D4", motif: [1, 5], timbre: "felt", tempo: 96, state: .waiting))
+        for odd in [#""sound":"ding""#, #""sound":[1,2]"#, #""sound":null"#, #""sound":7"#] {
+            guard case .notify(let kept) = ResidentMessage(line: #"{"notify":{"id":"c-1","title":"Done","body":"ok","# + odd + "}}") else {
+                Issue.record("\(odd): the notice was lost")
+                continue
+            }
+            #expect(kept == PluginNotice(id: "c-1", title: "Done", body: "ok"), "\(odd): a notice with macOS's sound")
+        }
+        guard case .notify(let plain) = ResidentMessage(line: #"{"notify":{"id":"c-1","title":"Done","body":"ok"}}"#) else {
+            Issue.record("not a notice")
+            return
+        }
+        #expect(plain.sound == nil, "none: macOS's sound, as before")
+    }
+
     @Test("at most three buttons, each with an id and a text of its own; long words cut")
     func limits() {
         let many = (0..<5).map { PluginNotice.Action(id: "a\($0)", text: "Button \($0)") }

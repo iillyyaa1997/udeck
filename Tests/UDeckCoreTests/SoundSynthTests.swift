@@ -74,4 +74,42 @@ struct SoundSynthTests {
             #expect(rendered == SoundSynth.render(sound), "the same sound every time")
         }
     }
+
+    @Test("written as the generator wrote its files: WAV, 16 bits, stereo, 44.1 kHz")
+    func wave() throws {
+        let heard = Self.heard[0]
+        let sound = SoundSynth.render(heard.sound)
+        let wave = sound.wave
+        func text(_ at: Int) -> String { String(decoding: wave[at ..< at + 4], as: UTF8.self) }
+        func number<T: FixedWidthInteger>(_ at: Int, _: T.Type) -> T {
+            wave[at ..< at + MemoryLayout<T>.size].enumerated().reduce(T(0)) { $0 | T($1.element) << (8 * $1.offset) }
+        }
+        #expect(text(0) == "RIFF" && text(8) == "WAVE" && text(12) == "fmt " && text(36) == "data")
+        #expect(number(4, UInt32.self) == UInt32(wave.count - 8))
+        #expect(number(20, UInt16.self) == 1 && number(22, UInt16.self) == 2, "PCM, two channels")
+        #expect(number(24, UInt32.self) == 44_100 && number(34, UInt16.self) == 16)
+        #expect(number(40, UInt32.self) == UInt32(heard.frames * 4) && wave.count == 44 + heard.frames * 4)
+        for (point, at) in heard.at.enumerated() {
+            let left = Int(Int16(bitPattern: number(44 + at * 4, UInt16.self)))
+            let right = Int(Int16(bitPattern: number(46 + at * 4, UInt16.self)))
+            #expect(abs(left - heard.left[point]) <= 1 && abs(right - heard.right[point]) <= 1, "at \(at)")
+        }
+    }
+
+    @Test("a sound is rendered once and kept; the one used longest ago goes first")
+    func kept() async {
+        let sounds = RenderedSounds(limit: 2)
+        let (a, b, c) = (Self.heard[0].sound, Self.heard[1].sound, Self.heard[2].sound)
+        let first = await sounds.wave(a)
+        #expect(await sounds.wave(a) == first)
+        #expect(await sounds.renders == 1, "the second time from what was kept")
+        _ = await sounds.wave(b)
+        _ = await sounds.wave(a)
+        _ = await sounds.wave(c)
+        #expect(await sounds.renders == 3)
+        _ = await sounds.wave(a)
+        #expect(await sounds.renders == 3, "a was used after b: b went, a stayed")
+        _ = await sounds.wave(b)
+        #expect(await sounds.renders == 4)
+    }
 }

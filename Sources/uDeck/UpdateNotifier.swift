@@ -52,15 +52,21 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
     private var pluginCategoryOrder: [String] = []
     static let pluginCategoryLimit = 32
 
+    /// Plugins' own sounds, which uDeck plays itself.
+    private let noticeSounds = NoticeSoundPlayer()
+
     /// A notification a resident plugin asked for; a newer one with the same
     /// id replaces it. Its buttons and its field, if it has them, come as a
     /// category of its own. Through the current API, which a signed uDeck has.
+    /// One with a sound of its own goes to macOS silent, and uDeck plays the
+    /// sound — unless the person turned the sounds of uDeck's notifications
+    /// off in System Settings.
     func postPluginNotice(plugin: String, notice: PluginNotice) {
         guard bundled else { return }
         let content = UNMutableNotificationContent()
         content.title = notice.title
         content.body = String(notice.body.prefix(240))
-        content.sound = .default
+        content.sound = notice.sound == nil ? .default : nil
         content.threadIdentifier = plugin
         if notice.answers {
             let category = pluginCategory(for: notice)
@@ -77,6 +83,7 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
         let identifier = Self.pluginPrefix + plugin + "\u{1F}" + notice.id
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         let center = center
+        let sounds = noticeSounds
         Task { @MainActor in
             do {
                 guard try await center.requestAuthorization(options: [.alert, .sound]) else { return }
@@ -84,6 +91,9 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
                 // that names it is.
                 _ = await center.notificationCategories()
                 try await center.add(request)
+                if let sound = notice.sound, await center.notificationSettings().soundSetting == .enabled {
+                    sounds.play(sound)
+                }
             } catch {
                 DeckLog.updates.notice("plugin notice not sent: \(error.localizedDescription, privacy: .public)")
             }

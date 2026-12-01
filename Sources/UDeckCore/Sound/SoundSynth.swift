@@ -25,6 +25,36 @@ public enum SoundSynth {
         public var left: [Double]
         public var right: [Double]
         public var seconds: Double { Double(left.count) / SoundSynth.rate }
+
+        /// A sample as the generator wrote it: 16 bits, ±32767.
+        static func pcm(_ value: Double) -> Int16 {
+            value.isFinite ? Int16(max(-32767, min(32767, (value * 32767).rounded()))) : 0
+        }
+
+        /// The sound as the generator wrote it to a file: WAV, 16-bit PCM,
+        /// stereo, 44.1 kHz.
+        public var wave: Data {
+            let frames = min(left.count, right.count)
+            var out = Data(capacity: 44 + frames * 4)
+            func put<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { out.append(contentsOf: $0) } }
+            out.append(contentsOf: Array("RIFF".utf8))
+            put(UInt32(36 + frames * 4))
+            out.append(contentsOf: Array("WAVEfmt ".utf8))
+            put(UInt32(16))
+            put(UInt16(1)) // PCM
+            put(UInt16(2))
+            put(UInt32(SoundSynth.sampleRate))
+            put(UInt32(SoundSynth.sampleRate * 4))
+            put(UInt16(4))
+            put(UInt16(16))
+            out.append(contentsOf: Array("data".utf8))
+            put(UInt32(frames * 4))
+            for i in 0..<frames {
+                put(Self.pcm(left[i]))
+                put(Self.pcm(right[i]))
+            }
+            return out
+        }
     }
 
     // MARK: - Pitch

@@ -42,6 +42,20 @@ public enum ResidentMessage: Equatable, Sendable {
             var body: String?
             var actions: [PluginNotice.Action]?
             var reply: PluginNotice.Reply?
+            var sound: NoticeSound?
+
+            enum CodingKeys: String, CodingKey { case id, title, body, actions, reply, sound }
+
+            init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                id = try c.decode(String.self, forKey: .id)
+                title = try c.decodeIfPresent(String.self, forKey: .title)
+                body = try c.decodeIfPresent(String.self, forKey: .body)
+                actions = try c.decodeIfPresent([PluginNotice.Action].self, forKey: .actions)
+                reply = try c.decodeIfPresent(PluginNotice.Reply.self, forKey: .reply)
+                // A sound uDeck cannot read is no sound: the notice is kept.
+                sound = (try? c.decodeIfPresent(NoticeSound.self, forKey: .sound)) ?? nil
+            }
         }
         struct Unnotify: Decodable { var id: String }
         struct Pick: Decodable { var id: String; var prompt: String? }
@@ -70,7 +84,7 @@ public enum ResidentMessage: Equatable, Sendable {
                                          name: envelope.name.flatMap { $0.count <= Self.nameLimit ? $0 : nil }))
         } else if let notify = envelope.notify {
             self = .notify(PluginNotice(id: notify.id, title: notify.title ?? "", body: notify.body ?? "",
-                                        actions: notify.actions ?? [], reply: notify.reply))
+                                        actions: notify.actions ?? [], reply: notify.reply, sound: notify.sound))
         } else if let unnotify = envelope.unnotify {
             self = .unnotify(id: unnotify.id)
         } else if let pick = envelope.pick {
@@ -86,7 +100,8 @@ public enum ResidentMessage: Equatable, Sendable {
 }
 
 /// A notification a resident plugin asks for: macOS draws it, with up to
-/// three buttons and a field to write a reply in (uDeck 0.9.9 and later).
+/// three buttons and a field to write a reply in (uDeck 0.9.9 and later), and
+/// a sound of its own that uDeck synthesizes (the release after 0.9.39).
 /// What the person pressed or wrote comes back as a `notification` event —
 /// without the panel opening: an answer, given where it was asked.
 public struct PluginNotice: Equatable, Sendable {
@@ -123,10 +138,13 @@ public struct PluginNotice: Equatable, Sendable {
     public var body: String
     public var actions: [Action]
     public var reply: Reply?
+    /// Its own sound, played instead of macOS's; none: macOS's.
+    public var sound: NoticeSound?
 
     /// The notice as uDeck holds it: at most three buttons, each with an id
     /// and a text of its own; anything too long cut or left out.
-    public init(id: String, title: String, body: String, actions: [Action] = [], reply: Reply? = nil) {
+    public init(id: String, title: String, body: String, actions: [Action] = [], reply: Reply? = nil,
+                sound: NoticeSound? = nil) {
         func cut(_ text: String) -> String { String(text.prefix(Self.textLimit)) }
         self.id = id
         self.title = title
@@ -136,6 +154,7 @@ public struct PluginNotice: Equatable, Sendable {
             !action.id.isEmpty && action.id.count <= Self.idLimit && !action.text.isEmpty && seen.insert(action.id).inserted
         }.prefix(Self.actionLimit)).map { Action(id: $0.id, text: cut($0.text)) }
         self.reply = reply.flatMap { $0.button.isEmpty ? nil : Reply(button: cut($0.button), placeholder: $0.placeholder.map(cut)) }
+        self.sound = sound
     }
 
     /// Whether it carries anything to press or write in.

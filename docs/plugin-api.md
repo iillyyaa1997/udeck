@@ -266,6 +266,8 @@ What the plugin prints:
 {"notify": {"id": "s-41", "title": "Waiting for you", "body": "Wants to run make",
             "actions": [{"id": "allow:r7", "text": "Allow"}, {"id": "deny:r7", "text": "Deny"}],
             "reply": {"button": "Reply", "placeholder": "Message"}}}
+{"notify": {"id": "s-41", "title": "Done", "body": "The tests pass",
+            "sound": {"mode": "major", "root": "D4", "motif": [1, 5], "timbre": "felt", "tempo": 96, "state": "done"}}}
 {"unnotify": {"id": "s-41"}}
 {"card": { … }, "view": "4F2A…", "keep": "s-41", "name": "Fix the badge"}
 {"show": {"view": "4F2A…"}}
@@ -280,7 +282,22 @@ What the plugin prints:
   it and what it says while empty (uDeck 0.9.9 and later). macOS draws them:
   on a banner they show when the pointer is over it. A button pressed or a
   reply sent comes as a `notification` event with `action` or `text`, and
-  nothing opens: an answer, given where it was asked.
+  nothing opens: an answer, given where it was asked. It may carry a sound of
+  its own, `sound` (the uDeck release after 0.9.39): a short motif uDeck
+  synthesizes and plays instead of macOS's sound — the same motif for the same
+  thing, so that a person learns whose it is. `mode` is one of `major_pent`,
+  `minor_pent`, `major`, `lydian`, `dorian`, `mixolydian` and `minor`; `root`
+  the tonic, `F4`, `Bb4` or `C#5`, of octaves 2 to 6; `motif` two to four steps
+  of the mode, 1 being the tonic, one past the mode the octave above, 0 and
+  below under the tonic; `rhythm`, optional, each step's length in beats;
+  `timbre` one of `marimba`, `kalimba`, `felt`, `musicbox`, `softsynth` and
+  `pluck`; `tempo` beats a minute, 60 to 240; and `state` how it ends — `done`
+  settles on the tonic below, `waiting` leaps up and knocks twice, a little
+  louder. A value uDeck cannot use is brought into range or replaced; a
+  `sound` it cannot read at all leaves macOS's sound, never the notice. uDeck
+  plays none when the person turned the sounds of its notifications off in
+  System Settings; a uDeck before it ignores the field, and macOS plays its
+  own.
 * `unnotify` — the notification `id` is not wanted any more, answered on the
   card: it leaves Notification Centre, its buttons with it.
 * `pick` — ask for a folder; the answer comes as a `folder` event.
