@@ -18,6 +18,8 @@ enum AgentsCard {
         if app.size.rows <= 2 {
             rows += tiny(app)
         } else {
+            // An account whose sign-in ends soon, with «Войти снова» (Q254).
+            rows += signInRows(app)
             rows += body(app)
         }
         var card: [String: JSONValue] = ["title": "Agents", "state": .string(waiting > 0 ? "warn" : "ok"),

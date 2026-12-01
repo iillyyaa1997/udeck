@@ -52,6 +52,34 @@ if os.path.exists(LOG):
     with open(LOG, "a") as log:
         log.write(json.dumps(args) + "\n")
 CONFIG = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+
+# `auth status --json` and `auth login` (Q254, the sign-in Agents renews): the status is what `fake-auth.json` in
+# the account's folder says, signed in until 2099 without it; a login moves the end thirty days on and is logged.
+AUTH_COMMAND = args[args.index("auth") + 1] if "auth" in args and args.index("auth") + 1 < len(args) else None
+if AUTH_COMMAND == "status":
+    AUTH = os.path.join(CONFIG, "fake-auth.json")
+    status = {"loggedIn": True, "authMethod": "claude.ai", "loginExpiresAt": "2099-01-01T00:00:00.000Z",
+              "email": "me@example.com"}
+    if os.path.exists(AUTH):
+        with open(AUTH) as kept:
+            status.update(json.load(kept))
+    print(json.dumps(status, indent=2))
+    sys.exit(0)
+if AUTH_COMMAND == "login":
+    AUTH = os.path.join(CONFIG, "fake-auth.json")
+    status = {}
+    if os.path.exists(AUTH):
+        with open(AUTH) as kept:
+            status = json.load(kept)
+    if os.path.exists(os.path.join(CONFIG, "fake-login-fails")):
+        print("Login failed: the page was closed")
+        sys.exit(1)
+    status["loggedIn"] = True
+    status["loginExpiresAt"] = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 30 * 86400))
+    with open(AUTH, "w") as kept:
+        json.dump(status, kept)
+    print("Login successful.")
+    sys.exit(0)
 waiting = []  # lines read while waiting for a particular answer, handled afterwards
 counter = {"turn": 0}
 # What it says, in the language of the message it answers — as the real one does.

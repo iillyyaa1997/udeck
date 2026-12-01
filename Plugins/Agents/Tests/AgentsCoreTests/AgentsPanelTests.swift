@@ -34,7 +34,8 @@ struct AgentsPanelTests {
     func runs(_ log: URL) -> [[String]] {
         ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n")
             .compactMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) }
-            .filter { !$0.contains("--no-session-persistence") }
+            // Not the runs that name a chat or ask an account (`--no-session-persistence`, `auth status`).
+            .filter { !$0.contains("--no-session-persistence") && !$0.contains("auth") }
     }
 
     @Test("one picker under the field: the model and the effort in words, a panel of model, effort and Chrome; a pin puts one beside it")

@@ -46,6 +46,13 @@ public final class AgentsApp {
     public var keeperExecutable: URL?
     /// Where uDeck's MCP servers ask this Agents (Q253).
     var mcpListener: UDeckMCPListener?
+    /// Every account's sign-in as last asked, by account (Q254).
+    var signIns: [String: SignIn] = [:]
+    /// The sign-in under way, or the last one that failed.
+    var signingIn: SigningIn?
+    var signInLoop: Task<Void, Never>?
+    /// The end each account's sign-in was last told for in a notification.
+    var signInNotified: [String: Date?] = [:]
     /// Whether `claude` runs under a keeper (setting `keep_sessions`, on until
     /// switched off).
     var keepSessionsEnabled: Bool { keeperExecutable != nil && settings.bool("keep_sessions", true) }
@@ -211,6 +218,7 @@ public final class AgentsApp {
                 // the place for the first time: the card is written again.
                 lastCards[here] = nil
                 watchLimits()
+                watchSignIns()
                 watchSleep()
                 refreshHistory()
                 if knownModels[.codex] == nil || codexHistory.isEmpty { Task { await learnCodex() } }
@@ -567,6 +575,7 @@ public final class AgentsApp {
         if id == "side:new" { select("new:claude"); return }
         if id == "side:history" { select("history"); render(); return }
         if id.hasPrefix("side:") { pressSide(id); return }
+        if id.hasPrefix("signin:") { signIn(String(id.dropFirst("signin:".count))); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }
         if id == "waiting:all" { selected?.current.sendNow(together: true); return }
@@ -824,6 +833,19 @@ public final class AgentsApp {
         if let reply { notice["reply"] = reply }
         if actions.isEmpty { notifiedWaiting.remove(id) } else { notifiedWaiting.insert(id) }
         send(["notify": .object(notice)])
+    }
+
+    /// A notification of no conversation — an account's sign-in: its
+    /// buttons come back as `press`, and nothing withdraws it but `unnotifyApart`.
+    func notifyApart(_ id: UUID, title: String, body: String, actions: [JSONValue]) {
+        var notice: [String: JSONValue] = ["id": .string(id.uuidString), "title": .string(title),
+                                           "body": .string(String(body.prefix(240)))]
+        if !actions.isEmpty { notice["actions"] = .array(actions) }
+        send(["notify": .object(notice)])
+    }
+
+    func unnotifyApart(_ id: UUID) {
+        send(["unnotify": ["id": .string(id.uuidString)]])
     }
 
     /// The notification of `id` is not wanted any more.
