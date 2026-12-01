@@ -124,6 +124,37 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("going on under a mirror after a limit with tasks that stopped: the person's message is sent again, the note of the tasks once")
+    func movesOnKeepingTheMessage() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["pers2", "solo"] { try Data().write(to: home.appendingPathComponent(".claude-\(name)/fake-limited")) }
+        let said = Said()
+        let app = app(home, said: said)
+        setenv("UDECK_SETTING_ACCOUNT_MODE", "\"spareMain\"", 1)
+        defer { unsetenv("UDECK_SETTING_ACCOUNT_MODE") }
+        // A background task it ran, kept: started again, it is told of it.
+        app.liveTasks.set([BackgroundTask(id: "bt1", kind: "local_bash", description: "Wait for CI", toolUseID: nil,
+                                          startedAt: Date().addingTimeInterval(-60), summary: nil)],
+                          for: "fake-session-0001", home: home)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.send("Look at the folder")
+        try await until("going on under pers3") { claude.account.name == "pers3" && !claude.asks.isEmpty }
+        // 12-01: the note went twice and the person's message not at all.
+        try await until("the person's message sent again") { claude.lastSent?.text == "Look at the folder" }
+        let notes = claude.items.filter { item in
+            if case .user(_, let text) = item { text.hasPrefix("This session was started again") || text.hasPrefix("Эту сессию перезапустили") } else { false }
+        }
+        #expect(notes.count == 1, "the note of the stopped tasks once")
+        let users = claude.items.filter { if case .user(_, "Look at the folder") = $0 { true } else { false } }
+        #expect(users.count == 1, "not shown twice")
+        for ask in claude.asks { claude.answer(ask, with: .allow) }
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a week's limit met as claude 2.1.332 meets it — waiting for hours: the turn stops at once and goes on under a mirror, with what waited behind it")
     func movesOnAWeekLimit() async throws {
         let home = try home()

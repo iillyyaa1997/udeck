@@ -70,12 +70,15 @@ extension AgentsApp {
     func reachedTheLimit(_ conversation: Conversation, _ session: ChatSession, resets: Date?) {
         let now = Date()
         let from = session.account
+        // The message the turn stopped at, taken now: starting again, the
+        // session sends a note of its stopped tasks first (12-01).
+        let stopped = session.lastSent
         let until = resets ?? limits[from.name]?.fiveHour?.resetsAt ?? now.addingTimeInterval(3600)
         limits[from.name, default: AccountLimits()].limitedUntil = until
         if autoAccount, let target = autoPick(excluding: [from.name], sharingWith: from, now: now)?.account {
             session.account = target
             restartClaude(conversation, saying: "limit-move:\(from.name)|\(target.name)|\(Int(until.timeIntervalSince1970))") {
-                session.sendAgainAfterLimit()
+                session.sendAgainAfterLimit(stopped)
             }
             refreshOtherLimits()
             return
@@ -96,10 +99,10 @@ extension AgentsApp {
             let target = autoAccount ? (autoPick(sharingWith: session.account)?.account ?? session.account) : session.account
             if target != session.account {
                 session.account = target
-                restartClaude(conversation, saying: "account:" + target.name) { session.sendAgain() }
+                restartClaude(conversation, saying: "account:" + target.name) { session.sendAgain(stopped) }
             } else {
                 limits[target.name]?.limitedUntil = nil
-                session.sendAgain()
+                session.sendAgain(stopped)
             }
             render()
         }

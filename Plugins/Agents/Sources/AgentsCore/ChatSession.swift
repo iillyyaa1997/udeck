@@ -198,9 +198,11 @@ public final class ChatSession: Identifiable {
     /// Told when a turn stopped at the account's limit, with when it resets
     /// if the CLI said: the message it stopped at is `lastSent`.
     @ObservationIgnored public var onLimit: ((Date?) -> Void)?
+    /// A message as sent: as shown, as told, and its pictures.
+    public typealias Sent = (text: String, payload: String?, images: [(mediaType: String, base64: String)])
     /// The last message sent, as shown and as told: what to send again
     /// where the session goes on after a limit.
-    public private(set) var lastSent: (text: String, payload: String?, images: [(mediaType: String, base64: String)])?
+    public private(set) var lastSent: Sent?
     /// A limit the CLI said it refused this turn over.
     @ObservationIgnored private var refused: ClaudeRateLimit?
 
@@ -416,8 +418,16 @@ public final class ChatSession: Identifiable {
     /// The message a turn stopped at, sent again where the session goes on —
     /// already in the feed, so not put there twice.
     public func sendAgain() {
-        guard let lastSent else { return }
-        send(lastSent.text, payload: lastSent.payload, images: lastSent.images, files: [], again: true)
+        sendAgain(lastSent)
+    }
+
+    /// `message` sent again — the one a turn stopped at, taken before the
+    /// session started again: what it sends as it starts (the note of its
+    /// stopped tasks) is not it (12-01: the note went twice, the person's
+    /// message not at all).
+    public func sendAgain(_ message: Sent?) {
+        guard let message else { return }
+        send(message.text, payload: message.payload, images: message.images, files: [], again: true)
     }
 
     private func send(_ text: String, payload: String?, images: [(mediaType: String, base64: String)],
@@ -541,8 +551,8 @@ public final class ChatSession: Identifiable {
 
     /// Where the session goes on after a limit: the message it stopped at
     /// again, then those that waited behind it, in order.
-    public func sendAgainAfterLimit() {
-        sendAgain()
+    public func sendAgainAfterLimit(_ stopped: Sent?) {
+        sendAgain(stopped)
         let held = heldAtLimit
         heldAtLimit.removeAll()
         resend(held)
