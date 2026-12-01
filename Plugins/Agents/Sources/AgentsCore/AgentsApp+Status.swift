@@ -86,18 +86,28 @@ extension AgentsCard {
     }
 
     /// The step after the model's line, grey in variant A: the tool it runs
-    /// or prepares — not `status` itself.
-    static func statusTail(_ activity: AgentActivity) -> String? {
+    /// or prepares — not one of uDeck's own server: Claude names those
+    /// `mcp__udeck__…`, Codex by the tool alone, its server in the step's
+    /// summary (`CodexSession.tool`).
+    static func statusTail(_ activity: AgentActivity, steps: [FeedItem]) -> String? {
+        let name: String
         switch activity {
-        case .tool(let name), .preparing(let name): name.hasPrefix("mcp__udeck__") ? nil : name
-        default: nil
+        case .tool(let tool), .preparing(let tool): name = tool
+        default: return nil
         }
+        if name.hasPrefix("mcp__udeck__") { return nil }
+        for item in steps.reversed() {
+            guard case .tool(_, let step, let summary, let result) = item, result == nil, step == name else { continue }
+            if summary == "udeck" { return nil }
+            break
+        }
+        return name
     }
 
     /// «✦ собираю 0.9.40 · Bash»: the model's line and its step, when it said one.
     static func modelLine(_ conversation: Conversation, _ app: AgentsApp, now: Date = Date()) -> String? {
         guard let activity = conversation.current.activity, statusStands(for: activity),
               let said = app.shownStatus(conversation, now: now) else { return nil }
-        return "✦ " + said + (statusTail(activity).map { " · " + $0 } ?? "")
+        return "✦ " + said + (statusTail(activity, steps: conversation.current.items).map { " · " + $0 } ?? "")
     }
 }

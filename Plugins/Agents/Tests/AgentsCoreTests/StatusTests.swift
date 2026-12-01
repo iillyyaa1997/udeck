@@ -20,6 +20,22 @@ struct StatusTests {
         #expect(ModelStatus.line("   ").isEmpty)
     }
 
+    @Test("the step after the line: the tool run or prepared, not one of uDeck's own — Claude's by its prefix, Codex's by its server")
+    func tail() {
+        #expect(AgentsCard.statusTail(.tool("Bash"), steps: []) == "Bash")
+        #expect(AgentsCard.statusTail(.preparing("Edit"), steps: []) == "Edit")
+        #expect(AgentsCard.statusTail(.thinking, steps: []) == nil)
+        #expect(AgentsCard.statusTail(.tool("mcp__udeck__status"), steps: []) == nil)
+        // Codex: «status» or «here» alone, the server in the summary.
+        let codex: [FeedItem] = [.tool(id: "1", name: "Shell", summary: "swift build", result: nil),
+                                 .tool(id: "2", name: "here", summary: "udeck", result: nil)]
+        #expect(AgentsCard.statusTail(.tool("here"), steps: codex) == nil)
+        #expect(AgentsCard.statusTail(.tool("status"), steps: [.tool(id: "3", name: "status", summary: "udeck", result: nil)]) == nil)
+        #expect(AgentsCard.statusTail(.tool("lookup"), steps: [.tool(id: "4", name: "lookup", summary: "plane", result: nil)]) == "lookup",
+                "another server's tool")
+        #expect(AgentsCard.statusTail(.tool("Shell"), steps: codex) == "Shell")
+    }
+
     @Test("the server lists status only when it has it, not as only reading, and says when to call it")
     func listed() throws {
         func tools(_ status: Bool) throws -> [JSONValue] {
