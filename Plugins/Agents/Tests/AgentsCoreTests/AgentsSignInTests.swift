@@ -36,6 +36,18 @@ struct AgentsSignInTests {
         #expect(SignIn.read("not json") == nil)
     }
 
+    @Test("an account is a folder signed in at least once — a .claude.json alone is not one")
+    func discovered() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-discover-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        for (name, json) in [("pers", #"{"firstStartTime": "2026-11-27"}"#), ("pers2", #"{"oauthAccount": {"emailAddress": "x"}}"#)] {
+            let folder = home.appendingPathComponent(".claude-" + name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(json.utf8).write(to: folder.appendingPathComponent(".claude.json"))
+        }
+        #expect(ChatAccount.discover(home: home).map(\.name) == ["main", "pers2"])
+    }
+
     @Test("its words: today or tomorrow at its time, minutes in its last hour, ended")
     func words() {
         let app = AgentsApp(home: FileManager.default.temporaryDirectory) { _ in }
@@ -57,7 +69,7 @@ struct AgentsSignInTests {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-signin-" + UUID().uuidString)
         let second = home.appendingPathComponent(".claude-second", isDirectory: true)
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
-        try Data("{}".utf8).write(to: second.appendingPathComponent(".claude.json"))
+        try Data(#"{"oauthAccount": {}}"#.utf8).write(to: second.appendingPathComponent(".claude.json"))
         try Data().write(to: second.appendingPathComponent("fake-claude-log"))
         let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(40 * 60))
         try Data(#"{"loginExpiresAt": "\#(soon)", "email": "second@example.com"}"#.utf8)
@@ -101,7 +113,7 @@ struct AgentsSignInTests {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-signin-" + UUID().uuidString)
         let second = home.appendingPathComponent(".claude-second", isDirectory: true)
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
-        try Data("{}".utf8).write(to: second.appendingPathComponent(".claude.json"))
+        try Data(#"{"oauthAccount": {}}"#.utf8).write(to: second.appendingPathComponent(".claude.json"))
         try Data(#"{"loggedIn": false}"#.utf8).write(to: second.appendingPathComponent("fake-auth.json"))
         try Data().write(to: second.appendingPathComponent("fake-login-fails"))
         defer { try? FileManager.default.removeItem(at: home) }

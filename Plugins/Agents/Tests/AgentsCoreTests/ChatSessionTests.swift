@@ -264,7 +264,7 @@ struct ChatAccountTests {
         for name in [".claude", ".claude-pers2", ".claude-old"] {
             try FileManager.default.createDirectory(at: home.appendingPathComponent(name), withIntermediateDirectories: true)
         }
-        try Data("{}".utf8).write(to: home.appendingPathComponent(".claude-pers2/.claude.json"))
+        try Data(#"{"oauthAccount": {}}"#.utf8).write(to: home.appendingPathComponent(".claude-pers2/.claude.json"))
         let accounts = ChatAccount.discover(home: home, mainName: "pers")
         #expect(accounts.map(\.name) == ["pers", "pers2"])
         #expect(accounts[0].configDir == nil)

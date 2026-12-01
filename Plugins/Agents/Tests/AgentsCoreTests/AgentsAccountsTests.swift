@@ -20,7 +20,7 @@ struct AgentsAccountsTests {
         for name in ["pers2", "pers3", "solo"] {
             let folder = home.appendingPathComponent(".claude-" + name)
             try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data("{}".utf8).write(to: folder.appendingPathComponent(".claude.json"))
+            try Data(#"{"oauthAccount": {"emailAddress": "\#(name)@example.com"}}"#.utf8).write(to: folder.appendingPathComponent(".claude.json"))
         }
         for name in ["pers2", "pers3"] {
             try manager.createSymbolicLink(at: home.appendingPathComponent(".claude-\(name)/projects"),

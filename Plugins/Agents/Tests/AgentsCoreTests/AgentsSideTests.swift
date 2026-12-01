@@ -120,8 +120,6 @@ struct AgentsSideTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         for shown in [true, false] {
-            if !shown { setenv("UDECK_SETTING_HEAD_STATES", "false", 1) }
-            defer { unsetenv("UDECK_SETTING_HEAD_STATES") }
             let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-head-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
@@ -129,6 +127,9 @@ struct AgentsSideTests {
             let said = Said()
             let app = AgentsApp(home: home) { said.lines.append($0) }
             await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+            // Told as uDeck tells a change in Settings — not by the environment,
+            // which every suite running beside this one would see too.
+            if !shown { await app.handle(#"{"event":"settings","settings":{"head_states":false}}"#) }
             await app.newConversation(in: home, provider: .claude)
             await app.newConversation(in: home, provider: .claude)
             try await until("idle") { app.conversations.allSatisfy { $0.claude?.state == .idle } }

@@ -22,18 +22,27 @@ public struct ChatAccount: Sendable, Equatable, Hashable, Identifiable {
     }
 
     /// The main account and every `~/.claude-<name>` folder that has a login of
-    /// its own (`.claude.json`), main first, the rest by name.
+    /// its own — an `oauthAccount` in its `.claude.json`, which the CLI writes
+    /// at a sign-in — main first, the rest by name. A `.claude.json` alone is
+    /// any run of the CLI with that folder: `~/.claude-pers` of 11-27, never
+    /// signed in, was an account «pers» whose sign-in had «ended» (12-01).
     public static func discover(home: URL, mainName: String = "main") -> [ChatAccount] {
         var accounts = [ChatAccount(name: mainName, configDir: nil)]
         let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
         for name in names.sorted() where name.hasPrefix(".claude-") {
             let folder = home.appendingPathComponent(name, isDirectory: true)
-            guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(".claude.json").path) else {
-                continue
-            }
+            guard signedIn(folder) else { continue }
             accounts.append(ChatAccount(name: String(name.dropFirst(".claude-".count)), configDir: folder))
         }
         return accounts
+    }
+
+    /// Whether a config folder was ever signed in: its `.claude.json` names
+    /// the account (`oauthAccount`).
+    static func signedIn(_ folder: URL) -> Bool {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(".claude.json")),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return object["oauthAccount"] != nil
     }
 
     /// The environment a session under this account starts with: the user's
