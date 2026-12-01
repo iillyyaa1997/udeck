@@ -926,6 +926,11 @@ enum AgentsCard {
         }
         if text == "chrome:on" { return app.t("Сессия продолжается с браузером Chrome", "The session continues with Chrome") }
         if text == "chrome:off" { return app.t("Сессия продолжается без браузера", "The session continues without the browser") }
+        if text.hasPrefix("signin-folder:") {
+            let name = String(text.dropFirst("signin-folder:".count))
+            return app.t("Вход «\(name)» в этой папке кончается — сессия продолжается со свежим входом того же аккаунта",
+                         "The sign-in of «\(name)» here ends — the session goes on with the same account's newer one")
+        }
         if text.hasPrefix("account:") {
             let name = String(text.dropFirst(8))
             let account = app.accounts.first { $0.name == name }

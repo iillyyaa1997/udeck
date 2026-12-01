@@ -110,4 +110,45 @@ struct AccountMergeTests {
         #expect(app.runnable(account, now: now).configDir == pers2.configDir)
         #expect(app.signInState(account)?.wanted(now: now) == true)
     }
+
+    @Test("a session from a folder whose sign-in ends goes on from the account's other one, between turns")
+    func movesOn() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let manager = FileManager.default
+        let home = manager.temporaryDirectory.appendingPathComponent("agents-moves-" + UUID().uuidString)
+        defer { try? manager.removeItem(at: home) }
+        let main = home.appendingPathComponent(".claude")
+        try manager.createDirectory(at: main.appendingPathComponent("projects"), withIntermediateDirectories: true)
+        let signedIn = #"{"oauthAccount": {"accountUuid": "acc-B", "organizationUuid": "org-B"}}"#
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 60))
+        let later = ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 86400))
+        for (name, ends, merged) in [("two", soon, false), ("twin", later, true)] {
+            let folder = home.appendingPathComponent(".claude-" + name)
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(signedIn.utf8).write(to: folder.appendingPathComponent(".claude.json"))
+            try manager.createSymbolicLink(at: folder.appendingPathComponent("projects"), withDestinationURL: main.appendingPathComponent("projects"))
+            try Data(#"{"loginExpiresAt": "\#(ends)", "email": "b@x"}"#.utf8).write(to: folder.appendingPathComponent("fake-auth.json"))
+            if merged { try manager.createDirectory(at: folder.appendingPathComponent("projects.before-merge-x"), withIntermediateDirectories: true) }
+        }
+        let app = AgentsApp(home: home) { _ in }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        #expect(app.accounts.map(\.name) == ["main", "two"], "one account, «two» leading")
+        await app.handle(#"{"event":"choose","row":"message","menu":"account","option":"two"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let session = try #require(conversation.claude)
+        try await until("idle") { session.state == .idle }
+        #expect(session.account.configDir?.lastPathComponent == ".claude-two", "nothing known yet: its own folder")
+        session.send("[rich] hello")
+        try await until("answered") { session.state == .idle && session.sessionID != nil }
+
+        await app.refreshSignIns()
+        try await until("started again from the other folder") {
+            session.account.configDir?.lastPathComponent == ".claude-twin" && session.state == .idle
+        }
+        #expect(session.items.contains { if case .note(_, let text) = $0 { text.hasPrefix("signin-folder:") } else { false } })
+        #expect(app.signInState(try #require(app.accounts.last))?.wanted() == false, "no «Войти снова»: the account holds")
+        await session.close()
+    }
 }

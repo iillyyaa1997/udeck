@@ -74,7 +74,27 @@ extension AgentsApp {
             }
             if let state = signInState(account) { noticeSignIn(account, state, now: now) }
         }
+        moveFromEndingSignIns(now: now)
         render()
+    }
+
+    /// A session running from a folder whose sign-in ends within the day,
+    /// while another folder of its account holds longer: started again from
+    /// that one, between turns — not cut off when the sign-in ends (Q255).
+    func moveFromEndingSignIns(now: Date = Date()) {
+        for conversation in conversations {
+            guard let session = conversation.claude, !session.isEnded,
+                  let own = signIns[signInKey(session.account)], own.wanted(now: now) else { continue }
+            let runAs = runnable(session.account, now: now)
+            guard runAs.configDir != session.account.configDir else { continue }
+            log.say("claude \(session.sessionID ?? "-"): its folder's sign-in ends, it goes on from \(runAs.folder(home: home).lastPathComponent)")
+            restartClaude(conversation, saying: "signin-folder:" + account(named: session.account.name))
+        }
+    }
+
+    /// An account's name as the person knows it.
+    func account(named name: String) -> String {
+        accounts.first { $0.name == name }.map { AgentsCard.accountName($0, self) } ?? name
     }
 
     /// Where a folder's sign-in is kept here: by the folder.
