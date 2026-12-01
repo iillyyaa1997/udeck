@@ -106,7 +106,7 @@ struct CodexSessionTests {
         for threadID in [nil, "saved-thread-1"] {
             let session = CodexSession(folder: folder, threadID: threadID)
             await session.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
-                                environment: environment, config: config, instructions: UDeckMCP.instructions)
+                                environment: environment, config: config, instructions: UDeckMCP.codexInstructions)
             #expect(session.state == .idle)
             await session.close()
         }
@@ -122,7 +122,7 @@ struct CodexSessionTests {
         #expect(start?["config"] == config)
         #expect(start?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string)
             == ["mcp", "--socket", "/Users/me/.udeck/agents/udeck.sock", "--chat", chat.uuidString])
-        #expect(start?["developerInstructions"]?.string == UDeckMCP.instructions)
+        #expect(start?["developerInstructions"]?.string == UDeckMCP.codexInstructions)
         #expect(resume?["threadId"]?.string == "saved-thread-1")
         #expect(resume?["config"] == config, "Codex keeps no config with the thread: given again")
         #expect(resume?["developerInstructions"] == nil, "Codex takes none at a resume")

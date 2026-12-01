@@ -55,6 +55,18 @@ struct UDeckMCPTests {
         #expect(UDeckMCP.respond("not json", ask: { _, _ in nil }) == nil)
     }
 
+    @Test("Codex is told its own words: no AskUserQuestion, no messages of other sessions; a conversation taken over said")
+    func codexWords() {
+        let claude = UDeckMCP.instructions, codex = UDeckMCP.codexInstructions
+        #expect(claude.contains("AskUserQuestion") && claude.contains("Another Claude session sent a message"))
+        #expect(!codex.contains("AskUserQuestion"))
+        #expect(!codex.contains("Another Claude session"))
+        #expect(!codex.contains("Claude"))
+        for words in ["uDeck", "here", "chats", "Новый с итогом", "[This conversation was carried on with another assistant"] {
+            #expect(codex.contains(words), "\(words)")
+        }
+    }
+
     @Test("a question over the socket: the tool, the processes above the server and the chat's id in, the text back")
     func socket() async throws {
         let path = "/tmp/udeck-mcp-\(UUID().uuidString.prefix(8)).sock"
@@ -150,7 +162,7 @@ struct UDeckMCPTests {
         #expect(served.count == 2)
         let args = served.compactMap { $0["params"]?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string) }
         #expect(Set(args) == Set([mail, other].map { ["mcp", "--socket", AgentsApp.mcpSocket(home: home), "--chat", $0.id.uuidString] }))
-        #expect(served.allSatisfy { $0["params"]?["developerInstructions"]?.string == UDeckMCP.instructions })
+        #expect(served.allSatisfy { $0["params"]?["developerInstructions"]?.string == UDeckMCP.codexInstructions })
 
         #expect(app.mcpAnswer("here", callers: [], chat: mail.id.uuidString).hasPrefix("Чат «Почта»"))
         let pid = try #require(other.codex?.processIdentifier)

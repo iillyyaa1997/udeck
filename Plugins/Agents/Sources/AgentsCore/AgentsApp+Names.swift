@@ -40,7 +40,8 @@ extension AgentsApp {
         Bad → good: «Продолжение работы над ботом: команды» → «Команды бота»; «Помощь с настройкой роутера» → \
         «Настройка роутера»; «Continue the release notes: v2» → «Release notes v2».
         \(letters)
-        Reply with two lines: the name — no quotes, no full stop — and then «Letters: » with the two letters. Nothing else.
+        \(soundRules)
+        Reply with three lines: the name — no quotes, no full stop — then «Letters: » with the two letters, then «Sound: » with the sound as JSON on one line. Nothing else.
         """
 
     /// The two letters of a chat's square in the side rail (Q246: «чтобы
@@ -52,10 +53,30 @@ extension AgentsApp {
         («Release notes» → «RN»).
         """
 
+    /// The chat's own sound (Q256 «1»): the rules the samples were made by
+    /// (planning-workflow 74-sounds, approach 1), and the other open chats'
+    /// sounds in the message to differ from.
+    static let soundRules = """
+        The chat also has a sound of its own, heard when it is done or waits for the person: a short motif uDeck \
+        plays. Choose it by what the name means, as a sound logo:
+        - mode: major_pent (bright, plain), minor_pent (focused, playful), major (solid), lydian (airy: a home, \
+        a space, a map), dorian (businesslike: builds, servers, documents), mixolydian (lively), minor (serious, calm);
+        - root: the tonic, C4 to C5 mostly — «D4», «F4», «Bb4»;
+        - motif: 2 to 4 steps of the mode, counted from 1, the tonic, one past the mode being the octave above — \
+        rising for making or starting something, falling for something arriving, a message, steady steps for order;
+        - timbre: marimba (wood: parts, boxes, building), kalimba (warm: a home, play), felt (a soft piano: papers, \
+        trust, calm), musicbox (a small bell: mail, messages), softsynth (games, the digital), pluck (a string: \
+        tools, steady work);
+        - tempo: 96 to 160 beats a minute, calmer slower;
+        - rhythm: only for a swing, each step's length in beats — [1.5, 0.5, 1].
+        When the message lists the other open chats' sounds, this one differs from each at least in timbre or motif.
+        For example: {"mode": "lydian", "root": "F4", "motif": [1, 3, 5], "timbre": "kalimba", "tempo": 120}.
+        """
+
     /// The last line of `namingInstructions`, and what stands there when the
     /// same call also puts the session in a group (setting `groups_haiku`,
     /// Q223: «чтобы хайку собирал» — no request of its own).
-    static let nameOnly = "Reply with two lines: the name — no quotes, no full stop — and then «Letters: » with the two letters. Nothing else."
+    static let nameOnly = "Reply with three lines: the name — no quotes, no full stop — then «Letters: » with the two letters, then «Sound: » with the sound as JSON on one line. Nothing else."
 
     static func namingInstructions(groups: [String]) -> String {
         namingInstructions.replacingOccurrences(of: nameOnly, with: """
@@ -64,8 +85,8 @@ extension AgentsApp {
             project or area — a product, a repository, a device, a part of life — in the language the groups are in, \
             or the person writes in when there are none. The message may say the places the session works in.
             Leave the group's name out of the chat's name: the list shows the group beside it.
-            Reply with three lines: the name — no quotes, no full stop — then «Group: » with the group, then \
-            «Letters: » with the two letters. Nothing else.
+            Reply with four lines: the name — no quotes, no full stop — then «Group: » with the group, then \
+            «Letters: » with the two letters, then «Sound: » with the sound as JSON on one line. Nothing else.
             """)
     }
 
@@ -75,14 +96,19 @@ extension AgentsApp {
         return (read.name, read.group)
     }
 
-    /// The name, the group and the square's two letters in an answer.
-    nonisolated static func named(_ answer: String) -> (name: String, group: String?, letters: String?) {
+    /// The name, the group, the square's two letters and the sound in an
+    /// answer — the sound nil when it will not do (`ChatSound.strict`).
+    nonisolated static func named(_ answer: String) -> (name: String, group: String?, letters: String?, sound: ChatSound?) {
         var name: [String] = []
         var group: String?
         var letters: String?
+        var sound: ChatSound?
         for line in answer.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where !line.isEmpty {
             let lower = line.lowercased()
-            if let prefix = ["group:", "группа:"].first(where: { lower.hasPrefix($0) }) {
+            if let prefix = ["sound:", "звук:"].first(where: { lower.hasPrefix($0) }) {
+                let value = line.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: " `"))
+                sound = JSONValue.line(Substring(value)).flatMap(ChatSound.strict)
+            } else if let prefix = ["group:", "группа:"].first(where: { lower.hasPrefix($0) }) {
                 let value = line.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: " «»\"'."))
                 if !value.isEmpty, value.count <= 40 { group = value }
             } else if let prefix = ["letters:", "буквы:"].first(where: { lower.hasPrefix($0) }) {
@@ -91,7 +117,7 @@ extension AgentsApp {
                 name.append(line)
             }
         }
-        return (name.joined(separator: " "), group, letters)
+        return (name.joined(separator: " "), group, letters, sound)
     }
 
     /// Two letters or digits, the first a capital — or none.
@@ -210,8 +236,11 @@ extension AgentsApp {
         }
         if source < .model { return .start }
         // The pass, tried as many times as a name is: a model that gives no
-        // letters is not asked after every turn for ever.
-        if names.entries[key]?.code == nil, namingTries["pass:" + key, default: 0] < Self.namingTries {
+        // letters is not asked after every turn for ever. A chat named before
+        // its sound came gets it so too (Q256): once — the answer keeps a
+        // sound whatever it says, its hash's when the model's will not do.
+        if names.entries[key]?.code == nil || names.entries[key]?.sound == nil,
+           namingTries["pass:" + key, default: 0] < Self.namingTries {
             namingTries["pass:" + key, default: 0] += 1
             return .pass
         }
@@ -252,6 +281,9 @@ extension AgentsApp {
             let summary = conversation.claude?.contextTrack.compactions.last?.summary
             excerpt += summary.map { Self.nowExcerpt($0, agent.items) } ?? start
         }
+        // A name that stays is what its sound is chosen by.
+        if !renames { excerpt = "The chat is called «\(agent.title)»: keep that name, and choose its sound by it.\n\n" + excerpt }
+        excerpt += otherSoundsNote(besides: conversation)
         // Haiku puts it in a group with the same call — not a session the
         // person placed, nor a Codex one, whose model names it.
         let grouping = groupsHaikuEnabled && agent.provider == .claude && sessionGroups.placed[key]?.by != .person
@@ -278,9 +310,12 @@ extension AgentsApp {
                 sessionGroups.save(home: home)
             }
             if let letters = read.letters { names.letters(key, letters) }
+            // Its sound, told apart from the other open chats' — its hash's
+            // when the model's will not do; the name is taken as ever.
+            names.sound(key, (read.sound ?? ChatSound.hashed(key)).distinct(from: otherSounds(besides: conversation)))
             names.save(home: home)
             log.say("named \(key) (\(reason.word)): \(renames ? "name, " : "")\(read.group == nil ? "" : "group, ")"
-                    + "\(read.letters == nil ? "no letters" : "letters")")
+                    + "\(read.letters == nil ? "no letters" : "letters"), \(read.sound == nil ? "the hash's sound" : "a sound")")
             guard renames, let name = ChatNames.cleaned(read.name) else {
                 render()
                 return
@@ -344,6 +379,29 @@ extension AgentsApp {
         return (said.map { "Person: " + $0 } + (answer.map { ["Agent: " + $0] } ?? [])).joined(separator: "\n\n")
     }
 
+    // MARK: - Sounds
+
+    /// The chat's sound: the one kept with its name, else its key's hash's —
+    /// a chat not yet named sounds as its hash says (Q256).
+    func sound(of conversation: Conversation) -> ChatSound {
+        let key = conversation.first.nameKey
+        if let key, let kept = names.entries[key]?.sound { return kept }
+        return ChatSound.hashed(key ?? conversation.id.uuidString)
+    }
+
+    /// The other open chats' sounds.
+    func otherSounds(besides conversation: Conversation) -> [ChatSound] {
+        conversations.filter { $0.id != conversation.id }.map { sound(of: $0) }
+    }
+
+    /// The other open chats' sounds, for the model to differ from — without
+    /// their names, which are no part of this chat's.
+    func otherSoundsNote(besides conversation: Conversation) -> String {
+        let lines = otherSounds(besides: conversation).prefix(12).compactMap { try? $0.json.encodedLine() }
+        guard !lines.isEmpty else { return "" }
+        return "\n\nThe other open chats' sounds:\n" + lines.joined(separator: "\n")
+    }
+
     // MARK: - The history's names
 
     /// The history's sessions with no name a model made or the person gave,
@@ -378,6 +436,7 @@ extension AgentsApp {
         guard let answer = await nameByClaude(excerpt, account: autoPick()?.account ?? account) else { return }
         let read = Self.named(answer)
         if let letters = read.letters { names.letters(key, letters) }
+        names.sound(key, read.sound ?? ChatSound.hashed(key))
         guard let name = ChatNames.cleaned(read.name) else { return }
         names.name(key, name, byPerson: false)
         names.save(home: home)

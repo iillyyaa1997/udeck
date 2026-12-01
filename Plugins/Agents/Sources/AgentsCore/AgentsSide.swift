@@ -80,7 +80,7 @@ extension AgentsApp {
         }
     }
 
-    static let suggestInstructions = namingInstructions.replacingOccurrences(
+    static let suggestInstructions = namingInstructions.replacingOccurrences(of: soundRules + "\n", with: "").replacingOccurrences(
         of: nameOnly,
         with: "Give three different names for it, one per line, the best first: no quotes, no numbers, no full stop. "
             + "Nothing else.")

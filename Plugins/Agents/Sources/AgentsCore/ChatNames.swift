@@ -35,14 +35,29 @@ public struct ChatNames: Sendable, Equatable, Codable {
         /// When it began: the first hour it is named again after each answer
         /// (Q252).
         public var born: Date?
+        /// Its own sound, from the model that named it — or its hash's, when
+        /// the model's would not do (Q256 «1»).
+        public var sound: ChatSound?
 
         public init(name: String? = nil, byPerson: Bool = false, at: Date = Date(), code: String? = nil,
-                    born: Date? = nil) {
+                    born: Date? = nil, sound: ChatSound? = nil) {
             self.name = name
             self.byPerson = byPerson
             self.at = at
             self.code = code
             self.born = born
+            self.sound = sound
+        }
+
+        /// A sound that cannot be read is no sound — the names are kept.
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = try c.decodeIfPresent(String.self, forKey: .name)
+            byPerson = try c.decode(Bool.self, forKey: .byPerson)
+            at = try c.decode(Date.self, forKey: .at)
+            code = try c.decodeIfPresent(String.self, forKey: .code)
+            born = try c.decodeIfPresent(Date.self, forKey: .born)
+            sound = (try? c.decodeIfPresent(ChatSound.self, forKey: .sound)) ?? nil
         }
 
         /// The name with where it came from, if there is one.
@@ -93,7 +108,8 @@ public struct ChatNames: Sendable, Equatable, Codable {
     /// never replaces.
     public mutating func name(_ key: String, _ name: String, byPerson: Bool) {
         if !byPerson, entries[key]?.byPerson == true { return }
-        entries[key] = Entry(name: name, byPerson: byPerson, code: entries[key]?.code, born: entries[key]?.born)
+        entries[key] = Entry(name: name, byPerson: byPerson, code: entries[key]?.code, born: entries[key]?.born,
+                             sound: entries[key]?.sound)
         prune()
     }
 
@@ -102,6 +118,14 @@ public struct ChatNames: Sendable, Equatable, Codable {
         var entry = entries[key] ?? Entry()
         guard entry.born == nil else { return }
         entry.born = date
+        entries[key] = entry
+        prune()
+    }
+
+    /// Its sound, kept with its name.
+    public mutating func sound(_ key: String, _ sound: ChatSound) {
+        var entry = entries[key] ?? Entry()
+        entry.sound = sound
         entries[key] = entry
         prune()
     }

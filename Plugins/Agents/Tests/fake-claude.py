@@ -402,9 +402,12 @@ def name(text):
         words = "Продолжение работы над папкой заметок" if russian else "Continuing the work on the notes"
     else:
         words = ("Осмотр папки с заметками" if russian else "Looking at the notes folder") if "[name-me]" in text else ""
-    # As Haiku answers since the side rail (Q246): the square's two letters on a line of their own.
+    # As Haiku answers since the side rail (Q246): the square's two letters on a line of their own; since the
+    # chats' sounds (Q256), the sound's JSON — "[sound-bad]": one with uDeck's own timbre, which will not do.
     if words:
         words += "\nLetters: " + words[:2]
+        timbre = "glass" if "[sound-bad]" in text else "kalimba"
+        words += '\nSound: {"mode": "lydian", "root": "F4", "motif": [1, 3, 5], "timbre": "%s", "tempo": 120}' % timbre
     out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": words,
          "session_id": SESSION, "total_cost_usd": 0})
 

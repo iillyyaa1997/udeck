@@ -239,8 +239,12 @@ struct AgentsMilestoneNamesTests {
         let other = "claude:mine"
         app.names.born(other, now)
         app.names.letters(other, "Мо")
+        app.names.sound(other, ChatSound.hashed(other))
         session.name("Мой чат", from: .person)
         #expect(app.namingReason(conversation, key: other, now: now) == nil)
+        // With no sound yet (Q256): the pass, for it alone — the name stays.
+        app.names.entries[other]?.sound = nil
+        #expect(app.namingReason(conversation, key: other, now: now) == .pass)
         #expect(app.isYoung(other, now: now) && !app.isYoung(other, now: now.addingTimeInterval(3601)))
         #expect(!app.isYoung("claude:unknown", now: now), "no birth known: not young")
     }

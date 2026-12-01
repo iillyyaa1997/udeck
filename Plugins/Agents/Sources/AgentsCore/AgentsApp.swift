@@ -717,13 +717,15 @@ public final class AgentsApp {
     /// message written in it.
     private func watch(_ agent: Agent, in conversation: Conversation) {
         let id = conversation.id
+        // Each with the chat's own sound, its ending the notice's (Q256 «1»).
         func asked(_ body: String, actions: [JSONValue], reply: JSONValue? = nil) {
             notify(id, title: t("Ждёт ответа — ", "Waiting for you — ") + conversation.title, body: body,
-                   actions: actions, reply: reply)
+                   actions: actions, reply: reply, sound: sound(of: conversation).notice("waiting"))
         }
         func finished(_ words: String) {
             notify(id, title: t("Готово — ", "Done — ") + conversation.title, body: words, actions: [],
-                   reply: ["button": .string(t("Ответить", "Reply")), "placeholder": .string(t("Сообщение", "Message"))])
+                   reply: ["button": .string(t("Ответить", "Reply")), "placeholder": .string(t("Сообщение", "Message"))],
+                   sound: sound(of: conversation).notice("done"))
             if !places.values.contains(where: { $0.selection == id }) { unseen.insert(id) }
             if let note = restartAfterTurn.removeValue(forKey: id) { restartClaude(conversation, saying: note) }
             nameAfterTurn(conversation)
@@ -824,11 +826,13 @@ public final class AgentsApp {
     /// Conversations whose «waiting for you» notification may still show.
     private var notifiedWaiting: Set<UUID> = []
 
-    private func notify(_ id: UUID, title: String, body: String, actions: [JSONValue] = [], reply: JSONValue? = nil) {
+    private func notify(_ id: UUID, title: String, body: String, actions: [JSONValue] = [], reply: JSONValue? = nil,
+                        sound: JSONValue? = nil) {
         var notice: [String: JSONValue] = ["id": .string(id.uuidString), "title": .string(title),
                                            "body": .string(String(body.prefix(240)))]
         if !actions.isEmpty { notice["actions"] = .array(actions) }
         if let reply { notice["reply"] = reply }
+        if let sound { notice["sound"] = sound }
         if actions.isEmpty { notifiedWaiting.remove(id) } else { notifiedWaiting.insert(id) }
         send(["notify": .object(notice)])
     }
@@ -988,7 +992,7 @@ public final class AgentsApp {
             config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat)
         }
         await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
-                            config: config, instructions: config == nil ? nil : UDeckMCP.instructions)
+                            config: config, instructions: config == nil ? nil : UDeckMCP.codexInstructions)
         if !session.models.isEmpty { knownModels[.codex] = session.models }
     }
 
