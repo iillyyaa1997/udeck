@@ -8065,16 +8065,28 @@ def _log_entries(machine, log):
 # newest 60, the newest entry the same (a tool's id stays; others get new ones).
 FEED_PLUGIN = "feedlab"
 FEED_TRIGGER = "~/.udeck-feedlab/shorter"
+# The age of its card, in seconds, at which the lab's feed plugin exits 0; how many times
+# it has started and sent its card; and its word that it is exiting.
+FEED_EXIT = "~/.udeck-feedlab/exit"
+FEED_RUNS = "~/.udeck-feedlab/runs"
+FEED_EXITED = "~/.udeck-feedlab/exited"
+# A card's life here, not uDeck's 60 s: a resident that is not running ages its card by
+# it — stale past it, not shown at all past three of it (`silentTTLMultiplier`).
+FEED_CARD_TTL = 4
 # The entry above the newest: the newest, a tool's, reads as its name alone in the
 # accessibility tree (run 46671558515: «Bash NEWEST-ENTRY» on the screen, not in the tree).
 FEED_NEWEST = "Entry 299:"
 FEED_SCRIPT = r'''#!/usr/bin/env python3
 """The lab's stand-in for a resident plugin with a long feed: 300 entries, then — once the
-check touches ~/.udeck-feedlab/shorter — the newest 60 alone, as a plugin started again sends
-them: the newest entry, a tool's, keeps its id; the user's and the assistant's get new ones."""
-import json, os, select, sys, uuid
+check touches ~/.udeck-feedlab/shorter, or once it is started again — the newest 60 alone, as
+Agents started again sends them: the newest entry, a tool's, keeps its id; the user's and the
+assistant's get new ones. Once ~/.udeck-feedlab/exit holds a number of seconds, it exits 0 when
+its card is that old, saying so in ~/.udeck-feedlab/exited; ~/.udeck-feedlab/runs counts the
+runs that have sent their card."""
+import json, os, select, sys, time, uuid
 
-TRIGGER = os.path.expanduser("~/.udeck-feedlab/shorter")
+STATE = os.path.expanduser("~/.udeck-feedlab")
+TRIGGER, EXIT, RUNS, EXITED = (os.path.join(STATE, name) for name in ("shorter", "exit", "runs", "exited"))
 TOTAL, SHORT = 300, 60
 
 
@@ -8094,12 +8106,22 @@ def say(short):
         feed[0]["before"] = first - 1
     sys.stdout.write(json.dumps({"card": {"title": "Feed lab", "rows": [{"feed": feed}]}}) + "\n")
     sys.stdout.flush()
+    return time.monotonic()
 
 
-short = os.path.exists(TRIGGER)
-say(short)
+def runs():
+    try:
+        return int(open(RUNS).read())
+    except (OSError, ValueError):
+        return 0
+
+
+started = runs() + 1
+short = started > 1 or os.path.exists(TRIGGER)
+said = say(short)
+open(RUNS, "w").write(str(started))
 while True:
-    ready, _, _ = select.select([sys.stdin], [], [], 0.3)
+    ready, _, _ = select.select([sys.stdin], [], [], 0.2)
     if ready:
         line = sys.stdin.readline()
         if not line:
@@ -8109,10 +8131,19 @@ while True:
         except ValueError:
             continue
         if event.get("event") == "hello":
-            say(short)
+            said = say(short)
     elif not short and os.path.exists(TRIGGER):
         short = True
-        say(short)
+        said = say(short)
+    elif os.path.exists(EXIT):
+        try:
+            age = float(open(EXIT).read())
+        except (OSError, ValueError):
+            continue
+        if time.monotonic() - said >= age:
+            os.remove(EXIT)
+            open(EXITED, "w").write("%.1f" % (time.monotonic() - said))
+            sys.exit(0)
 '''
 
 
@@ -8132,31 +8163,7 @@ def check_a_shorter_feed_shows_its_newest(machine, check_dir, lab):
     """
     scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
     try:
-        step = "placing the lab's feed plugin"
-        folder = f"{UDECK_HOME}/plugins/{FEED_PLUGIN}"
-        machine.ssh.run(f"mkdir -p {folder} ~/.udeck-feedlab && rm -f {FEED_TRIGGER}", step)
-        _write(machine, f"{folder}/manifest.json", {
-            "id": FEED_PLUGIN, "name": "Feed lab", "version": "1.0.0", "api": 1, "kind": "resident",
-            "description": "The lab's stand-in for a resident plugin with a long feed.", "author": "uDeck lab",
-            "run": ["./feed.py"], "window": {"defaultWidth": 6, "defaultHeight": 10, "minWidth": 3, "minHeight": 4}}, step)
-        script = base64.b64encode(FEED_SCRIPT.encode()).decode()
-        machine.ssh.run(f"printf %s {script} | base64 -D > {folder}/feed.py && chmod +x {folder}/feed.py", step)
-        tab = str(uuid.uuid4()).upper()
-        _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Feed", "windows": [
-            {"id": str(uuid.uuid4()).upper(), "pluginID": FEED_PLUGIN, "column": 0, "row": 0, "width": 6, "height": 10}]}]}, step)
-        app.launch(machine)
-        machine.sleep(4)
-        _open_the_panel(machine, "opening the panel")
-        machine.sleep(2)
-        try:
-            allow = ui.wait_for(machine, f"consent.{FEED_PLUGIN}.allow", "waiting for the feed plugin to ask", ui.PANEL, seconds=20)
-            machine.click(*allow.middle, "allowing the feed plugin")
-        except NotThere:
-            lab.note("   the feed plugin asked for nothing")
-        long = _the_newest_entry(machine, lab, "the long feed", seconds=40)
-        machine.screenshot(check_dir, "1 the long feed, at its newest")
-        expect(long is not None and long.shown, f"the long feed does not show its newest entry: {long}")
-
+        _the_long_feed(machine, check_dir, lab)
         machine.ssh.run(f"touch {FEED_TRIGGER}", "the plugin sending its newest 60 entries alone")
         machine.sleep(4)
         machine.screenshot(check_dir, "2 the shorter feed")
@@ -8165,6 +8172,90 @@ def check_a_shorter_feed_shows_its_newest(machine, check_dir, lab):
                f"the feed, 60 entries now with the same newest, does not show its newest entry: {short}")
     finally:
         scene.close()
+
+
+def check_a_feed_shows_its_newest_when_its_plugin_starts_again(machine, check_dir, lab):
+    """A resident plugin that exits and is started again shows its feed at the newest entry — its card fresh, stale or gone meanwhile.
+
+    12-01 14:56:33, uDeck 0.9.39: «resident agents exited 0; starting it
+    again» after Agents was installed, and its chat's card showed its title
+    over a black feed until the person scrolled. A feed sent again shorter by
+    a plugin that keeps running shows its newest
+    (`plugins.a-shorter-feed-shows-its-newest`); what differs here is the
+    run that ends. While a resident is not running its card ages by
+    `defaultCardTTL` (4 s here): within it the card stays as it was, past it
+    it is stale — a note above its rows, which leaves the feed less room —
+    and past three of it it is not shown at all, so the feed drawn on the
+    next card is a new one. The lab's own plugin exits 0 once its card is 1 s,
+    7 s and 16 s old, and each time it is started again it sends the newest
+    60 of its 300 entries with the same newest, as Agents does; after each,
+    the entry above the newest is to be shown, its middle inside every scroll
+    area around it.
+    """
+    scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
+    try:
+        step = "giving a card a life of 4 s while its plugin is not running"
+        settings = _read_json(machine, SETTINGS) or {}
+        _write(machine, SETTINGS, {**settings, "defaultCardTTL": FEED_CARD_TTL, "silentTTLMultiplier": 3}, step)
+        _the_long_feed(machine, check_dir, lab)
+        missing = []
+        for shot, (age, its_card) in enumerate(((1, "as it was"), (FEED_CARD_TTL + 3, "stale"),
+                                                (FEED_CARD_TTL * 3 + 4, "not shown")), start=2):
+            label = f"started again, its card {its_card} after {age} s"
+            step = f"the plugin exiting once its card is {age} s old"
+            runs = _feed_runs(machine)
+            machine.ssh.run(f"rm -f {FEED_EXITED} && printf %s {age} > {FEED_EXIT}", step)
+            deadline = time.monotonic() + age + 20
+            while not machine.ssh.ask(f"cat {FEED_EXITED} 2>/dev/null || true", step).stdout.strip():
+                if time.monotonic() > deadline:
+                    raise LabError(step, f"the lab's feed plugin did not exit within {age + 20} s")
+                machine.sleep(0.3)
+            machine.screenshot(check_dir, f"{shot} exited, its card {its_card}")
+            while _feed_runs(machine) <= runs:
+                if time.monotonic() > deadline:
+                    raise LabError(step, f"uDeck did not start the lab's feed plugin again within {age + 20} s")
+                machine.sleep(0.5)
+            machine.sleep(4)
+            machine.screenshot(check_dir, f"{shot} {label}")
+            entry = _the_newest_entry(machine, lab, label, seconds=2)
+            if entry is None or not entry.shown:
+                missing.append(f"{label}: {entry}")
+        expect(not missing, "the feed does not show its newest entry once its plugin is " + "; ".join(missing))
+    finally:
+        scene.close()
+
+
+def _feed_runs(machine):
+    text = machine.ssh.ask(f"cat {FEED_RUNS} 2>/dev/null || true", "reading how many times the feed plugin has run").stdout
+    return int(text) if text.strip().isdigit() else 0
+
+
+def _the_long_feed(machine, check_dir, lab):
+    """The lab's feed plugin placed alone on a tab, uDeck launched, the panel open and the feed of 300 entries shown at its newest."""
+    step = "placing the lab's feed plugin"
+    folder = f"{UDECK_HOME}/plugins/{FEED_PLUGIN}"
+    machine.ssh.run(f"rm -rf ~/.udeck-feedlab && mkdir -p {folder} ~/.udeck-feedlab", step)
+    _write(machine, f"{folder}/manifest.json", {
+        "id": FEED_PLUGIN, "name": "Feed lab", "version": "1.0.0", "api": 1, "kind": "resident",
+        "description": "The lab's stand-in for a resident plugin with a long feed.", "author": "uDeck lab",
+        "run": ["./feed.py"], "window": {"defaultWidth": 6, "defaultHeight": 10, "minWidth": 3, "minHeight": 4}}, step)
+    script = base64.b64encode(FEED_SCRIPT.encode()).decode()
+    machine.ssh.run(f"printf %s {script} | base64 -D > {folder}/feed.py && chmod +x {folder}/feed.py", step)
+    tab = str(uuid.uuid4()).upper()
+    _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Feed", "windows": [
+        {"id": str(uuid.uuid4()).upper(), "pluginID": FEED_PLUGIN, "column": 0, "row": 0, "width": 6, "height": 10}]}]}, step)
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    try:
+        allow = ui.wait_for(machine, f"consent.{FEED_PLUGIN}.allow", "waiting for the feed plugin to ask", ui.PANEL, seconds=20)
+        machine.click(*allow.middle, "allowing the feed plugin")
+    except NotThere:
+        lab.note("   the feed plugin asked for nothing")
+    long = _the_newest_entry(machine, lab, "the long feed", seconds=40)
+    machine.screenshot(check_dir, "1 the long feed, at its newest")
+    expect(long is not None and long.shown, f"the long feed does not show its newest entry: {long}")
 
 
 def _the_newest_entry(machine, lab, label, seconds):
