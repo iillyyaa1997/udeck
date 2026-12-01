@@ -919,7 +919,9 @@ public final class AgentsApp {
         // at its chat and the others (Q253) — the plugin's own binary, when
         // it runs as the plugin.
         if udeckMCPEnabled, let executable = keeperExecutable {
-            arguments += ["--mcp-config", Self.mcpConfig(executable: executable, socket: Self.mcpSocket(home: home))]
+            arguments += ["--mcp-config", Self.mcpConfig(executable: executable, socket: Self.mcpSocket(home: home),
+                                                         status: statusEnabled)]
+            arguments += Self.claudeAllowed(status: statusEnabled)
         }
         // Its background tasks kept as they change (11-29).
         session.onTasks = { [weak self, weak session] in
@@ -995,7 +997,8 @@ public final class AgentsApp {
         // or once at a resume — a thread begun in the terminal gets them too.
         var config: JSONValue?
         if udeckMCPEnabled, let keeperExecutable, let chat = conversations.first(where: { $0.codex === session })?.id {
-            config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat)
+            config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat,
+                                         status: statusEnabled)
         }
         await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
                             config: config, instructions: config == nil ? nil : codexWords(for: session))
@@ -1009,8 +1012,8 @@ public final class AgentsApp {
     /// uDeck's words for a Codex thread: at its start; at a resume, unless
     /// its model has been given them already — they stay in its history.
     func codexWords(for session: CodexSession) -> String? {
-        guard let threadID = session.threadID else { return UDeckMCP.codexInstructions }
-        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil : UDeckMCP.codexInstructions
+        guard let threadID = session.threadID else { return UDeckMCP.codexInstructions(status: statusEnabled) }
+        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil : UDeckMCP.codexInstructions(status: statusEnabled)
     }
 
     /// The models Codex offers, for the menu of a conversation that has not

@@ -4,16 +4,17 @@ import Foundation
 import UDeckAgents
 
 /// The socket uDeck's MCP servers ask Agents over (Q253): a line in — the
-/// tool, the processes above the server and the chat's id when it was given
-/// one — and a line back with the text. The same user only, as a keeper's.
+/// tool and its arguments, the processes above the server and the chat's id
+/// when it was given one — and a line back with the text, and `isError` when
+/// Agents refused. The same user only, as a keeper's.
 final class UDeckMCPListener: @unchecked Sendable {
     let path: String
     private var listener: Int32 = -1
     private var source: DispatchSourceRead?
     private let queue = DispatchQueue(label: "udeck-mcp")
-    private let answer: @Sendable (String, [Int32], String?) async -> String
+    private let answer: @Sendable (String, JSONValue, [Int32], String?) async -> UDeckMCP.Reply
 
-    init(path: String, answer: @escaping @Sendable (String, [Int32], String?) async -> String) {
+    init(path: String, answer: @escaping @Sendable (String, JSONValue, [Int32], String?) async -> UDeckMCP.Reply) {
         self.path = path
         self.answer = answer
     }
@@ -89,11 +90,13 @@ final class UDeckMCPListener: @unchecked Sendable {
         }
         let callers = (request["callers"]?.array ?? []).compactMap { $0.int.map(Int32.init) }
         let chat = request["chat"]?.string
+        let arguments = request["arguments"] ?? .object([:])
         let answer = answer
         Task {
-            let text = await answer(tool, callers, chat)
-            let reply: JSONValue = ["text": .string(text)]
-            let out = Array(((try? reply.encodedLine()) ?? "{}").utf8) + [10]
+            let said = await answer(tool, arguments, callers, chat)
+            var reply: [String: JSONValue] = ["text": .string(said.text)]
+            if said.isError { reply["isError"] = true }
+            let out = Array(((try? JSONValue.object(reply).encodedLine()) ?? "{}").utf8) + [10]
             _ = out.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
             close(fd)
         }
@@ -111,8 +114,8 @@ extension AgentsApp {
     /// tests' apps, which have none.
     public func startMCP() {
         guard mcpListener == nil else { return }
-        let listener = UDeckMCPListener(path: Self.mcpSocket(home: home)) { [weak self] tool, callers, chat in
-            await MainActor.run { self?.mcpAnswer(tool, callers: callers, chat: chat) ?? "" }
+        let listener = UDeckMCPListener(path: Self.mcpSocket(home: home)) { [weak self] tool, arguments, callers, chat in
+            await MainActor.run { self?.mcpReply(tool, arguments: arguments, callers: callers, chat: chat) ?? "" }
         }
         do {
             try listener.start()
@@ -124,23 +127,36 @@ extension AgentsApp {
     }
 
     /// The `--mcp-config` a session's `claude` is given: uDeck's server, this
-    /// plugin's own binary in its `mcp` role.
-    nonisolated static func mcpConfig(executable: URL, socket: String) -> String {
+    /// plugin's own binary in its `mcp` role — with `status` when the person
+    /// has not switched it off.
+    nonisolated static func mcpConfig(executable: URL, socket: String, status: Bool = false) -> String {
+        let args: [JSONValue] = ["mcp", "--socket", .string(socket)] + (status ? ["--status"] : [])
         let config: JSONValue = ["mcpServers": ["udeck": [
-            "type": "stdio", "command": .string(executable.path), "args": ["mcp", "--socket", .string(socket)],
+            "type": "stdio", "command": .string(executable.path), "args": .array(args),
         ]]]
         return (try? config.encodedLine()) ?? "{}"
+    }
+
+    /// What `claude` runs without asking, besides the person's own rules:
+    /// `status`, which only changes how its chat is shown.
+    nonisolated static func claudeAllowed(status: Bool) -> [String] {
+        status ? ["--allowedTools", "mcp__udeck__status"] : []
     }
 
     /// A Codex thread's `config`: uDeck's server, the plugin's own binary in
     /// its `mcp` role, told which chat it serves — Codex starts its MCP
     /// servers per thread, from the config the thread is started or resumed
     /// with (measured 12-01, codex 0.160).
-    nonisolated static func codexMCPConfig(executable: URL, socket: String, chat: UUID) -> JSONValue {
-        ["mcp_servers": ["udeck": [
+    /// With `status`, the tool is run without asking: its `approval_mode`
+    /// `approve` — honest where `readOnlyHint` would not be, as it changes how
+    /// the chat is shown (measured 12-01: without it Codex asks each time).
+    nonisolated static func codexMCPConfig(executable: URL, socket: String, chat: UUID, status: Bool = false) -> JSONValue {
+        var server: [String: JSONValue] = [
             "command": .string(executable.path),
-            "args": ["mcp", "--socket", .string(socket), "--chat", .string(chat.uuidString)],
-        ]]]
+            "args": .array(["mcp", "--socket", .string(socket), "--chat", .string(chat.uuidString)] + (status ? ["--status"] : [])),
+        ]
+        if status { server["tools"] = ["status": ["approval_mode": "approve"]] }
+        return ["mcp_servers": ["udeck": .object(server)]]
     }
 
     /// The chat the server serves: the one with its id when it was given one,
@@ -158,15 +174,24 @@ extension AgentsApp {
 
     /// A tool's text, for the chat with the id `chat`, or whose CLI is among `callers`.
     func mcpAnswer(_ tool: String, callers: [Int32], chat: String? = nil, now: Date = Date()) -> String {
+        mcpReply(tool, callers: callers, chat: chat, now: now).text
+    }
+
+    /// A tool's reply, for the chat with the id `chat`, or whose CLI is
+    /// among `callers`: the model acts for its own chat only.
+    func mcpReply(_ tool: String, arguments: JSONValue = .object([:]), callers: [Int32], chat: String? = nil,
+                  now: Date = Date()) -> UDeckMCP.Reply {
         guard let conversation = conversation(chat: chat, started: callers) else {
-            return t("Этот чат не найден в uDeck: возможно, он запущен не из Agents.",
-                     "This chat is not one uDeck's Agents runs: it may have been started elsewhere.")
+            return UDeckMCP.Reply(t("Этот чат не найден в uDeck: возможно, он запущен не из Agents.",
+                                    "This chat is not one uDeck's Agents runs: it may have been started elsewhere."),
+                                  isError: true)
         }
         noteStates(now: now)
         switch tool {
-        case "here": return hereText(conversation, now: now)
-        case "chats": return chatsText(besides: conversation, now: now)
-        default: return t("Нет такого инструмента: \(tool)", "No tool \(tool)")
+        case "here": return UDeckMCP.Reply(hereText(conversation, now: now))
+        case "chats": return UDeckMCP.Reply(chatsText(besides: conversation, now: now))
+        case "status": return setStatus(arguments, of: conversation, now: now)
+        default: return UDeckMCP.Reply(t("Нет такого инструмента: \(tool)", "No tool \(tool)"), isError: true)
         }
     }
 

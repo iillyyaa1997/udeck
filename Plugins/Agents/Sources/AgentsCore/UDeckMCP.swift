@@ -34,6 +34,24 @@ public enum UDeckMCP {
         например, прежде чем ждать человека, или когда спрашивают про другие чаты.
         """
 
+    /// The line on `status`, when the server has it (`udeck_actions_status`).
+    public static let statusInstruction = """
+        status — строка «чем занят» у твоего чата в списке и карточке вместо «Сейчас: выполняет…»: если работа \
+        займёт больше минуты (сборка, тесты, несколько шагов), сначала вызови status и в нескольких словах, \
+        по-человечески скажи, что делаешь («собираю 0.9.40, минут 10»); не чаще раза в 20 секунд, к концу хода \
+        строка пропадает сама.
+        """
+
+    /// What the model is told, with the line on `status` when it has it.
+    public static func instructions(status: Bool) -> String {
+        status ? instructions + "\n" + statusInstruction : instructions
+    }
+
+    /// What a Codex thread is told, with the line on `status` when it has it.
+    public static func codexInstructions(status: Bool) -> String {
+        status ? codexInstructions + "\n" + statusInstruction : codexInstructions
+    }
+
     /// What a Codex thread is told at its start (`developerInstructions`):
     /// Codex puts a server's `instructions` before each of its tools instead
     /// (measured 12-01). Codex has no AskUserQuestion and gets no messages
@@ -57,8 +75,29 @@ public enum UDeckMCP {
         например, прежде чем ждать человека, или когда спрашивают про другие чаты.
         """
 
-    /// The tools, as `tools/list` gives them. Both only read: marked so, which
-    /// Codex calls without asking the person (codex 0.160, measured 12-01).
+    /// The tools, as `tools/list` gives them, `status` among them when the
+    /// person has not switched it off.
+    public static func tools(status: Bool) -> [JSONValue] {
+        status ? tools + [statusTool] : tools
+    }
+
+    /// `status`: the model's line of what it does. It changes how the chat is
+    /// shown, so it is not marked as only reading: Agents lets it run without
+    /// asking — Claude by `--allowedTools`, Codex by the tool's
+    /// `approval_mode` (measured 12-01, codex 0.160).
+    public static let statusTool: JSONValue = [
+        "name": "status",
+        "description": .string("Say what you are doing now, in a few plain words — «building 0.9.40, about 10 min» — shown with ✦ by your chat in uDeck's list and card in place of the automatic «Now: running Bash…», until your turn ends. One line, up to 60 characters, no Markdown; \"\" takes it back. Once in 20 seconds at most: calls more often are let go without a word."),
+        "inputSchema": ["type": "object",
+                        "properties": ["text": ["type": "string", "maxLength": .number(Double(ModelStatus.longest)),
+                                                "description": "What you are doing, in a few words; \"\" takes it back"]],
+                        "required": ["text"]],
+        "annotations": ["title": "Status line", "readOnlyHint": false, "destructiveHint": false,
+                        "idempotentHint": true, "openWorldHint": false],
+    ]
+
+    /// The tools that only read: marked so, which Codex calls without asking
+    /// the person (codex 0.160, measured 12-01).
     public static let tools: [JSONValue] = [
         ["name": "here",
          "description": .string("Your chat in uDeck: its name, group and two letters, its state and since when, where it is shown (the panel's card, a tab, a window of its own, a mini window) and how big, its folder, and how long since the person last touched the keyboard or mouse."),
@@ -80,20 +119,35 @@ public enum UDeckMCP {
         }
         let socket = value("--socket")
         let chat = value("--chat")
+        let status = arguments.contains("--status")
         let callers = ancestors(of: getpid())
         while let line = readLine(strippingNewline: true) {
-            guard let answer = respond(line, ask: { tool, _ in
+            guard let answer = respond(line, status: status, ask: { tool, toolArguments in
                 guard let socket else { return nil }
-                return ask(socket: socket, callers: callers, chat: chat, tool: tool)
+                return ask(socket: socket, callers: callers, chat: chat, tool: tool, arguments: toolArguments)
             }) else { continue }
             FileHandle.standardOutput.write(Data((answer + "\n").utf8))
         }
         exit(0)
     }
 
+    /// What Agents says to a tool's call: its text, and whether it refused.
+    public struct Reply: Sendable, Equatable, ExpressibleByStringLiteral {
+        public let text: String
+        public let isError: Bool
+
+        public init(_ text: String, isError: Bool = false) {
+            self.text = text
+            self.isError = isError
+        }
+
+        public init(stringLiteral text: String) { self.init(text) }
+    }
+
     /// The answer to one JSON-RPC line — none for a notification. `ask`
-    /// gives a tool's text, or nil when uDeck's Agents cannot be reached.
-    public static func respond(_ line: String, ask: (String, JSONValue) -> String?) -> String? {
+    /// gives a tool's reply, or nil when uDeck's Agents cannot be reached;
+    /// `status`, whether the server has that tool.
+    public static func respond(_ line: String, status: Bool = false, ask: (String, JSONValue) -> Reply?) -> String? {
         guard let message = JSONValue.line(Substring(line)), let method = message["method"]?.string else { return nil }
         let id = message["id"]
         // A notification — `notifications/initialized` and the like — gets
@@ -105,18 +159,20 @@ public enum UDeckMCP {
             let asked = message["params"]?["protocolVersion"]?.string ?? "2025-06-18"
             result = ["protocolVersion": .string(asked), "capabilities": ["tools": .object([:])],
                       "serverInfo": ["name": "udeck", "version": "1.0.0"],
-                      "instructions": .string(instructions)]
+                      "instructions": .string(instructions(status: status))]
         case "ping":
             result = .object([:])
         case "tools/list":
-            result = ["tools": .array(tools)]
+            result = ["tools": .array(tools(status: status))]
         case "tools/call":
             let name = message["params"]?["name"]?.string ?? ""
-            guard tools.contains(where: { $0["name"]?.string == name }) else {
+            guard tools(status: status).contains(where: { $0["name"]?.string == name }) else {
                 return encoded(["jsonrpc": "2.0", "id": id, "error": ["code": -32602, "message": .string("No tool «\(name)»")]])
             }
-            if let text = ask(name, message["params"]?["arguments"] ?? .object([:])) {
-                result = ["content": [["type": "text", "text": .string(text)]]]
+            if let reply = ask(name, message["params"]?["arguments"] ?? .object([:])) {
+                var answer: [String: JSONValue] = ["content": [["type": "text", "text": .string(reply.text)]]]
+                if reply.isError { answer["isError"] = true }
+                result = .object(answer)
             } else {
                 result = ["content": [["type": "text", "text": "uDeck's Agents could not be reached: it may be restarting. Try again in a few seconds."]],
                           "isError": true]
@@ -134,9 +190,9 @@ public enum UDeckMCP {
     // MARK: - Asking Agents
 
     /// One question to the running Agents: a line there, a line back. `chat`:
-    /// the chat's id, when the server was given one.
+    /// the chat's id, when the server was given one; `arguments`, the tool's.
     public static func ask(socket path: String, callers: [Int32], chat: String? = nil, tool: String,
-                           seconds: Double = 5) -> String? {
+                           arguments: JSONValue = .object([:]), seconds: Double = 5) -> Reply? {
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
@@ -157,7 +213,8 @@ public enum UDeckMCP {
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         var limit = timeval(tv_sec: Int(seconds), tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-        var fields: [String: JSONValue] = ["tool": .string(tool), "callers": .array(callers.map { .number(Double($0)) })]
+        var fields: [String: JSONValue] = ["tool": .string(tool), "arguments": arguments,
+                                           "callers": .array(callers.map { .number(Double($0)) })]
         if let chat { fields["chat"] = .string(chat) }
         let request = JSONValue.object(fields)
         let out = Array(((try? request.encodedLine()) ?? "{}").utf8) + [10]
@@ -170,8 +227,9 @@ public enum UDeckMCP {
             received.append(contentsOf: buffer[0..<count])
         }
         guard let end = received.firstIndex(of: 10),
-              let answer = JSONValue.line(Substring(decoding: received[..<end], as: UTF8.self)) else { return nil }
-        return answer["text"]?.string
+              let answer = JSONValue.line(Substring(decoding: received[..<end], as: UTF8.self)),
+              let text = answer["text"]?.string else { return nil }
+        return Reply(text, isError: answer["isError"]?.bool == true)
     }
 
     /// This process's parent and the ones above it, nearest first: the CLI

@@ -300,6 +300,9 @@ public final class Conversation: Identifiable {
     private(set) var segments: [Segment]
     /// What the provider is handed with its next message, after a switch.
     @ObservationIgnored private var preamble: [Provider: String] = [:]
+    /// What its model last said it does (`status`), with the turn it said it
+    /// in: shown while that turn goes on (`AgentsApp.shownStatus`).
+    public internal(set) var modelStatus: ModelStatus?
 
     public init(_ agent: Agent) {
         folder = agent.folder

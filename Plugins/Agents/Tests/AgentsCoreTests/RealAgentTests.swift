@@ -61,7 +61,7 @@ struct RealAgentTests {
         let socket = "/tmp/udeck-real-mcp-\(UUID().uuidString.prefix(8)).sock"
         let chat = UUID()
         let asked = Asked()
-        let listener = UDeckMCPListener(path: socket) { tool, callers, from in
+        let listener = UDeckMCPListener(path: socket) { tool, _, callers, from in
             asked.add(tool, callers, from)
             return from == chat.uuidString ? "Чат «Проверка звука», группа Udeck" : "Этот чат не найден в uDeck"
         }
@@ -384,6 +384,132 @@ struct RealSteerTests {
         #expect(first < taken, "after a command")
         #expect(session.lastAnswer.contains("BANANA"), "the same turn heeded it: \(session.lastAnswer)")
         #expect(finished == 1, "one turn")
+        await session.archive()
+        await session.close()
+    }
+}
+
+
+/// `status` against the person's own CLIs, only when asked (`REAL_STATUS=1`;
+/// Claude under `REAL_CLAUDE_CONFIG`, its model `REAL_CLAUDE_MODEL` or Haiku):
+/// one long turn each, the model's line shown while it goes on.
+@Suite("Real agents say what they do", .serialized,
+       .enabled(if: ProcessInfo.processInfo.environment["REAL_STATUS"] == "1"))
+@MainActor
+struct RealStatusTests {
+    /// A long turn that begins with the model's line (`status`) — or, to see
+    /// whether a model says it of itself, `REAL_STATUS_TASK`.
+    static let statusTask = ProcessInfo.processInfo.environment["REAL_STATUS_TASK"]
+        ?? "Сначала вызови инструмент status MCP-сервера udeck с текстом «проверяю строку статуса». "
+        + "Затем выполни команду sleep 20. Потом ответь одним словом: готово."
+
+    /// What uDeck's server is answered in a real turn: `status` as Agents
+    /// answers it, for `conversation`; what the list and the card showed
+    /// while the turn went on.
+    final class StatusSeen: @unchecked Sendable {
+        var tools: [String] = []
+        var lines: Set<String> = []
+        var live: Set<String> = []
+    }
+
+    static func statusListener(_ socket: String, _ app: AgentsApp, _ conversation: Conversation,
+                               _ seen: StatusSeen) -> UDeckMCPListener {
+        UDeckMCPListener(path: socket) { tool, arguments, _, _ in
+            await MainActor.run {
+                seen.tools.append(tool)
+                return tool == "status" ? app.setStatus(arguments, of: conversation) : UDeckMCP.Reply("—")
+            }
+        }
+    }
+
+    @MainActor
+    static func look(_ app: AgentsApp, _ conversation: Conversation, _ seen: StatusSeen) {
+        if let line = AgentsCard.doingNow(conversation, app) { seen.lines.insert(line) }
+        if let text = AgentsCard.liveRow(conversation, app)?["items"]?[0]?["badge"]?["text"]?.string { seen.live.insert(text) }
+    }
+
+    @Test("Claude for real with status: called without a question, its line with ✦ in the list and the card while the turn goes on, gone at its end")
+    func realClaudeStatus() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-status-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let agents = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent(".build/debug/agents")
+        try #require(FileManager.default.isExecutableFile(atPath: agents.path), "swift build first: \(agents.path)")
+        var shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
+        if let config = ProcessInfo.processInfo.environment["REAL_CLAUDE_CONFIG"] { shell["CLAUDE_CONFIG_DIR"] = config }
+        let claude = try #require(ShellEnvironment.resolve("claude", path: shell["PATH"] ?? ""))
+        let socket = "/tmp/udeck-real-status-\(UUID().uuidString.prefix(8)).sock"
+        let arguments = ClaudeOutbound.arguments(model: ProcessInfo.processInfo.environment["REAL_CLAUDE_MODEL"] ?? "haiku")
+            + ["--setting-sources", "project", "--no-session-persistence", "--strict-mcp-config",
+               "--mcp-config", AgentsApp.mcpConfig(executable: agents, socket: socket, status: true)]
+            + AgentsApp.claudeAllowed(status: true)
+        let process = try AgentProcess(executable: claude, arguments: arguments, environment: shell, directory: folder)
+        let session = ChatSession(folder: folder, account: ChatAccount(name: "main", configDir: nil))
+        let app = AgentsApp(home: folder) { _ in }
+        let conversation = Conversation(.claude(session))
+        let seen = StatusSeen()
+        let listener = Self.statusListener(socket, app, conversation, seen)
+        try listener.start()
+        defer { listener.stop() }
+        var asked: [String] = []
+        await session.start(channel: process)
+        try await until("ready", timeout: .seconds(60)) { session.state == .idle }
+        session.send(Self.statusTask)
+        try await until("the turn's end", timeout: .seconds(180)) {
+            for ask in session.asks {
+                asked.append(ask.ask.toolName)
+                session.answer(ask, with: .allow)
+            }
+            Self.look(app, conversation, seen)
+            return session.state == .idle && !session.lastAnswer.isEmpty
+        }
+        print("tools:", seen.tools, "asked:", asked, "lines:", seen.lines, "live:", seen.live, "answer:", session.lastAnswer)
+        #expect(seen.tools.contains("status"))
+        #expect(!asked.contains { $0.contains("status") }, "status runs without a question")
+        #expect(seen.lines.contains { $0.hasPrefix("✦ проверяю строку статуса") }, "the list and the peek")
+        #expect(seen.live.contains { $0.hasPrefix("✦ проверяю строку статуса") }, "the card")
+        #expect(AgentsCard.doingNow(conversation, app) == nil && app.shownStatus(conversation) == nil, "gone with the turn")
+        await session.close()
+    }
+
+    @Test("Codex for real with status: run without a question by its approval_mode, its line shown while the turn goes on, gone at its end")
+    func realCodexStatus() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-status-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let agents = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent(".build/debug/agents")
+        try #require(FileManager.default.isExecutableFile(atPath: agents.path), "swift build first: \(agents.path)")
+        let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
+        let codex = try #require(ShellEnvironment.resolve("codex", path: shell["PATH"] ?? ""))
+        let socket = "/tmp/udeck-real-status-\(UUID().uuidString.prefix(8)).sock"
+        let session = CodexSession(folder: folder)
+        session.effort = "low"
+        let app = AgentsApp(home: folder) { _ in }
+        let conversation = Conversation(.codex(session))
+        let seen = StatusSeen()
+        let listener = Self.statusListener(socket, app, conversation, seen)
+        try listener.start()
+        defer { listener.stop() }
+        var asked: [String] = []
+        session.onAsk = { ask in asked.append(ask.title) }
+        await session.start(executable: codex, environment: shell,
+                            config: AgentsApp.codexMCPConfig(executable: agents, socket: socket, chat: conversation.id, status: true),
+                            instructions: UDeckMCP.codexInstructions(status: true))
+        #expect(session.state == .idle, "\(session.items)")
+        session.send(Self.statusTask)
+        try await until("the turn's end", timeout: .seconds(180)) {
+            for ask in session.asks { session.answer(ask, with: "accept") }
+            Self.look(app, conversation, seen)
+            return session.state == .idle && !session.lastAnswer.isEmpty
+        }
+        print("tools:", seen.tools, "asked:", asked, "lines:", seen.lines, "live:", seen.live, "answer:", session.lastAnswer)
+        #expect(seen.tools.contains("status"))
+        #expect(!asked.contains { $0.contains("status") }, "status runs without a question")
+        #expect(seen.lines.contains { $0.hasPrefix("✦ проверяю строку статуса") })
+        #expect(seen.live.contains { $0.hasPrefix("✦ проверяю строку статуса") })
+        #expect(AgentsCard.doingNow(conversation, app) == nil && app.shownStatus(conversation) == nil, "gone with the turn")
         await session.archive()
         await session.close()
     }

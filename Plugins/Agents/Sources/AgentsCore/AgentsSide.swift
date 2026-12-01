@@ -274,10 +274,12 @@ extension AgentsCard {
     }
 
     /// What a working chat does this moment (Q247 «сейчас»): «Сейчас:
-    /// выполняет Bash: swift test».
+    /// выполняет Bash: swift test» — or the model's own line, when it said
+    /// one (`status`): «✦ собираю 0.9.40 · Bash».
     static func doingNow(_ conversation: Conversation, _ app: AgentsApp) -> String? {
         let agent = conversation.current
         guard agent.state == .working, let activity = agent.activity else { return nil }
+        if let line = modelLine(conversation, app) { return clipped(line, 160) }
         var said = doing(activity, app)
         if case .tool = activity {
             for item in agent.items.reversed() {

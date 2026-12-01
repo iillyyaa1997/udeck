@@ -254,7 +254,10 @@ enum AgentsCard {
             busy = false
         default:
             let stepTime = clock(now.timeIntervalSince(agent.activitySince))
-            let step = doing(activity, app) + " " + stepTime
+            // The model's own line, when it said one (`status`): in place of
+            // what Agents makes of the step, the step's tool after it.
+            let said = modelLine(session, app, now: now)
+            let step = (said ?? doing(activity, app)) + " " + stepTime
             let silent = now.timeIntervalSince(agent.lastHeard)
             let quietIsTheTool: Bool = switch activity {
             // Compacting says nothing until it is done: a long one (104 s,
@@ -273,7 +276,7 @@ enum AgentsCard {
                      // most first — the silence, else the step's time — so
                      // that a long tool's name is what is cut (lab 45989126124:
                      // «Отправляет запрос 0:36 · ти…»).
-                     [silence.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? stepTime, doing(activity, app)]]
+                     [silence.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? stepTime, said ?? doing(activity, app)]]
             tone = silence == nil ? "run" : "warn"
             if case .asking = activity { busy = false }
         }

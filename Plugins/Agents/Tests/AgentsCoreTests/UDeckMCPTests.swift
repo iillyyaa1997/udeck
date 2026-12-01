@@ -12,8 +12,9 @@ struct UDeckMCPTests {
         var lines: [String] = []
     }
 
-    func answer(_ line: String, ask: (String, JSONValue) -> String? = { _, _ in "text" }) throws -> JSONValue {
-        try #require(UDeckMCP.respond(line, ask: ask).flatMap { JSONValue.line(Substring($0)) })
+    func answer(_ line: String, status: Bool = false,
+                ask: (String, JSONValue) -> UDeckMCP.Reply? = { _, _ in "text" }) throws -> JSONValue {
+        try #require(UDeckMCP.respond(line, status: status, ask: ask).flatMap { JSONValue.line(Substring($0)) })
     }
 
     @Test("initialize gives the instructions and the version asked for; a notification no answer; tools listed")
@@ -71,18 +72,24 @@ struct UDeckMCPTests {
     func socket() async throws {
         let path = "/tmp/udeck-mcp-\(UUID().uuidString.prefix(8)).sock"
         let seen = Box()
-        let listener = UDeckMCPListener(path: path) { tool, callers, chat in
-            seen.set(tool, callers, chat)
-            return "answer to \(tool)"
+        let listener = UDeckMCPListener(path: path) { tool, arguments, callers, chat in
+            seen.set(tool, callers, chat, arguments)
+            return UDeckMCP.Reply("answer to \(tool)", isError: tool == "status")
         }
         try listener.start()
         defer { listener.stop() }
         let text = await Task.detached { UDeckMCP.ask(socket: path, callers: [101, 202], tool: "chats") }.value
-        #expect(text == "answer to chats")
-        #expect(seen.tool == "chats" && seen.callers == [101, 202] && seen.chat == nil)
+        #expect(text == UDeckMCP.Reply("answer to chats"))
+        #expect(seen.tool == "chats" && seen.callers == [101, 202] && seen.chat == nil && seen.arguments == .object([:]))
         let chat = UUID().uuidString
         #expect(await Task.detached { UDeckMCP.ask(socket: path, callers: [303], chat: chat, tool: "here") }.value == "answer to here")
         #expect(seen.tool == "here" && seen.callers == [303] && seen.chat == chat)
+        // A tool's arguments in, a refusal back as one.
+        let refused = await Task.detached {
+            UDeckMCP.ask(socket: path, callers: [404], tool: "status", arguments: ["text": "собираю 0.9.40"])
+        }.value
+        #expect(refused == UDeckMCP.Reply("answer to status", isError: true))
+        #expect(seen.arguments?["text"]?.string == "собираю 0.9.40")
         #expect(await Task.detached { UDeckMCP.ask(socket: path + ".none", callers: [], tool: "here") }.value == nil,
                 "no Agents listening: nil, said as an error")
         let path2 = listener.path
@@ -94,11 +101,13 @@ struct UDeckMCPTests {
         private(set) var tool: String?
         private(set) var callers: [Int32] = []
         private(set) var chat: String?
-        func set(_ tool: String, _ callers: [Int32], _ chat: String?) {
+        private(set) var arguments: JSONValue?
+        func set(_ tool: String, _ callers: [Int32], _ chat: String?, _ arguments: JSONValue) {
             lock.lock(); defer { lock.unlock() }
             self.tool = tool
             self.callers = callers
             self.chat = chat
+            self.arguments = arguments
         }
     }
 
@@ -161,8 +170,13 @@ struct UDeckMCPTests {
         let served = try starts().dropFirst()
         #expect(served.count == 2)
         let args = served.compactMap { $0["params"]?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string) }
-        #expect(Set(args) == Set([mail, other].map { ["mcp", "--socket", AgentsApp.mcpSocket(home: home), "--chat", $0.id.uuidString] }))
-        #expect(served.allSatisfy { $0["params"]?["developerInstructions"]?.string == UDeckMCP.codexInstructions })
+        #expect(Set(args) == Set([mail, other].map {
+            ["mcp", "--socket", AgentsApp.mcpSocket(home: home), "--chat", $0.id.uuidString, "--status"]
+        }))
+        #expect(served.allSatisfy {
+            $0["params"]?["config"]?["mcp_servers"]?["udeck"]?["tools"]?["status"]?["approval_mode"]?.string == "approve"
+        })
+        #expect(served.allSatisfy { $0["params"]?["developerInstructions"]?.string == UDeckMCP.codexInstructions(status: true) })
         // Told at their start: not again at a resume.
         for chat in [mail, other] {
             let key = try #require(chat.first.nameKey)
@@ -173,8 +187,9 @@ struct UDeckMCPTests {
         #expect(app.names.entries[plainKey]?.told != true, "no server, no words")
         // A thread begun in the terminal, not told: the words at its resume.
         let resumed = CodexSession(folder: home, threadID: "from-the-terminal")
-        #expect(app.codexWords(for: resumed) == UDeckMCP.codexInstructions)
-        #expect(app.codexWords(for: CodexSession(folder: home)) == UDeckMCP.codexInstructions, "a new thread: at its start")
+        #expect(app.codexWords(for: resumed) == UDeckMCP.codexInstructions(status: true))
+        #expect(app.codexWords(for: CodexSession(folder: home)) == UDeckMCP.codexInstructions(status: true),
+                "a new thread: at its start")
         app.names.told(ChatNames.key(.codex, "from-the-terminal"))
         #expect(app.codexWords(for: resumed) == nil)
 

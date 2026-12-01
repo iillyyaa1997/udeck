@@ -350,6 +350,14 @@
       "group": "groups"
     },
     {
+      "key": "udeck_actions_status",
+      "type": "bool",
+      "default": true,
+      "label": "Models say what they are doing",
+      "help": "In a long turn the model may put a short line of its own by its chat in the list and the card — ✦ building 0.9.40 — in place of «Now: running Bash…». It goes when the turn ends. For new sessions",
+      "group": "groups"
+    },
+    {
       "key": "head_states",
       "type": "bool",
       "default": true,
