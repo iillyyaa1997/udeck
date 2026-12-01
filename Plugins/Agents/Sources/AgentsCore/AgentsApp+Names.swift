@@ -98,26 +98,58 @@ extension AgentsApp {
 
     /// The name, the group, the square's two letters and the sound in an
     /// answer — the sound nil when it will not do (`ChatSound.strict`).
+    ///
+    /// The name is the lines before the first labelled one (Group, Letters,
+    /// Sound — «Группа», «Буквы», «Звук»); a label's value is the rest of its
+    /// line, or the lines after it up to the next label: a sound's JSON spread
+    /// over lines, fenced in ```json or on the line below its label is read
+    /// whole, and nothing of it reaches the name.
     nonisolated static func named(_ answer: String) -> (name: String, group: String?, letters: String?, sound: ChatSound?) {
+        let labels = ["group": ["group", "группа"], "letters": ["letters", "буквы"], "sound": ["sound", "звук"]]
         var name: [String] = []
-        var group: String?
-        var letters: String?
-        var sound: ChatSound?
-        for line in answer.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where !line.isEmpty {
-            let lower = line.lowercased()
-            if let prefix = ["sound:", "звук:"].first(where: { lower.hasPrefix($0) }) {
-                let value = line.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: " `"))
-                sound = JSONValue.line(Substring(value)).flatMap(ChatSound.strict)
-            } else if let prefix = ["group:", "группа:"].first(where: { lower.hasPrefix($0) }) {
-                let value = line.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: " «»\"'."))
-                if !value.isEmpty, value.count <= 40 { group = value }
-            } else if let prefix = ["letters:", "буквы:"].first(where: { lower.hasPrefix($0) }) {
-                letters = squareLetters(String(line.dropFirst(prefix.count)))
-            } else {
+        var values: [String: [String]] = [:]
+        var current: String?
+        for raw in answer.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            // A label, perhaps in bold or after a list's dash: «**Sound:** {…}».
+            let bare = line.trimmingCharacters(in: CharacterSet(charactersIn: "*_#->• "))
+            let lower = bare.lowercased()
+            if let (key, word) = labels.lazy.flatMap({ key, words in words.map { (key, $0) } })
+                .first(where: { lower.hasPrefix($0.1 + ":") || lower.hasPrefix($0.1 + " :") }) {
+                current = key
+                let rest = bare.dropFirst(word.count).drop { $0 == " " || $0 == ":" || $0 == "*" || $0 == "_" }
+                values[key, default: []] = [String(rest)]
+                continue
+            }
+            if let current {
+                values[current, default: []].append(String(raw))
+            } else if !line.isEmpty {
                 name.append(line)
             }
         }
+        func value(_ key: String) -> String? {
+            let text = (values[key] ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+            return text
+        }
+        var group: String?
+        if let text = value("group") {
+            let trimmed = text.trimmingCharacters(in: CharacterSet(charactersIn: " «»\"'."))
+            if !trimmed.isEmpty, trimmed.count <= 40 { group = trimmed }
+        }
+        let letters = value("letters").flatMap { squareLetters($0) }
+        let sound = values["sound"].flatMap { soundJSON($0) }.flatMap { JSONValue.line(Substring($0)) }
+            .flatMap(ChatSound.strict)
         return (name.joined(separator: " "), group, letters, sound)
+    }
+
+    /// The JSON of a sound's lines: its fences (```json, ```) and backticks
+    /// taken off, what is around its braces left out.
+    nonisolated static func soundJSON(_ lines: [String]) -> String? {
+        let kept = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+        var text = kept.joined(separator: "\n").replacingOccurrences(of: "`", with: "")
+        guard let open = text.firstIndex(of: "{"), let close = text.lastIndex(of: "}"), open < close else { return nil }
+        text = String(text[open...close])
+        return text
     }
 
     /// Two letters or digits, the first a capital — or none.

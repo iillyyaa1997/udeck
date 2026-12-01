@@ -61,6 +61,45 @@ struct ChatSoundTests {
         #expect(AgentsApp.named("Карта").sound == nil)
     }
 
+    @Test("the name is the lines before the first label; a sound's JSON is read whole wherever it is put, and none of it reaches the name")
+    func readSpread() {
+        let want = ChatSound(mode: "lydian", root: "F4", motif: [1, 3, 5], timbre: "kalimba", tempo: 120)
+        let json = #"{"mode": "lydian", "root": "F4", "motif": [1, 3, 5], "timbre": "kalimba", "tempo": 120}"#
+        let spread = """
+            {
+              "mode": "lydian",
+              "root": "F4",
+              "motif": [1, 3, 5],
+              "timbre": "kalimba",
+              "tempo": 120
+            }
+            """
+        let answers = [
+            "one line": "Карта умного дома\nLetters: Ка\nSound: " + json,
+            "many lines": "Карта умного дома\nLetters: Ка\nSound: " + spread,
+            "fenced": "Карта умного дома\nLetters: Ка\nSound:\n```json\n" + spread + "\n```",
+            "below its label": "Карта умного дома\nLetters: Ка\nSound:\n" + json,
+            "fenced, then a label": "Карта умного дома\nSound:\n```json\n" + spread + "\n```\nLetters: Ка",
+            "in bold": "Карта умного дома\n**Letters:** Ка\n**Sound:** `" + json + "`",
+            "in Russian": "Карта умного дома\nБуквы: Ка\nЗвук: " + spread,
+        ]
+        for (what, answer) in answers {
+            let read = AgentsApp.named(answer)
+            #expect(read.name == "Карта умного дома", "\(what): \(read.name)")
+            #expect(read.letters == "Ка", "\(what)")
+            #expect(read.sound == want, "\(what)")
+        }
+        for garbage in ["Sound: кажется, что-то лёгкое", "Sound: {mode: lydian}", "Sound:\n```json\n{\"mode\": \"lydian\",\n```",
+                        "Sound:"] {
+            let read = AgentsApp.named("Карта умного дома\nLetters: Ка\n" + garbage)
+            #expect(read.name == "Карта умного дома" && read.letters == "Ка" && read.sound == nil, "\(garbage)")
+        }
+        // Lines after a label are no part of the name, whatever they say.
+        let stray = AgentsApp.named("Карта умного дома\nGroup: Дом\nи ещё строка\nLetters: Ка")
+        #expect(stray.name == "Карта умного дома" && stray.group == "Дом" && stray.letters == "Ка")
+        #expect(AgentsApp.named("Карта умного дома\nLetters:\nКа").letters == "Ка", "the value on the line below")
+    }
+
     @Test("told apart: another open chat's timbre and motif both — the next timbre none of them has; the same every time")
     func distinct() {
         let sound = ChatSound(mode: "lydian", root: "F4", motif: [1, 3, 5], timbre: "kalimba", tempo: 120)
