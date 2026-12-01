@@ -10,11 +10,23 @@ for what that promises.
 
 ## [Unreleased]
 
+- **The chats on the card's left**: a plugin's card may show its things as a
+  rail of squares (`side`) — point at one to peek at what waits there and
+  answer it; drag the rail's handle and it widens into a list with names,
+  beside the conversation while that keeps 360 points and over it when not,
+  its width kept for each window; ⌥↓ goes to the next one waiting for you; a
+  row has its own right-click menu; and a board shows them all over the card.
+- **The feed follows you**: after your message it goes down and follows;
+  scrolled back near the end, it follows again, and a growing answer no
+  longer scrolls you up — a «↓» takes you back to the newest. A feed drawn
+  empty with entries to show starts again at its newest, said in the log.
 - **A feed scrolled past its end** — a card's title over an empty, black
   feed — goes back to its newest entry when you were following it; when you
   read above, it stays where you are. Either is said in uDeck's log, and so
   is a feed that grows much shorter at once, with how tall it is and where it
   stood.
+- **Typing no longer jolts the field**: it scrolls only once it stops
+  growing.
 - **Chats have sounds of their own**: a short motif fitting each chat's name,
   played when it is done or waits for you, in place of macOS's sound — none
   while that chat is in front of you. A plugin's notice may carry a sound
@@ -27,7 +39,16 @@ for what that promises.
   update installed; paused at a limit (a plugin names it: `"sound":
   "pause"`); something broke, when a plugin stops running. «Тихо» silences
   them too.
-- Agents (installed separately): each chat's sound is chosen by Haiku with its
+- A menu group heading's mark says what it means when you point at it:
+  «✦ Haiku» — Haiku put these chats here.
+- Agents (installed separately): the chats as a rail on the card's left — by
+  state or by project, Haiku's two letters on the group's colour, what each
+  does now, its question answered there; the title line's counter and chat
+  menu are a setting; a chat is named again after each answer only in its
+  first hour; every session gets uDeck's own MCP server — where it runs, and
+  tools to see its chat and the others; a sign-in that ends is said a day
+  before with «Войти снова», and a session goes on under the same account
+  signed in longer; each chat's sound is chosen by Haiku with its
   name in its first hour; a session whose account ran out goes on under
   another at once — one claude woke for a background task too — and a message
   stopped at the limit is not lost; a skill's command with words no longer
