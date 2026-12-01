@@ -8065,7 +8065,9 @@ def _log_entries(machine, log):
 # newest 60, the newest entry the same (a tool's id stays; others get new ones).
 FEED_PLUGIN = "feedlab"
 FEED_TRIGGER = "~/.udeck-feedlab/shorter"
-FEED_NEWEST = "NEWEST-ENTRY"
+# The entry above the newest: the newest, a tool's, reads as its name alone in the
+# accessibility tree (run 46671558515: «Bash NEWEST-ENTRY» on the screen, not in the tree).
+FEED_NEWEST = "Entry 299:"
 FEED_SCRIPT = r'''#!/usr/bin/env python3
 """The lab's stand-in for a resident plugin with a long feed: 300 entries, then — once the
 check touches ~/.udeck-feedlab/shorter — the newest 60 alone, as a plugin started again sends
@@ -8125,7 +8127,8 @@ def check_a_shorter_feed_shows_its_newest(machine, check_dir, lab):
     black feed until the person scrolled. The plugin here is the lab's own
     (`FEED_SCRIPT`), dropped into `~/.udeck/plugins`; the check reads the
     panel's accessibility tree, where an entry's `shown` says its middle is
-    inside every scroll area around it.
+    inside every scroll area around it — the entry just above the newest, the
+    newest itself being a tool's, which the tree reads as its name alone.
     """
     scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
     try:
@@ -8171,7 +8174,9 @@ def _the_newest_entry(machine, lab, label, seconds):
         found = ui.walk(machine, f"reading {label}", ui.PANEL)
         newest = [w for w in found if FEED_NEWEST in (w.title + w.value + w.description)]
         entries = [w for w in found if "Entry " in (w.title + w.value + w.description) and w.shown]
+        tools = [f"{w.role} {w.title!r} {w.value!r} {w.description!r}" for w in found if "Bash" in (w.title + w.value + w.description)]
         if newest or time.monotonic() > deadline:
+            lab.note(f"   {label}: tool rows in the tree: {tools[-2:]}")
             lab.note(f"   {label}: {len(entries)} entries shown; the newest {'shown' if any(w.shown for w in newest) else 'not shown' if newest else 'not in the tree'}"
                      + (f" at {newest[-1].frame}" if newest else ""))
             if not newest:
