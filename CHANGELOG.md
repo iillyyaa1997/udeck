@@ -55,7 +55,11 @@ for what that promises.
   leaves a chat «working»; Codex asks before an MCP tool and for more
   permissions as questions in the card, and its chats have uDeck's server too;
   a chat stopped at a limit with no account to go on under says so — «Пауза»,
-  until when, with uDeck's pause sound — and no «Готово» for that turn.
+  until when, with uDeck's pause sound — and no «Готово» for that turn; the
+  models say what they are doing in a few words of their own — a ✦ line by
+  their chat in the list and the card, in place of «Сейчас: …», gone when the
+  turn ends — and Agents reminds them once in a turn that goes on for a
+  minute without one.
 
 ## [0.9.39] — 2026-11-30
 
