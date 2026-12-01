@@ -40,6 +40,7 @@ public struct CodexAsk: Sendable, Equatable, Identifiable {
         switch ask.kind {
         case .command: "Shell"
         case .fileChange: "Edit"
+        case .mcpTool(let server, let tool, _): tool.map { $0 + " · " + server } ?? server
         case .other(let method): method
         }
     }
@@ -48,6 +49,7 @@ public struct CodexAsk: Sendable, Equatable, Identifiable {
         switch ask.kind {
         case .command(let command): command
         case .fileChange: ask.reason ?? ""
+        case .mcpTool(_, _, let message): message
         case .other: ask.reason ?? ""
         }
     }
@@ -172,7 +174,19 @@ public final class CodexSession: Identifiable {
 
     // MARK: - Starting
 
-    public func start(executable: URL, arguments: [String] = ["app-server"], environment: [String: String]) async {
+    /// The process of its `codex app-server`: the parent of the MCP servers
+    /// it starts for the thread.
+    public var processIdentifier: Int32? { connection?.processIdentifier }
+
+    /// - Parameters:
+    ///   - config: overrides of the person's Codex settings for this thread,
+    ///     given at its start and at every resume — Codex keeps none of them
+    ///     with the thread (measured 12-01): uDeck's MCP server.
+    ///   - instructions: words for the model at the thread's start, kept in
+    ///     the thread. Codex takes none at a resume (`developerInstructions`
+    ///     and `config.developer_instructions` both, measured 12-01).
+    public func start(executable: URL, arguments: [String] = ["app-server"], environment: [String: String],
+                      config: JSONValue? = nil, instructions: String? = nil) async {
         do {
             let connection = try CodexConnection(executable: executable, arguments: arguments,
                                                  environment: environment, directory: folder)
@@ -192,12 +206,17 @@ public final class CodexSession: Identifiable {
             }
             let result: JSONValue
             if let threadID {
-                result = try await connection.request("thread/resume", ["threadId": .string(threadID)])
+                var params: [String: JSONValue] = ["threadId": .string(threadID)]
+                if let config { params["config"] = config }
+                result = try await connection.request("thread/resume", .object(params))
             } else {
                 // The approval policy and the sandbox are the person's, from
                 // their Codex settings: it asks when a command leaves the
                 // project, as in the terminal.
-                result = try await connection.request("thread/start", ["cwd": .string(folder.path)])
+                var params: [String: JSONValue] = ["cwd": .string(folder.path)]
+                if let config { params["config"] = config }
+                if let instructions { params["developerInstructions"] = .string(instructions) }
+                result = try await connection.request("thread/start", .object(params))
             }
             let resumed = threadID != nil
             if let limits = try? await connection.request("account/rateLimits/read", [:], timeout: .seconds(10)) {
@@ -463,6 +482,12 @@ public final class CodexSession: Identifiable {
             asks.append(ask)
             activity = .asking
             onAsk?(ask)
+            return
+        }
+        // A request uDeck does not take up is answered at once — the turn
+        // would wait on it for ever.
+        if let reply = CodexOutbound.refusal(event), let connection {
+            Task { try? await connection.send(reply) }
             return
         }
         guard case .notification(let method, let params) = event else { return }

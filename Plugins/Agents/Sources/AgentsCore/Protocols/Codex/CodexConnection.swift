@@ -35,6 +35,9 @@ public actor CodexConnection {
         (events, eventsContinuation) = AsyncStream.makeStream(of: CodexInbound.self)
     }
 
+    /// The program's process.
+    public nonisolated var processIdentifier: Int32 { process.processIdentifier }
+
     public func start() {
         guard reader == nil else { return }
         let lines = process.lines

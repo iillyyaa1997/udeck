@@ -962,15 +962,25 @@ enum AgentsCard {
 
     static func codexAskRow(_ ask: CodexAsk, _ app: AgentsApp) -> JSONValue {
         let short = narrow(app)
-        return ["id": .string(ask.requestID),
-                "title": .string(app.t("Хочет выполнить ", "Wants to run ") + ask.title),
-                "detail": .string(ask.summary),
-                "buttons": [
-                    ["id": .string("allow:" + ask.requestID), "label": .string(app.t("Разрешить", "Allow")), "primary": true],
-                    ["id": .string("always:" + ask.requestID),
-                     "label": .string(short ? app.t("В сессии", "Session") : app.t("Разрешать в этой сессии", "Allow this session"))],
-                    ["id": .string("deny:" + ask.requestID), "label": .string(app.t("Отклонить", "Deny"))],
-                ]]
+        var buttons: [JSONValue] = [["id": .string("allow:" + ask.requestID), "label": .string(app.t("Разрешить", "Allow")),
+                                     "primary": true]]
+        if ask.ask.offersSession {
+            buttons.append(["id": .string("always:" + ask.requestID),
+                            "label": .string(short ? app.t("В сессии", "Session") : app.t("Разрешать в этой сессии", "Allow this session"))])
+        }
+        buttons.append(["id": .string("deny:" + ask.requestID), "label": .string(app.t("Отклонить", "Deny"))])
+        return ["id": .string(ask.requestID), "title": .string(codexAskTitle(ask, app)), "detail": .string(ask.summary),
+                "buttons": .array(buttons)]
+    }
+
+    /// «Хочет выполнить Shell»; for an MCP tool its tool and server —
+    /// «Хочет вызвать here сервера probe».
+    static func codexAskTitle(_ ask: CodexAsk, _ app: AgentsApp) -> String {
+        guard case .mcpTool(let server, let tool, _) = ask.ask.kind else {
+            return app.t("Хочет выполнить ", "Wants to run ") + ask.title
+        }
+        guard let tool else { return app.t("Хочет вызвать инструмент сервера ", "Wants to call a tool of ") + server }
+        return app.t("Хочет вызвать \(tool) сервера \(server)", "Wants to call \(tool) of \(server)")
     }
 
     /// What a session is doing, and where it is shown when that is another

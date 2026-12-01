@@ -9,9 +9,11 @@ import UDeckAgents
 /// where the model is — Claude Code puts a server's instructions into its
 /// system prompt — and its tools ask the running Agents over its socket.
 ///
-/// A chat is found by the CLI that started the server: the server's parent,
-/// or the one above it, is that chat's `claude` — the same across an Agents
-/// restart, while a keeper keeps the CLI and the CLI keeps its servers.
+/// A chat is found by its id when the server is given one (`--chat`: Codex,
+/// whose MCP servers are given per thread), else by the CLI that started the
+/// server: the server's parent, or the one above it, is that chat's `claude` —
+/// the same across an Agents restart, while a keeper keeps the CLI and the CLI
+/// keeps its servers.
 public enum UDeckMCP {
     /// What the model is told about where it runs, once, in the system prompt.
     public static let instructions = """
@@ -32,14 +34,17 @@ public enum UDeckMCP {
         например, прежде чем ждать человека, или когда спрашивают про другие чаты.
         """
 
-    /// The tools, as `tools/list` gives them.
+    /// The tools, as `tools/list` gives them. Both only read: marked so, which
+    /// Codex calls without asking the person (codex 0.160, measured 12-01).
     public static let tools: [JSONValue] = [
         ["name": "here",
          "description": .string("Your chat in uDeck: its name, group and two letters, its state and since when, where it is shown (the panel's card, a tab, a window of its own, a mini window) and how big, its folder, and how long since the person last touched the keyboard or mouse."),
-         "inputSchema": ["type": "object", "properties": .object([:])]],
+         "inputSchema": ["type": "object", "properties": .object([:])],
+         "annotations": ["readOnlyHint": true]],
         ["name": "chats",
          "description": .string("The other chats in uDeck: each one's name, group, state — waiting for the person (and for what), working, ready — for how long, its folder and its last line."),
-         "inputSchema": ["type": "object", "properties": .object([:])]],
+         "inputSchema": ["type": "object", "properties": .object([:])],
+         "annotations": ["readOnlyHint": true]],
     ]
 
     /// The server: one JSON-RPC message a line on stdin, its answer a line on
@@ -47,12 +52,16 @@ public enum UDeckMCP {
     public static func main(_ arguments: [String]) -> Never {
         setvbuf(stdout, nil, _IOLBF, 0)
         signal(SIGPIPE, SIG_IGN)
-        let socket = arguments.firstIndex(of: "--socket").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        let value = { (flag: String) in
+            arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        }
+        let socket = value("--socket")
+        let chat = value("--chat")
         let callers = ancestors(of: getpid())
         while let line = readLine(strippingNewline: true) {
             guard let answer = respond(line, ask: { tool, _ in
                 guard let socket else { return nil }
-                return ask(socket: socket, callers: callers, tool: tool)
+                return ask(socket: socket, callers: callers, chat: chat, tool: tool)
             }) else { continue }
             FileHandle.standardOutput.write(Data((answer + "\n").utf8))
         }
@@ -101,8 +110,10 @@ public enum UDeckMCP {
 
     // MARK: - Asking Agents
 
-    /// One question to the running Agents: a line there, a line back.
-    public static func ask(socket path: String, callers: [Int32], tool: String, seconds: Double = 5) -> String? {
+    /// One question to the running Agents: a line there, a line back. `chat`:
+    /// the chat's id, when the server was given one.
+    public static func ask(socket path: String, callers: [Int32], chat: String? = nil, tool: String,
+                           seconds: Double = 5) -> String? {
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
@@ -123,7 +134,9 @@ public enum UDeckMCP {
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         var limit = timeval(tv_sec: Int(seconds), tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-        let request: JSONValue = ["tool": .string(tool), "callers": .array(callers.map { .number(Double($0)) })]
+        var fields: [String: JSONValue] = ["tool": .string(tool), "callers": .array(callers.map { .number(Double($0)) })]
+        if let chat { fields["chat"] = .string(chat) }
+        let request = JSONValue.object(fields)
         let out = Array(((try? request.encodedLine()) ?? "{}").utf8) + [10]
         guard out.withUnsafeBytes({ write(fd, $0.baseAddress, $0.count) }) == out.count else { return nil }
         var received = Data()

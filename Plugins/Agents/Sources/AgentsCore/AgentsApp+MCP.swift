@@ -4,16 +4,16 @@ import Foundation
 import UDeckAgents
 
 /// The socket uDeck's MCP servers ask Agents over (Q253): a line in — the
-/// tool and the processes above the server — and a line back with the text.
-/// The same user only, as a keeper's.
+/// tool, the processes above the server and the chat's id when it was given
+/// one — and a line back with the text. The same user only, as a keeper's.
 final class UDeckMCPListener: @unchecked Sendable {
     let path: String
     private var listener: Int32 = -1
     private var source: DispatchSourceRead?
     private let queue = DispatchQueue(label: "udeck-mcp")
-    private let answer: @Sendable (String, [Int32]) async -> String
+    private let answer: @Sendable (String, [Int32], String?) async -> String
 
-    init(path: String, answer: @escaping @Sendable (String, [Int32]) async -> String) {
+    init(path: String, answer: @escaping @Sendable (String, [Int32], String?) async -> String) {
         self.path = path
         self.answer = answer
     }
@@ -88,9 +88,10 @@ final class UDeckMCPListener: @unchecked Sendable {
             return
         }
         let callers = (request["callers"]?.array ?? []).compactMap { $0.int.map(Int32.init) }
+        let chat = request["chat"]?.string
         let answer = answer
         Task {
-            let text = await answer(tool, callers)
+            let text = await answer(tool, callers, chat)
             let reply: JSONValue = ["text": .string(text)]
             let out = Array(((try? reply.encodedLine()) ?? "{}").utf8) + [10]
             _ = out.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
@@ -110,8 +111,8 @@ extension AgentsApp {
     /// tests' apps, which have none.
     public func startMCP() {
         guard mcpListener == nil else { return }
-        let listener = UDeckMCPListener(path: Self.mcpSocket(home: home)) { [weak self] tool, callers in
-            await MainActor.run { self?.mcpAnswer(tool, callers: callers) ?? "" }
+        let listener = UDeckMCPListener(path: Self.mcpSocket(home: home)) { [weak self] tool, callers, chat in
+            await MainActor.run { self?.mcpAnswer(tool, callers: callers, chat: chat) ?? "" }
         }
         do {
             try listener.start()
@@ -131,17 +132,33 @@ extension AgentsApp {
         return (try? config.encodedLine()) ?? "{}"
     }
 
-    /// The chat whose `claude` started the server: one of `callers`.
-    func conversation(started callers: [Int32]) -> Conversation? {
-        conversations.first { conversation in
-            guard let pid = conversation.claude?.processIdentifier else { return false }
-            return callers.contains(pid)
+    /// A Codex thread's `config`: uDeck's server, the plugin's own binary in
+    /// its `mcp` role, told which chat it serves — Codex starts its MCP
+    /// servers per thread, from the config the thread is started or resumed
+    /// with (measured 12-01, codex 0.160).
+    nonisolated static func codexMCPConfig(executable: URL, socket: String, chat: UUID) -> JSONValue {
+        ["mcp_servers": ["udeck": [
+            "command": .string(executable.path),
+            "args": ["mcp", "--socket", .string(socket), "--chat", .string(chat.uuidString)],
+        ]]]
+    }
+
+    /// The chat the server serves: the one with its id when it was given one,
+    /// else the one whose `claude` or `codex app-server` started it — one of
+    /// `callers`.
+    func conversation(chat: String? = nil, started callers: [Int32]) -> Conversation? {
+        if let chat, let id = UUID(uuidString: chat), let found = conversations.first(where: { $0.id == id }) {
+            return found
+        }
+        return conversations.first { conversation in
+            [conversation.claude?.processIdentifier, conversation.codex?.processIdentifier]
+                .contains { $0.map(callers.contains) == true }
         }
     }
 
-    /// A tool's text, for the chat whose `claude` is among `callers`.
-    func mcpAnswer(_ tool: String, callers: [Int32], now: Date = Date()) -> String {
-        guard let conversation = conversation(started: callers) else {
+    /// A tool's text, for the chat with the id `chat`, or whose CLI is among `callers`.
+    func mcpAnswer(_ tool: String, callers: [Int32], chat: String? = nil, now: Date = Date()) -> String {
+        guard let conversation = conversation(chat: chat, started: callers) else {
             return t("Этот чат не найден в uDeck: возможно, он запущен не из Agents.",
                      "This chat is not one uDeck's Agents runs: it may have been started elsewhere.")
         }

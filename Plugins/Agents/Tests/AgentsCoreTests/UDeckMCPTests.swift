@@ -30,6 +30,8 @@ struct UDeckMCPTests {
         #expect(tools["id"]?.string == "t")
         #expect(tools["result"]?["tools"]?.array?.compactMap { $0["name"]?.string } == ["here", "chats"])
         #expect(tools["result"]?["tools"]?.array?.allSatisfy { $0["inputSchema"]?["type"]?.string == "object" } == true)
+        #expect(tools["result"]?["tools"]?.array?.allSatisfy { $0["annotations"]?["readOnlyHint"]?.bool == true } == true,
+                "both only read: Codex calls them without asking")
         #expect(try answer(#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#)["result"] == .object([:]))
     }
 
@@ -53,19 +55,22 @@ struct UDeckMCPTests {
         #expect(UDeckMCP.respond("not json", ask: { _, _ in nil }) == nil)
     }
 
-    @Test("a question over the socket: the tool and the processes above the server in, the text back")
+    @Test("a question over the socket: the tool, the processes above the server and the chat's id in, the text back")
     func socket() async throws {
         let path = "/tmp/udeck-mcp-\(UUID().uuidString.prefix(8)).sock"
         let seen = Box()
-        let listener = UDeckMCPListener(path: path) { tool, callers in
-            seen.set(tool, callers)
+        let listener = UDeckMCPListener(path: path) { tool, callers, chat in
+            seen.set(tool, callers, chat)
             return "answer to \(tool)"
         }
         try listener.start()
         defer { listener.stop() }
         let text = await Task.detached { UDeckMCP.ask(socket: path, callers: [101, 202], tool: "chats") }.value
         #expect(text == "answer to chats")
-        #expect(seen.tool == "chats" && seen.callers == [101, 202])
+        #expect(seen.tool == "chats" && seen.callers == [101, 202] && seen.chat == nil)
+        let chat = UUID().uuidString
+        #expect(await Task.detached { UDeckMCP.ask(socket: path, callers: [303], chat: chat, tool: "here") }.value == "answer to here")
+        #expect(seen.tool == "here" && seen.callers == [303] && seen.chat == chat)
         #expect(await Task.detached { UDeckMCP.ask(socket: path + ".none", callers: [], tool: "here") }.value == nil,
                 "no Agents listening: nil, said as an error")
         let path2 = listener.path
@@ -76,10 +81,12 @@ struct UDeckMCPTests {
         private let lock = NSLock()
         private(set) var tool: String?
         private(set) var callers: [Int32] = []
-        func set(_ tool: String, _ callers: [Int32]) {
+        private(set) var chat: String?
+        func set(_ tool: String, _ callers: [Int32], _ chat: String?) {
             lock.lock(); defer { lock.unlock() }
             self.tool = tool
             self.callers = callers
+            self.chat = chat
         }
     }
 
@@ -98,6 +105,60 @@ struct UDeckMCPTests {
         #expect(server["type"]?.string == "stdio")
         #expect(server["command"]?.string == "/Users/me/.udeck/plugins/agents/agents")
         #expect(server["args"]?.array?.compactMap(\.string) == ["mcp", "--socket", "/Users/me/.udeck/agents/udeck.sock"])
+    }
+
+    @Test("a Codex thread's config names the same binary and socket, and the chat it serves")
+    func codexConfig() throws {
+        let chat = UUID()
+        let config = AgentsApp.codexMCPConfig(executable: URL(fileURLWithPath: "/Users/me/.udeck/plugins/agents/agents"),
+                                              socket: "/Users/me/.udeck/agents/udeck.sock", chat: chat)
+        let server = try #require(config["mcp_servers"]?["udeck"])
+        #expect(server["command"]?.string == "/Users/me/.udeck/plugins/agents/agents")
+        #expect(server["args"]?.array?.compactMap(\.string)
+            == ["mcp", "--socket", "/Users/me/.udeck/agents/udeck.sock", "--chat", chat.uuidString])
+    }
+
+    @Test("a Codex chat: no server without the plugin's own binary (the tests, the lab); with it, uDeck's server and the chat's id; here found by the id, or by its app-server")
+    func codexChat() async throws {
+        setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mcp-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let record = home.appendingPathComponent(".fake-codex-record")
+        FileManager.default.createFile(atPath: record.path, contents: Data())
+        func starts() throws -> [JSONValue] {
+            try String(contentsOf: record, encoding: .utf8).split(separator: "\n").compactMap { JSONValue.line($0) }
+                .filter { $0["params"]?["ephemeral"]?.bool != true }
+        }
+        let app = AgentsApp(home: home) { _ in }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        await app.newConversation(in: home, provider: .codex)
+        try await until("the plain one idle") { app.conversations.first?.codex?.state == .idle }
+        let plain = try #require(starts().first)
+        #expect(plain["params"]?["config"] == nil && plain["params"]?["developerInstructions"] == nil)
+
+        app.keeperExecutable = URL(fileURLWithPath: "/Users/me/.udeck/plugins/agents/agents")
+        await app.newConversation(in: home, provider: .codex)
+        let mail = try #require(app.conversations.last)
+        await app.newConversation(in: home, provider: .codex)
+        let other = try #require(app.conversations.last)
+        try await until("idle") { app.conversations.allSatisfy { $0.codex?.state == .idle } }
+        mail.first.name("Почта", from: .person)
+        other.first.name("Сборка", from: .person)
+
+        let served = try starts().dropFirst()
+        #expect(served.count == 2)
+        let args = served.compactMap { $0["params"]?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string) }
+        #expect(Set(args) == Set([mail, other].map { ["mcp", "--socket", AgentsApp.mcpSocket(home: home), "--chat", $0.id.uuidString] }))
+        #expect(served.allSatisfy { $0["params"]?["developerInstructions"]?.string == UDeckMCP.instructions })
+
+        #expect(app.mcpAnswer("here", callers: [], chat: mail.id.uuidString).hasPrefix("Чат «Почта»"))
+        let pid = try #require(other.codex?.processIdentifier)
+        #expect(app.mcpAnswer("here", callers: [999_999, pid]).hasPrefix("Чат «Сборка»"), "no id: its app-server among the callers")
+        #expect(app.mcpAnswer("here", callers: [pid], chat: mail.id.uuidString).hasPrefix("Чат «Почта»"), "the id first")
+        #expect(app.mcpAnswer("chats", callers: [], chat: mail.id.uuidString).contains("«Сборка»"))
+        #expect(app.mcpAnswer("here", callers: [1], chat: UUID().uuidString).contains("не найден"))
+        for conversation in app.conversations { for agent in conversation.agents.values { await agent.close() } }
     }
 
     @Test("here and chats: the chat found by its claude, its state and where it is shown; the others, waiting first")

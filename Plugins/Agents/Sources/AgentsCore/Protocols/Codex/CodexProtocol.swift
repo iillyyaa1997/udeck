@@ -40,21 +40,36 @@ public enum CodexInbound: Sendable, Equatable {
         }
     }
 
-    /// An approval the server is waiting for, when this is one.
+    /// An approval the server is waiting for, when this is one: a command, a
+    /// file change — and an MCP tool, which Codex asks about as an MCP
+    /// elicitation marked `codex_approval_kind: "mcp_tool_call"` (codex 0.160,
+    /// measured 12-01: a tool without `readOnlyHint`, under the person's
+    /// approval policy).
     public var approval: CodexApprovalAsk? {
-        guard case .request(let id, let method, let params) = self, method.hasSuffix("/requestApproval") else {
+        guard case .request(let id, let method, let params) = self,
+              method.hasSuffix("/requestApproval") || Self.isToolApproval(method, params) else {
             return nil
         }
         return CodexApprovalAsk(id: id, method: method, params: params)
     }
+
+    static let elicitation = "mcpServer/elicitation/request"
+
+    static func isToolApproval(_ method: String, _ params: JSONValue) -> Bool {
+        method == elicitation && params["_meta"]?["codex_approval_kind"]?.string == "mcp_tool_call"
+    }
 }
 
-/// `item/commandExecution/requestApproval`, `item/fileChange/requestApproval` and
-/// whatever else ends in `/requestApproval`.
+/// `item/commandExecution/requestApproval`, `item/fileChange/requestApproval`,
+/// whatever else ends in `/requestApproval`, and an MCP tool's approval
+/// (`mcpServer/elicitation/request` with `codex_approval_kind: "mcp_tool_call"`).
 public struct CodexApprovalAsk: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
         case command(String)
         case fileChange
+        /// The server, the tool when Codex's words name it, and those words —
+        /// `Allow the probe MCP server to run tool "here"?`.
+        case mcpTool(server: String, tool: String?, message: String)
         case other(String)
     }
 
@@ -78,8 +93,28 @@ public struct CodexApprovalAsk: Sendable, Equatable {
         switch method {
         case "item/commandExecution/requestApproval": kind = .command(params["command"]?.string ?? "")
         case "item/fileChange/requestApproval": kind = .fileChange
+        case CodexInbound.elicitation:
+            let message = params["message"]?.string ?? ""
+            kind = .mcpTool(server: params["serverName"]?.string ?? "", tool: Self.tool(in: message), message: message)
         default: kind = .other(method)
         }
+    }
+
+    /// Whether «for this session» can be answered: always for a command or a
+    /// file change (`acceptForSession`); for an MCP tool when Codex offers to
+    /// keep it (`_meta.persist` holds `session`).
+    public var offersSession: Bool {
+        guard case .mcpTool = kind else { return true }
+        return params["_meta"]?["persist"]?.array?.contains(.string("session")) == true
+    }
+
+    /// The tool in Codex's question, `… to run tool "here"?`: it sends no field
+    /// of its own for it (0.160).
+    static func tool(in message: String) -> String? {
+        guard let start = message.range(of: "tool \"")?.upperBound,
+              let end = message[start...].firstIndex(of: "\"") else { return nil }
+        let name = String(message[start..<end])
+        return name.isEmpty ? nil : name
     }
 }
 
@@ -181,8 +216,30 @@ public enum CodexOutbound {
     /// `{"acceptWithExecpolicyAmendment": {"execpolicy_amendment": [...]}}`, that
     /// also allows matching commands from now on. Codex has no "always" beyond
     /// that and the session — the approval card offers what the provider has.
+    ///
+    /// An MCP tool is answered as an elicitation: `{"action": "accept",
+    /// "content": {}}` or `{"action": "decline"}`; for this session, the
+    /// accept with `"_meta": {"persist": "session"}` — measured on codex 0.160
+    /// (12-01): the same tool called twice asked once, twice without it.
     public static func decide(_ ask: CodexApprovalAsk, _ decision: JSONValue) -> JSONValue {
-        ["id": ask.id, "result": ["decision": decision]]
+        guard case .mcpTool = ask.kind else { return ["id": ask.id, "result": ["decision": decision]] }
+        let result: JSONValue = switch decision.string {
+        case "accept": ["action": "accept", "content": .object([:])]
+        case "acceptForSession": ["action": "accept", "content": .object([:]), "_meta": ["persist": "session"]]
+        case "cancel": ["action": "cancel"]
+        default: ["action": "decline"]
+        }
+        return ["id": ask.id, "result": result]
+    }
+
+    /// The answer to a request of the server's that uDeck does not take up —
+    /// so no turn waits on it for ever: an elicitation is declined, anything
+    /// else told the method is not there (JSON-RPC -32601). Nil for what is
+    /// not such a request: approvals have answers of their own.
+    public static func refusal(_ inbound: CodexInbound) -> JSONValue? {
+        guard case .request(let id, let method, _) = inbound, inbound.approval == nil else { return nil }
+        if method == CodexInbound.elicitation { return ["id": id, "result": ["action": "decline"]] }
+        return ["id": id, "error": ["code": -32601, "message": .string("uDeck's Agents does not handle \(method)")]]
     }
 
     public static func rateLimits(id: Int) -> JSONValue { request(id: id, "account/rateLimits/read") }

@@ -18,6 +18,117 @@ struct CodexSessionTests {
         return (session, folder)
     }
 
+    @Test("Codex's requests sorted: an MCP tool's approval, an elicitation of no kind, a method unknown — and the shape of each answer")
+    func requestsSorted() throws {
+        let message = "Allow the probe MCP server to run tool \"here\"?"
+        let tool = CodexInbound(["id": 7, "method": "mcpServer/elicitation/request",
+                                 "params": ["serverName": "probe", "message": .string(message), "mode": "form",
+                                            "_meta": ["codex_approval_kind": "mcp_tool_call", "persist": ["session", "always"]]]])
+        let approval = try #require(tool.approval)
+        #expect(approval.kind == .mcpTool(server: "probe", tool: "here", message: message))
+        #expect(approval.offersSession)
+        #expect(CodexOutbound.decide(approval, "accept") == ["id": 7, "result": ["action": "accept", "content": .object([:])]])
+        #expect(CodexOutbound.decide(approval, "acceptForSession")
+            == ["id": 7, "result": ["action": "accept", "content": .object([:]), "_meta": ["persist": "session"]]])
+        #expect(CodexOutbound.decide(approval, "decline") == ["id": 7, "result": ["action": "decline"]])
+        #expect(CodexOutbound.refusal(tool) == nil, "an approval has an answer of its own")
+
+        let once = CodexInbound(["id": 9, "method": "mcpServer/elicitation/request",
+                                 "params": ["serverName": "probe", "message": "Allow the probe MCP server to run tool?",
+                                            "_meta": ["codex_approval_kind": "mcp_tool_call"]]])
+        #expect(once.approval?.offersSession == false, "no session to keep it for unless Codex offers one")
+        #expect(once.approval?.kind == .mcpTool(server: "probe", tool: nil, message: "Allow the probe MCP server to run tool?"))
+
+        let colour = CodexInbound(["id": 8, "method": "mcpServer/elicitation/request", "params": ["message": "Pick a colour"]])
+        #expect(colour.approval == nil)
+        #expect(CodexOutbound.refusal(colour) == ["id": 8, "result": ["action": "decline"]])
+        let unknown = CodexInbound(["id": "x", "method": "item/tool/call", "params": .object([:])])
+        #expect(unknown.approval == nil)
+        #expect(CodexOutbound.refusal(unknown)?["id"] == "x")
+        #expect(CodexOutbound.refusal(unknown)?["error"]?["code"]?.int == -32601)
+        #expect(CodexOutbound.refusal(CodexInbound(["method": "turn/started", "params": .object([:])])) == nil, "a notification")
+
+        let command = try #require(CodexInbound(["id": 3, "method": "item/commandExecution/requestApproval",
+                                                 "params": ["command": "ls"]]).approval)
+        #expect(command.offersSession)
+        #expect(CodexOutbound.decide(command, "acceptForSession") == ["id": 3, "result": ["decision": "acceptForSession"]])
+    }
+
+    @Test("an MCP tool Codex asks about: its tool and server asked; allowed for the session it runs and Codex keeps it, declined the turn goes on")
+    func mcpToolAsked() async throws {
+        let (session, folder) = try await started()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        session.send("[mcp] Where am I?")
+        try await until("the approval") { !session.asks.isEmpty }
+        let ask = try #require(session.asks.first)
+        let message = "Allow the udeck MCP server to run tool \"here\"?"
+        #expect(ask.ask.kind == .mcpTool(server: "udeck", tool: "here", message: message))
+        #expect(ask.title == "here · udeck")
+        #expect(ask.summary == message)
+        session.answer(ask, with: "acceptForSession")
+        try await until("the turn's end") { session.state == .idle }
+        #expect(session.asks.isEmpty)
+        #expect(session.lastAnswer == "here: Чат «Сборка». Kept for the session.")
+        #expect(session.items.contains { if case .tool(_, "here", "udeck", let result) = $0 { result != nil } else { false } })
+
+        session.send("[mcp] Once more")
+        try await until("the second approval") { !session.asks.isEmpty }
+        session.answer(try #require(session.asks.first), with: "decline")
+        try await until("the second turn's end") { session.state == .idle }
+        #expect(session.lastAnswer == "All right, I will not call it.")
+        await session.close()
+    }
+
+    @Test("requests uDeck does not take up are answered at once — an elicitation declined, an unknown method an error — so the turn ends")
+    func unknownRequests() async throws {
+        let (session, folder) = try await started()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var finished = 0
+        session.onTurnFinished = { _ in finished += 1 }
+        session.send("[unknown] Anything")
+        try await until("the turn's end") { session.state == .idle && finished == 1 }
+        #expect(session.lastAnswer == "Answered: decline, -32601.")
+        #expect(session.asks.isEmpty, "nothing asked of the person")
+        await session.close()
+    }
+
+    @Test("uDeck's server and words go with the thread's start; the server again with a resume, the words not; none without them")
+    func startedWithServer() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let record = folder.appendingPathComponent(".fake-codex-record")
+        FileManager.default.createFile(atPath: record.path, contents: Data())
+        let environment = ["PATH": "/usr/bin:/bin"]
+        let chat = UUID()
+        let config = AgentsApp.codexMCPConfig(executable: URL(fileURLWithPath: "/Users/me/.udeck/plugins/agents/agents"),
+                                              socket: "/Users/me/.udeck/agents/udeck.sock", chat: chat)
+        for threadID in [nil, "saved-thread-1"] {
+            let session = CodexSession(folder: folder, threadID: threadID)
+            await session.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
+                                environment: environment, config: config, instructions: UDeckMCP.instructions)
+            #expect(session.state == .idle)
+            await session.close()
+        }
+        let plain = CodexSession(folder: folder)
+        await plain.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
+                          environment: environment)
+        await plain.close()
+
+        let lines = try String(contentsOf: record, encoding: .utf8).split(separator: "\n").compactMap { JSONValue.line($0) }
+        #expect(lines.map { $0["method"]?.string } == ["thread/start", "thread/resume", "thread/start"])
+        let start = lines[0]["params"], resume = lines[1]["params"], bare = lines[2]["params"]
+        #expect(start?["cwd"]?.string == folder.path)
+        #expect(start?["config"] == config)
+        #expect(start?["config"]?["mcp_servers"]?["udeck"]?["args"]?.array?.compactMap(\.string)
+            == ["mcp", "--socket", "/Users/me/.udeck/agents/udeck.sock", "--chat", chat.uuidString])
+        #expect(start?["developerInstructions"]?.string == UDeckMCP.instructions)
+        #expect(resume?["threadId"]?.string == "saved-thread-1")
+        #expect(resume?["config"] == config, "Codex keeps no config with the thread: given again")
+        #expect(resume?["developerInstructions"] == nil, "Codex takes none at a resume")
+        #expect(bare?["config"] == nil && bare?["developerInstructions"] == nil)
+    }
+
     @Test("a turn: the answer streamed, a command asked about, allowed, its output, the closing words, the context")
     func allowedTurn() async throws {
         let (session, folder) = try await started()

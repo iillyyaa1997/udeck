@@ -38,6 +38,90 @@ struct RealAgentTests {
         await session.close()
     }
 
+    /// What uDeck's MCP server asked Agents, from another thread.
+    final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [(tool: String, callers: [Int32], chat: String?)] = []
+        func add(_ tool: String, _ callers: [Int32], _ chat: String?) {
+            lock.lock(); defer { lock.unlock() }
+            seen.append((tool, callers, chat))
+        }
+        var all: [(tool: String, callers: [Int32], chat: String?)] { lock.lock(); defer { lock.unlock() }; return seen }
+    }
+
+    @Test("Codex for real with uDeck's server: here answered in the Codex chat, the chat found by its id, nothing asked")
+    func realCodexUDeckServer() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // The plugin's own binary, built with the tests: its `mcp` role is the server.
+        let agents = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent(".build/debug/agents")
+        #expect(FileManager.default.isExecutableFile(atPath: agents.path), "swift build first: \(agents.path)")
+        let socket = "/tmp/udeck-real-mcp-\(UUID().uuidString.prefix(8)).sock"
+        let chat = UUID()
+        let asked = Asked()
+        let listener = UDeckMCPListener(path: socket) { tool, callers, from in
+            asked.add(tool, callers, from)
+            return from == chat.uuidString ? "Чат «Проверка звука», группа Udeck" : "Этот чат не найден в uDeck"
+        }
+        try listener.start()
+        defer { listener.stop() }
+        let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
+        let codex = try #require(ShellEnvironment.resolve("codex", path: shell["PATH"] ?? ""))
+        let session = CodexSession(folder: folder)
+        session.effort = "low"
+        var questions = 0
+        session.onAsk = { _ in questions += 1 }
+        await session.start(executable: codex, environment: shell,
+                            config: AgentsApp.codexMCPConfig(executable: agents, socket: socket, chat: chat),
+                            instructions: UDeckMCP.instructions)
+        #expect(session.state == .idle, "\(session.items)")
+        session.send("Вызови инструмент here MCP-сервера udeck и перепиши его ответ дословно, одной строкой. Команд не запускай.")
+        try await until("the real turn", timeout: .seconds(180)) { session.state == .idle && !session.lastAnswer.isEmpty }
+        print("answer:", session.lastAnswer, "asked:", asked.all.map { "\($0.tool) \($0.chat ?? "-") \($0.callers)" })
+        #expect(session.lastAnswer.contains("Проверка звука"))
+        #expect(asked.all.contains { $0.tool == "here" && $0.chat == chat.uuidString })
+        #expect(asked.all.first?.callers.first == session.processIdentifier, "its parent: the thread's app-server")
+        #expect(questions == 0, "only reads: Codex asks nothing")
+        await session.archive()
+        await session.close()
+    }
+
+    @Test("Codex for real with a tool that asks first: asked in the session; allowed it runs, declined the turn ends — none hangs")
+    func realCodexToolAsked() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let probe = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("probe-mcp.py")
+        let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
+        let codex = try #require(ShellEnvironment.resolve("codex", path: shell["PATH"] ?? ""))
+        let session = CodexSession(folder: folder)
+        session.effort = "low"
+        await session.start(executable: codex, arguments: ["app-server", "-c", "mcp_servers.probe.command=\"/usr/bin/python3\"",
+                                                            "-c", "mcp_servers.probe.args=[\"\(probe.path)\"]"],
+                            environment: shell)
+        #expect(session.state == .idle, "\(session.items)")
+        for (round, decision) in ["accept", "decline"].enumerated() {
+            session.send("Вызови инструмент ping MCP-сервера probe и перепиши его ответ дословно. Команд не запускай.")
+            try await until("the question, round \(round)", timeout: .seconds(120)) { !session.asks.isEmpty }
+            let ask = try #require(session.asks.first)
+            print("asked:", ask.title, "|", ask.summary)
+            guard case .mcpTool(let server, let tool, _) = ask.ask.kind else {
+                Issue.record("not an MCP tool's question: \(ask.ask.kind)")
+                return
+            }
+            #expect(server == "probe" && tool == "ping")
+            session.answer(ask, with: decision)
+            try await until("the turn's end, round \(round)", timeout: .seconds(120)) { session.state == .idle }
+            print("answer:", session.lastAnswer)
+            if decision == "accept" { #expect(session.lastAnswer.contains("pong")) }
+        }
+        await session.archive()
+        await session.close()
+    }
+
     final class Awake: SleepHolding {
         func hold(named name: String) -> Bool { true }
         func release() {}

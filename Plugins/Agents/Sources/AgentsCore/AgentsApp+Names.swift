@@ -498,6 +498,10 @@ extension AgentsApp {
                     try? await connection.send(CodexOutbound.decide(approval, "decline"))
                     continue
                 }
+                if let reply = CodexOutbound.refusal(event) {
+                    try? await connection.send(reply)
+                    continue
+                }
                 guard case .notification(let method, let params) = event,
                       params["threadId"]?.string == threadID else { continue }
                 if method == "item/completed", params["item"]?["type"]?.string == "agentMessage",

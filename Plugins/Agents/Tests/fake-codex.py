@@ -4,6 +4,13 @@ plugin's lab screenshots: it answers initialize, model/list, thread/start and th
 and for each turn streams an answer, asks to run one command, runs it once allowed, and
 finishes the turn with token usage.
 
+A turn whose text says "[mcp]" asks instead to call uDeck's MCP tool `here`, as codex 0.160 asks
+(measured 12-01): an `mcpServer/elicitation/request` marked `codex_approval_kind: "mcp_tool_call"`;
+accepted, the tool runs. One that says "[unknown]" sends two requests uDeck does not take up — an
+elicitation of no approval kind and a method of no name it knows — and goes on once both are
+answered, saying the answers. A file `.fake-codex-record` in the folder it runs in gets each
+thread/start and thread/resume written to it, a JSON line each.
+
 `turn/interrupt` ends the running turn as interrupted, its question withdrawn. A message steered into a running turn (`turn/steer`) is taken as codex 0.160 takes one (measured
 11-25): after the command running — a `userMessage` item under the id it was sent with — and the
 same turn goes on with it. One whose text says "[refuse]" is refused, as a turn that has just
@@ -12,6 +19,7 @@ ended refuses one.
     fake-codex.py app-server
 """
 import json
+import os
 import sys
 import time
 import uuid
@@ -22,6 +30,8 @@ PICTURES = 0  # pictures that came with the turn being played
 SKILLS = []  # skills that came with the turn being played
 NAMING = False  # a thread of the plugin's namer: one answer, a name, for a message with "[name-me]"
 pending = {}  # server request id -> the turn waiting on it
+asking = {}  # server request id -> what it asked: "mcp", "elicit", "method" (a command when absent)
+got = {}  # the answers to the "[unknown]" requests, by kind
 active = {"turn": None}  # the turn running
 steered = []  # messages steered into it, not taken yet: (client id, text)
 next_request = 1000
@@ -86,11 +96,58 @@ def start_turn(request_id, text):
     say(turn, "Picking up from what was handed over." if "[This conversation" in text
         else "Looking at it and at %d picture(s)." % PICTURES if PICTURES
         else "Looking at it with the skill %s." % ", ".join(SKILLS) if SKILLS else "Looking at it.")
+    if "[mcp]" in text:
+        ask(turn, "mcp", "mcpServer/elicitation/request", {
+            "threadId": THREAD, "turnId": turn, "serverName": "udeck", "mode": "form",
+            "_meta": {"codex_approval_kind": "mcp_tool_call", "persist": ["session", "always"],
+                      "tool_description": "Your chat in uDeck.", "tool_params": {}, "tool_params_display": []},
+            "message": "Allow the udeck MCP server to run tool \"here\"?",
+            "requestedSchema": {"type": "object", "properties": {}}})
+        return
+    if "[unknown]" in text:
+        ask(turn, "elicit", "mcpServer/elicitation/request", {
+            "threadId": THREAD, "turnId": turn, "serverName": "colours", "mode": "form", "_meta": None,
+            "message": "Pick a colour", "requestedSchema": {"type": "object", "properties": {"colour": {"type": "string"}}}})
+        ask(turn, "method", "fake/somethingNew", {"threadId": THREAD, "turnId": turn})
+        return
     next_request += 1
     pending[next_request] = turn
     out({"id": next_request, "method": "item/commandExecution/requestApproval",
          "params": {"threadId": THREAD, "turnId": turn, "itemId": "cmd-1", "command": "git status --short",
                     "reason": "to see what changed"}})
+
+
+def ask(turn, kind, method, params):
+    global next_request
+    next_request += 1
+    pending[next_request] = turn
+    asking[next_request] = kind
+    out({"id": next_request, "method": method, "params": params})
+
+
+def answered(turn, kind, message):
+    """An answer to one of the turn's requests other than a command's."""
+    result = message.get("result") or {}
+    if kind == "mcp":
+        action = result.get("action")
+        if action == "accept":
+            item = {"id": "mcp-" + uuid.uuid4().hex[:6], "type": "mcpToolCall", "server": "udeck", "tool": "here",
+                    "status": "inProgress", "arguments": {}}
+            note("item/started", {"threadId": THREAD, "turnId": turn, "item": item})
+            time.sleep(DELAY)
+            done = dict(item, status="completed", result={"content": [{"type": "text", "text": "Чат «Сборка»"}]})
+            note("item/completed", {"threadId": THREAD, "turnId": turn, "item": done})
+            kept = (result.get("_meta") or {}).get("persist") == "session"
+            say(turn, "here: Чат «Сборка»." + (" Kept for the session." if kept else ""))
+        else:
+            say(turn, "All right, I will not call it." if action == "decline" else "Answered: %s." % action)
+        close(turn)
+        return
+    got[kind] = result.get("action") if kind == "elicit" else (message.get("error") or {}).get("code")
+    if "elicit" in got and "method" in got:
+        say(turn, "Answered: %s, %s." % (got["elicit"], got["method"]))
+        got.clear()
+        close(turn)
 
 
 def finish(turn, decision):
@@ -111,6 +168,10 @@ def finish(turn, decision):
             break
         take(turn)
         say(turn, "Noted.")
+    close(turn)
+
+
+def close(turn):
     note("thread/tokenUsage/updated", {"threadId": THREAD, "turnId": turn, "tokenUsage": {
         "last": {"totalTokens": 41000, "inputTokens": 40000, "cachedInputTokens": 0, "outputTokens": 1000,
                  "reasoningOutputTokens": 0, "cacheWriteInputTokens": 0},
@@ -144,8 +205,12 @@ while True:
         break
     method = message.get("method")
     if method is None and "id" in message and message.get("id") in pending:
+        turn, kind = pending.pop(message["id"]), asking.pop(message["id"], None)
+        if kind is not None:
+            answered(turn, kind, message)
+            continue
         decision = (message.get("result") or {}).get("decision")
-        finish(pending.pop(message["id"]), decision if isinstance(decision, str) else "decline")
+        finish(turn, decision if isinstance(decision, str) else "decline")
         continue
     request_id = message.get("id")
     params = message.get("params") or {}
@@ -154,6 +219,9 @@ while True:
     elif method == "model/list":
         out({"id": request_id, "result": {"data": MODELS, "nextCursor": None}})
     elif method in ("thread/start", "thread/resume"):
+        if os.path.exists(".fake-codex-record"):
+            with open(".fake-codex-record", "a") as record:
+                record.write(json.dumps({"method": method, "params": params}) + "\n")
         THREAD = params.get("threadId", THREAD)
         NAMING = params.get("ephemeral") is True
         out({"id": request_id, "result": {"thread": {"id": THREAD}, "model": "fake-codex-1", "reasoningEffort": "medium"}})

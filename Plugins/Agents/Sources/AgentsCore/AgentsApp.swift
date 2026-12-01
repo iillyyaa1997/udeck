@@ -766,11 +766,10 @@ public final class AgentsApp {
         case .codex(let session):
             session.onAsk = { [weak self] ask in
                 guard let self else { return }
-                asked(t("Хочет запустить: ", "Wants to run: ") + ask.summary, actions: [
-                    action("allow:" + ask.requestID, t("Разрешить", "Allow")),
-                    action("always:" + ask.requestID, t("Разрешать в сессии", "Allow in session")),
-                    action("deny:" + ask.requestID, t("Отклонить", "Deny")),
-                ])
+                var actions = [action("allow:" + ask.requestID, t("Разрешить", "Allow"))]
+                if ask.ask.offersSession { actions.append(action("always:" + ask.requestID, t("Разрешать в сессии", "Allow in session"))) }
+                actions.append(action("deny:" + ask.requestID, t("Отклонить", "Deny")))
+                asked(AgentsCard.codexAskTitle(ask, self) + ": " + ask.summary, actions: actions)
             }
             session.onTurnFinished = { [weak self, weak session] words in
                 finished(words)
@@ -982,7 +981,14 @@ public final class AgentsApp {
             session.fail(t("codex не найден в PATH вашей оболочки", "codex was not found in your shell's PATH"))
             return
         }
-        await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment)
+        // uDeck's own MCP server, as Claude's sessions have it (Q253): given
+        // per thread, with the chat's id; the words about uDeck at the start.
+        var config: JSONValue?
+        if udeckMCPEnabled, let keeperExecutable, let chat = conversations.first(where: { $0.codex === session })?.id {
+            config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat)
+        }
+        await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
+                            config: config, instructions: config == nil ? nil : UDeckMCP.instructions)
         if !session.models.isEmpty { knownModels[.codex] = session.models }
     }
 
