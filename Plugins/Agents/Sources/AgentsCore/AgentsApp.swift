@@ -218,7 +218,6 @@ public final class AgentsApp {
                 // the place for the first time: the card is written again.
                 lastCards[here] = nil
                 watchLimits()
-                watchSignIns()
                 watchSleep()
                 refreshHistory()
                 if knownModels[.codex] == nil || codexHistory.isEmpty { Task { await learnCodex() } }

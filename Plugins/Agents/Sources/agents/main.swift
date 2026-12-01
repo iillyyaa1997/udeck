@@ -28,6 +28,9 @@ func run() async {
     }
     app.keeperExecutable = Bundle.main.executableURL?.resolvingSymlinksInPath()
     app.startMCP()
+    // Every account's sign-in, every hour (Q254) — by the plugin, not by the
+    // tests' apps, which would start a run of `claude` each.
+    app.watchSignIns()
     app.render()
     // Stopped by uDeck's helper — SIGTERM, an update of uDeck — every session
     // is closed first: before, this process died at once and each `claude` it

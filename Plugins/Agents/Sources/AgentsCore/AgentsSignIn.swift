@@ -48,7 +48,7 @@ extension AgentsApp {
     static let authStatus = ["--setting-sources", "project", "auth", "status", "--json"]
 
     /// Asks every account for its sign-in: now, and every hour (Q254).
-    func watchSignIns() {
+    public func watchSignIns() {
         guard signInLoop == nil else { return }
         signInLoop = Task { [weak self] in
             while !Task.isCancelled {
