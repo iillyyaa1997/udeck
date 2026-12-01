@@ -1498,13 +1498,21 @@ private struct MainThreadKeyEvent: @unchecked Sendable {
 @MainActor
 final class StallMeter {
     private var timer: Timer?
+    private var began: TimeInterval = 0
     private var last: TimeInterval = 0
     private var longest: TimeInterval = 0
+    /// When the longest stall began, since the reveal did: the first frame's,
+    /// or one in the middle of the motion — a card's update arriving then.
+    private var longestAt: TimeInterval = 0
+    /// The longest stall that began in the first tenth of a second: the
+    /// first frame's own (the operator's 14th point of 11-29).
+    private var firstFrame: TimeInterval = 0
     private var over50 = 0
 
     func start() {
         guard timer == nil else { return }
-        last = ProcessInfo.processInfo.systemUptime
+        began = ProcessInfo.processInfo.systemUptime
+        last = began
         let timer = Timer(timeInterval: 0.01, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -1515,19 +1523,27 @@ final class StallMeter {
     private func tick() {
         let now = ProcessInfo.processInfo.systemUptime
         let gap = now - last
+        if gap > longest {
+            longest = gap
+            longestAt = last - began
+        }
+        if last - began < 0.1 { firstFrame = max(firstFrame, gap) }
         last = now
-        longest = max(longest, gap)
         if gap > 0.05 { over50 += 1 }
     }
 
     func summary() -> String {
-        "main thread: longest stall \(Int((longest * 1000).rounded())) ms, \(over50) over 50 ms"
+        let ms = { (seconds: TimeInterval) in Int((seconds * 1000).rounded()) }
+        return "main thread: longest stall \(ms(longest)) ms, \(over50) over 50 ms; it began \(ms(longestAt)) ms in; "
+            + "the first 100 ms: \(ms(firstFrame)) ms"
     }
 
     func reset() {
         timer?.invalidate()
         timer = nil
         longest = 0
+        longestAt = 0
+        firstFrame = 0
         over50 = 0
     }
 }
