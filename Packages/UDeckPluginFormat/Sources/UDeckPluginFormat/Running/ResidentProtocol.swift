@@ -43,6 +43,7 @@ public enum ResidentMessage: Equatable, Sendable {
             var actions: [PluginNotice.Action]?
             var reply: PluginNotice.Reply?
             var sound: NoticeSound?
+            var own: UDeckSound?
             var views: [String]?
 
             enum CodingKeys: String, CodingKey { case id, title, body, actions, reply, sound, views }
@@ -54,8 +55,10 @@ public enum ResidentMessage: Equatable, Sendable {
                 body = try c.decodeIfPresent(String.self, forKey: .body)
                 actions = try c.decodeIfPresent([PluginNotice.Action].self, forKey: .actions)
                 reply = try c.decodeIfPresent(PluginNotice.Reply.self, forKey: .reply)
-                // A sound uDeck cannot read is no sound: the notice is kept.
+                // A sound uDeck cannot read is no sound: the notice is kept. A
+                // name is one of uDeck's own.
                 sound = (try? c.decodeIfPresent(NoticeSound.self, forKey: .sound)) ?? nil
+                own = sound == nil ? ((try? c.decodeIfPresent(String.self, forKey: .sound)) ?? nil).flatMap(UDeckSound.init) : nil
                 views = (try? c.decodeIfPresent([String].self, forKey: .views)) ?? nil
             }
         }
@@ -87,7 +90,7 @@ public enum ResidentMessage: Equatable, Sendable {
         } else if let notify = envelope.notify {
             self = .notify(PluginNotice(id: notify.id, title: notify.title ?? "", body: notify.body ?? "",
                                         actions: notify.actions ?? [], reply: notify.reply, sound: notify.sound,
-                                        views: notify.views ?? []))
+                                        own: notify.own, views: notify.views ?? []))
         } else if let unnotify = envelope.unnotify {
             self = .unnotify(id: unnotify.id)
         } else if let pick = envelope.pick {
@@ -141,8 +144,11 @@ public struct PluginNotice: Equatable, Sendable {
     public var body: String
     public var actions: [Action]
     public var reply: Reply?
-    /// Its own sound, played instead of macOS's; none: macOS's.
+    /// Its own sound, played instead of macOS's; none: uDeck's done or needs
+    /// you (`own`), by whether it has buttons.
     public var sound: NoticeSound?
+    /// One of uDeck's own sounds it named instead of a motif.
+    public var own: UDeckSound?
     /// The places that show what it is about, each a `view` uDeck named in
     /// `hello`: while one of them is in front of the person, it is silent
     /// (the release after 0.9.39; the operator's Q257 «1»).
@@ -152,7 +158,7 @@ public struct PluginNotice: Equatable, Sendable {
     /// The notice as uDeck holds it: at most three buttons, each with an id
     /// and a text of its own; anything too long cut or left out.
     public init(id: String, title: String, body: String, actions: [Action] = [], reply: Reply? = nil,
-                sound: NoticeSound? = nil, views: [String] = []) {
+                sound: NoticeSound? = nil, own: UDeckSound? = nil, views: [String] = []) {
         func cut(_ text: String) -> String { String(text.prefix(Self.textLimit)) }
         self.id = id
         self.title = title
@@ -163,6 +169,7 @@ public struct PluginNotice: Equatable, Sendable {
         }.prefix(Self.actionLimit)).map { Action(id: $0.id, text: cut($0.text)) }
         self.reply = reply.flatMap { $0.button.isEmpty ? nil : Reply(button: cut($0.button), placeholder: $0.placeholder.map(cut)) }
         self.sound = sound
+        self.own = sound == nil ? own : nil
         self.views = Array(views.filter { !$0.isEmpty && $0.count <= Self.idLimit }.prefix(Self.viewLimit))
     }
 

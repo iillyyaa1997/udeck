@@ -112,4 +112,24 @@ struct SoundSynthTests {
         _ = await sounds.wave(b)
         #expect(await sounds.renders == 4)
     }
+
+    /// uDeck's own, as the page's sys-*.wav (Q264 «1»): five of its seven.
+    static let ownHeard: [(SoundSynth.Own, frames: Int, left: [Int], right: [Int])] = [
+        (.done, 59459, [-512, -1004, -2917, -6860, 3562, 0], [-512, -1004, -2918, -7129, 3809, 0]),
+        (.waiting, 59460, [2545, -5026, 2639, -2085, 3119, 0], [2545, -5026, 2606, -2163, 2898, 1]),
+        (.update, 62340, [2514, -4964, 2606, 1430, -5652, 0], [2514, -4964, 2574, 1372, -5651, 0]),
+        (.pause, 56143, [-4128, 5121, 68, 2185, 1497, 0], [-4128, 5121, 203, 1885, 1169, 0]),
+        (.error, 50678, [-4006, -5437, -886, -5942, -2481, 0], [-4006, -5437, -926, -5873, -2634, 1]),
+    ]
+
+    @Test("uDeck's own sounds are the ones he heard: the same length, the same samples", arguments: ownHeard.indices)
+    func ownAsHeard(_ index: Int) {
+        let heard = Self.ownHeard[index]
+        let sound = SoundSynth.render(own: heard.0)
+        #expect(sound.left.count == heard.frames, "\(heard.0)")
+        for (point, at) in [100, 1000, 5000, 10000, 20000, heard.frames - 100].enumerated() where at < sound.left.count {
+            #expect(abs(Self.pcm(sound.left[at]) - heard.left[point]) <= 1, "\(heard.0) left at \(at)")
+            #expect(abs(Self.pcm(sound.right[at]) - heard.right[point]) <= 1, "\(heard.0) right at \(at)")
+        }
+    }
 }

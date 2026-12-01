@@ -11,6 +11,8 @@ import UDeckCore
 @MainActor
 public final class NoticeSoundPlayer {
     private let rendered = RenderedSounds()
+    /// uDeck's own sounds, rendered once each.
+    private var own: [SoundSynth.Own: Data] = [:]
     /// Those playing: a player stops when nothing holds it.
     private var playing: [AVAudioPlayer] = []
 
@@ -21,6 +23,20 @@ public final class NoticeSoundPlayer {
         let rendered = rendered
         Task {
             let wave = await rendered.wave(sound)
+            start(wave)
+        }
+    }
+
+    /// Plays one of uDeck's own sounds (Q264 «1») — at once when it was
+    /// rendered before.
+    public func play(own sound: SoundSynth.Own) {
+        if let wave = own[sound] {
+            start(wave)
+            return
+        }
+        Task {
+            let wave = await Task.detached(priority: .userInitiated) { SoundSynth.render(own: sound).wave }.value
+            own[sound] = wave
             start(wave)
         }
     }

@@ -4,6 +4,16 @@ import FoundationEssentials
 import Foundation
 #endif
 
+/// One of uDeck's own sounds a plugin may name for its notice instead of a
+/// motif (`"sound": "pause"`; the release after 0.9.39, Q264 «1»): done, needs
+/// you, paused at a limit, something broke — in uDeck's own timbre.
+public enum UDeckSound: String, Codable, CaseIterable, Sendable {
+    case done
+    case waiting
+    case pause
+    case error
+}
+
 /// A notice's own sound (the release after 0.9.39; the operator's Q256 «1»):
 /// a short motif uDeck synthesizes — a mode, a tonic, a few steps of it, a
 /// timbre and a tempo. Agents gives each chat one that fits its name. One

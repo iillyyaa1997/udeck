@@ -52,22 +52,45 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
     private var pluginCategoryOrder: [String] = []
     static let pluginCategoryLimit = 32
 
-    /// Plugins' own sounds, which uDeck plays itself.
+    /// Plugins' own sounds and uDeck's, which uDeck plays itself.
     private let noticeSounds = NoticeSoundPlayer()
+    /// Whether «Тихо» is on (Q259 «1»): uDeck makes no sound.
+    var muted: () -> Bool = { false }
+
+    /// One of uDeck's own sounds, unless «Тихо» is on — for what is no
+    /// notification: something broke.
+    func play(own sound: SoundSynth.Own) {
+        guard !muted() else { return }
+        noticeSounds.play(own: sound)
+    }
+
+    /// uDeck's own sound for a plugin's notice without a motif (Q264 «1»): the
+    /// one it named, else done when it has nothing to press and needs you when
+    /// it has buttons — in place of macOS's.
+    static func own(for notice: PluginNotice) -> SoundSynth.Own {
+        switch notice.own {
+        case .done?: .done
+        case .waiting?: .waiting
+        case .pause?: .pause
+        case .error?: .error
+        case nil: notice.actions.isEmpty ? .done : .waiting
+        }
+    }
 
     /// A notification a resident plugin asked for; a newer one with the same
     /// id replaces it. Its buttons and its field, if it has them, come as a
     /// category of its own. Through the current API, which a signed uDeck has.
-    /// One with a sound of its own goes to macOS silent, and uDeck plays the
-    /// sound — unless the person turned the sounds of uDeck's notifications
-    /// off in System Settings. `silent`: what it is about is in front of the
-    /// person — no sound at all (Q257 «1»).
+    /// It goes to macOS silent, and uDeck plays its sound — its own motif, or
+    /// uDeck's done or needs you (Q264 «1») — unless the person turned the
+    /// sounds of uDeck's notifications off in System Settings. `silent`: «Тихо»
+    /// is on, or what it is about is in front of the person — no sound at all
+    /// (Q259 «1», Q257 «1»).
     func postPluginNotice(plugin: String, notice: PluginNotice, silent: Bool = false) {
         guard bundled else { return }
         let content = UNMutableNotificationContent()
         content.title = notice.title
         content.body = String(notice.body.prefix(240))
-        content.sound = silent || notice.sound != nil ? nil : .default
+        content.sound = nil
         content.threadIdentifier = plugin
         if notice.answers {
             let category = pluginCategory(for: notice)
@@ -92,9 +115,8 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
                 // that names it is.
                 _ = await center.notificationCategories()
                 try await center.add(request)
-                if !silent, let sound = notice.sound, await center.notificationSettings().soundSetting == .enabled {
-                    sounds.play(sound)
-                }
+                guard !silent, await center.notificationSettings().soundSetting == .enabled else { return }
+                if let sound = notice.sound { sounds.play(sound) } else { sounds.play(own: Self.own(for: notice)) }
             } catch {
                 DeckLog.updates.notice("plugin notice not sent: \(error.localizedDescription, privacy: .public)")
             }
@@ -219,6 +241,10 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
                 try await center.add(request)
                 DeckLog.updates.notice("notice \(key, privacy: .public): sent")
                 done(.sent)
+                // «Обновление установлено» (Q264 «1»): uDeck's own sound with it.
+                if case .updated = notice, !muted(), await center.notificationSettings().soundSetting == .enabled {
+                    noticeSounds.play(own: .update)
+                }
             } catch let error as UNError where error.code == .notificationsNotAllowed {
                 // Refused before anybody was asked: an application signed ad hoc.
                 DeckLog.updates.notice("notice \(key, privacy: .public): \(error.localizedDescription, privacy: .public); trying NSUserNotificationCenter")

@@ -39,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// hourly turnover needs and still costs nothing measurable; the model does
     /// nothing at all when the answer has not moved.
     private var themeTimer: Timer?
+    /// The plugins that would not run when the menu was last made: one that
+    /// breaks after it sounds «что-то сломалось» (Q264 «1»); those broken at
+    /// launch do not.
+    private var knownBroken: Set<String>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = DeckModel()
@@ -96,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // registers at launch silently puts back a login item the operator removed.
         self.loginItem = SystemLoginItem()
         // Resident plugins: their notifications, and the folders they ask for.
+        updater.notifier.muted = { [weak model] in model?.settings.mutesSounds ?? false }
         // Silent with «Тихо» on (Q259 «1»), and while what it is about is in
         // front of the person (Q257 «1»).
         model.onPluginNotice = { [weak self, weak model] plugin, notice in
@@ -294,6 +299,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // belongs: the icon carries a badge and the first row of the menu says
         // how many and opens the screen that says why.
         let broken = model.plugins.filter { !$0.isUsable }
+        let brokenNow = Set(broken.map(\.folderName))
+        if let known = knownBroken, !brokenNow.subtracting(known).isEmpty { updater.notifier.play(own: .error) }
+        knownBroken = brokenNow
         statusItem.button?.image = StatusGlyph.image(warning: !broken.isEmpty)
         statusItem.button?.image?.accessibilityDescription = "uDeck"
         if !broken.isEmpty {

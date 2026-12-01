@@ -44,7 +44,19 @@ struct PluginNoticeTests {
             Issue.record("not a notice")
             return
         }
-        #expect(plain.sound == nil, "none: macOS's sound, as before")
+        #expect(plain.sound == nil && plain.own == nil, "none: uDeck's done or waiting, by its buttons")
+        for name in UDeckSound.allCases {
+            guard case .notify(let named) = ResidentMessage(line: #"{"notify":{"id":"c-1","title":"Paused","body":"ok","sound":""# + name.rawValue + #""}}"#) else {
+                Issue.record("not a notice")
+                return
+            }
+            #expect(named.own == name && named.sound == nil, "\(name)")
+        }
+        guard case .notify(let update) = ResidentMessage(line: #"{"notify":{"id":"c-1","title":"Up","body":"ok","sound":"update"}}"#) else {
+            Issue.record("not a notice")
+            return
+        }
+        #expect(update.own == nil, "an update's sound is uDeck's alone")
     }
 
     @Test("the places that show what a notice is about are read; anything else there is none, the notice kept")

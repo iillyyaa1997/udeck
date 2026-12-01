@@ -295,10 +295,13 @@ What the plugin prints:
   `pluck`; `tempo` beats a minute, 60 to 240; and `state` how it ends — `done`
   settles on the tonic below, `waiting` leaps up and knocks twice, a little
   louder. A value uDeck cannot use is brought into range or replaced; a
-  `sound` it cannot read at all leaves macOS's sound, never the notice. uDeck
-  plays none when the person turned the sounds of its notifications off in
-  System Settings; a uDeck before it ignores the field, and macOS plays its
-  own. `views` (the same release) names the places that show what the notice
+  `sound` it cannot read at all is no sound of its own, never the notice
+  lost. `sound` may instead name one of uDeck's own, in its own timbre:
+  `"done"`, `"waiting"`, `"pause"` (paused at a limit) or `"error"`. A notice
+  with neither sounds uDeck's done when it has no `actions`, its waiting when
+  it has. uDeck plays none when the person turned the sounds of its
+  notifications off in System Settings, or chose «Тихо» in its menu; a uDeck
+  before it ignores the field, and macOS plays its own. `views` (the same release) names the places that show what the notice
   is about, each a `view` from `hello`: while one of them is in front of the
   person — a card on its cell with the panel open at its tab, a whole tab
   the panel shows, a window of its own that is seen — and the person has

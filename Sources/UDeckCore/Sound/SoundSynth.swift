@@ -128,6 +128,68 @@ public enum SoundSynth {
         render(motif(sound), loud: sound.state == .waiting ? -16.5 : -18)
     }
 
+    // MARK: - uDeck's own
+
+    /// uDeck's own sounds (the operator's Q264 «1»), in its own timbre — glass,
+    /// which no plugin's sound has — at −19 dBFS: five of the seven on the line
+    /// of system sounds he listened to (74-sounds, `make_sounds.py` SYSTEM).
+    public enum Own: String, CaseIterable, Sendable {
+        /// Done: a plugin's notice with no sound of its own and nothing to press.
+        case done
+        /// Needs you: one with buttons to press.
+        case waiting
+        /// An update installed.
+        case update
+        /// A session paused at its account's limit.
+        case pause
+        /// Something broke.
+        case error
+    }
+
+    public static func render(own: Own) -> Sound {
+        render(events(own), loud: -19)
+    }
+
+    static func events(_ own: Own) -> [Event] {
+        switch own {
+        case .done:
+            motif(NoticeSound(mode: "major", root: "C5", motif: [5, 3], timbre: "kalimba", tempo: 140, state: .done),
+                  timbre: "glass")
+        case .waiting:
+            motif(NoticeSound(mode: "major", root: "C5", motif: [1, 5], timbre: "kalimba", tempo: 140, state: .waiting),
+                  timbre: "glass")
+        case .update:
+            line(mode: "major", root: "C5", steps: [1, 3, 5], tempo: 170, velocity: 0.8, hold: 10)
+        case .pause:
+            line(mode: "minor", root: "C5", steps: [3, 1], tempo: 72, velocity: 0.6)
+        case .error:
+            notes(["G4", "F#4"], gap: 0.2, velocity: 0.75)
+        }
+    }
+
+    /// Steps of a mode one after another in glass, and a note held after them.
+    static func line(mode: String, root: String, steps: [Int], tempo: Double, velocity: Double, hold: Int? = nil) -> [Event] {
+        let tonic = NoticeSound.midi(root) ?? 72
+        let step = beat / tempo
+        var t = 0.0
+        var out: [Event] = []
+        for degreeStep in steps {
+            out.append(event(t, "glass", hz(Double(degree(tonic, mode, degreeStep))), velocity))
+            t += step
+        }
+        if let hold {
+            out.append(event(t + step * 0.3, "glass", hz(Double(degree(tonic, mode, hold))), 0.85, decay: 1.3))
+        }
+        return out
+    }
+
+    /// Notes by name in glass, `gap` seconds apart.
+    static func notes(_ names: [String], gap: Double, velocity: Double, decay: Double = 0.8) -> [Event] {
+        names.enumerated().map { index, name in
+            event(Double(index) * gap, "glass", hz(Double(NoticeSound.midi(name) ?? 72)), velocity, decay: decay)
+        }
+    }
+
     // MARK: - Instruments
 
     typealias Partial = (ratio: Double, amplitude: Double, tau: Double)
