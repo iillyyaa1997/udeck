@@ -172,6 +172,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// The run log switch as it stands.
     public var writesLinkedFolderRunLog: Bool { linkedFolderRunLog ?? false }
 
+    /// «Тихо» in uDeck's menu (the release after 0.9.39; the operator's Q259
+    /// «1»): no sound from plugins' notices — their own or macOS's — until it
+    /// is switched off; `nil` for the shipped answer, which is sounds on.
+    /// macOS Focus is not read: what reading it would take is in the plan.
+    public var soundsMuted: Bool?
+
+    /// Whether «Тихо» is on.
+    public var mutesSounds: Bool { soundsMuted ?? false }
+
     public init(
         version: Int = 1,
         density: Density = .normal,
@@ -193,7 +202,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         language: Language? = nil,
         officialCatalogue: Bool? = nil,
         autoUpdateVerified: Bool? = nil,
-        linkedFolderRunLog: Bool? = nil
+        linkedFolderRunLog: Bool? = nil,
+        soundsMuted: Bool? = nil
     ) {
         self.version = version
         self.density = density
@@ -216,6 +226,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.officialCatalogue = officialCatalogue
         self.autoUpdateVerified = autoUpdateVerified
         self.linkedFolderRunLog = linkedFolderRunLog
+        self.soundsMuted = soundsMuted
     }
 
     /// How big the text actually is.
@@ -424,6 +435,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         officialCatalogue = try c.decodeIfPresent(Bool.self, forKey: .officialCatalogue)
         autoUpdateVerified = try c.decodeIfPresent(Bool.self, forKey: .autoUpdateVerified)
         linkedFolderRunLog = try c.decodeIfPresent(Bool.self, forKey: .linkedFolderRunLog)
+        soundsMuted = (try? c.decodeIfPresent(Bool.self, forKey: .soundsMuted)) ?? nil
     }
 
     /// These settings with `glass` and `ink` brought into line with the look

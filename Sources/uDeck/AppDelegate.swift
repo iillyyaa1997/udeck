@@ -96,10 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // registers at launch silently puts back a login item the operator removed.
         self.loginItem = SystemLoginItem()
         // Resident plugins: their notifications, and the folders they ask for.
-        // Silent while what it is about is in front of the person (Q257 «1»).
+        // Silent with «Тихо» on (Q259 «1»), and while what it is about is in
+        // front of the person (Q257 «1»).
         model.onPluginNotice = { [weak self, weak model] plugin, notice in
-            self?.updater.notifier.postPluginNotice(plugin: plugin.rawValue, notice: notice,
-                                                    silent: model?.noticeIsSilent(notice) ?? false)
+            let silent = (model?.settings.mutesSounds ?? false) || (model?.noticeIsSilent(notice) ?? false)
+            self?.updater.notifier.postPluginNotice(plugin: plugin.rawValue, notice: notice, silent: silent)
         }
         model.onPluginUnnotify = { [weak self] plugin, id in
             self?.updater.notifier.withdrawPluginNotice(plugin: plugin.rawValue, id: id)
@@ -268,6 +269,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// menu assembled at launch is the one part of uDeck that would keep
     /// speaking English after the operator asked for Russian, and it is also
     /// the part he would look at first to check whether the setting worked.
+    /// «Тихо» switched from the menu: kept in the settings, ticked there.
+    @objc private func toggleQuiet() {
+        var settings = model.settings
+        settings.soundsMuted = !settings.mutesSounds
+        model.update(settings: settings)
+        rebuildStatusMenu()
+    }
+
     private func rebuildStatusMenu() {
         // A settings change can arrive before the status item exists: resolving
         // the look on the way up writes settings, and that is a change like any
@@ -305,6 +314,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .target = self
         menu.addItem(withTitle: strings(.menuSettings), action: #selector(openSettings), keyEquivalent: ",")
             .target = self
+        // «Тихо» (Q259 «1»): plugins' notices without a sound — ticked while on.
+        let quiet = menu.addItem(withTitle: strings(.menuQuiet), action: #selector(toggleQuiet), keyEquivalent: "")
+        quiet.target = self
+        quiet.state = model.settings.mutesSounds ? .on : .off
         menu.addItem(.separator())
         // An update in one press, without the settings window (0.9.12). What
         // it is doing is said under it each time the menu opens

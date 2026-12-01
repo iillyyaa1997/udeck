@@ -22,6 +22,8 @@ public enum Phrase: Sendable, Equatable {
     case menuShowPanel
     case menuRefreshAll
     case menuSettings
+    /// «Тихо»: plugins' notices without a sound, ticked while on.
+    case menuQuiet
     case menuOpenPluginsFolder
     case menuCopyDiagnostics
     case menuQuit

@@ -13,6 +13,7 @@ struct Russian: Vocabulary {
         case .menuShowPanel: "Показать uDeck"
         case .menuRefreshAll: "Обновить все плагины"
         case .menuSettings: "Настройки…"
+        case .menuQuiet: "Тихо — без звуков"
         case .menuOpenPluginsFolder: "Открыть папку плагинов"
         case .menuCopyDiagnostics: "Скопировать диагностику"
         case .menuQuit: "Завершить uDeck"

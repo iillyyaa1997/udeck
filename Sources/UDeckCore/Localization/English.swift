@@ -9,6 +9,7 @@ struct English: Vocabulary {
         case .menuShowPanel: "Show uDeck"
         case .menuRefreshAll: "Refresh all plugins"
         case .menuSettings: "Settings…"
+        case .menuQuiet: "Quiet — no sounds"
         case .menuOpenPluginsFolder: "Open the plugins folder"
         case .menuCopyDiagnostics: "Copy diagnostics"
         case .menuQuit: "Quit uDeck"
