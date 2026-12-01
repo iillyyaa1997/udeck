@@ -141,7 +141,8 @@ struct AccountMergeTests {
         try await until("idle") { session.state == .idle }
         #expect(session.account.configDir?.lastPathComponent == ".claude-two", "nothing known yet: its own folder")
         session.send("[rich] hello")
-        try await until("answered") { session.state == .idle && session.sessionID != nil }
+        // The [rich] turn is long: on a loaded machine (load average ~200) over 10 s.
+        try await until("answered", timeout: .seconds(30)) { session.state == .idle && session.sessionID != nil }
 
         await app.refreshSignIns()
         try await until("started again from the other folder") {

@@ -37,7 +37,8 @@ struct KeeperTests {
         #expect(!first.models.isEmpty, "initialize answered through the keeper")
         let claudePid = channel.processIdentifier
         first.send("[rich] hello")
-        try await until("answered") { first.state == .idle && first.sessionID != nil }
+        // The [rich] turn is long: on a loaded machine (load average ~200) over 10 s.
+        try await until("answered", timeout: .seconds(30)) { first.state == .idle && first.sessionID != nil }
         let id = try #require(first.sessionID)
         let record = try #require(Keeper.live(sessionID: id, home: home), "the keeper knows its session")
         #expect(record.claudePid == claudePid)
@@ -155,7 +156,7 @@ struct KeeperTests {
         try await until("idle") { first.state == .idle }
         #expect(first.kept != nil, "started under a keeper")
         await before.handle(#"{"event":"submit","row":"message","text":"[rich] hello"}"#)
-        try await until("answered") { first.state == .idle && first.sessionID != nil }
+        try await until("answered", timeout: .seconds(30)) { first.state == .idle && first.sessionID != nil }
         let id = try #require(first.sessionID)
         let claudePid = try #require(first.kept?.processIdentifier)
         await before.closeAll()
@@ -169,7 +170,7 @@ struct KeeperTests {
         #expect(continued.kept?.processIdentifier == claudePid, "attached to the same claude")
         try await until("idle again") { continued.state == .idle }
         continued.send("[rich] again")
-        try await until("answered again") { continued.state == .idle && continued.items.contains { if case .assistant = $0 { true } else { false } } }
+        try await until("answered again", timeout: .seconds(30)) { continued.state == .idle && continued.items.contains { if case .assistant = $0 { true } else { false } } }
         await continued.close(grace: .seconds(3))
         try await until("claude gone", timeout: .seconds(10)) { !Keeper.alive(claudePid) }
     }

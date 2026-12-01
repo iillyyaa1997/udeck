@@ -34,7 +34,8 @@ struct AgentsTasksTests {
         let claude = try #require(conversation.claude)
         try await until("idle") { claude.state == .idle }
         await app.handle(try JSONValue.object(["event": "submit", "row": "message", "text": "[rich] [task] watch"]).encodedLine())
-        try await until("the task") { claude.state == .idle && claude.backgroundTasks.count == 1 }
+        // The [rich] turn is long: on a loaded machine (load average ~200) over 10 s.
+        try await until("the task", timeout: .seconds(30)) { claude.state == .idle && claude.backgroundTasks.count == 1 }
 
         let badge = try #require(status(app).first { $0["badge"]?["text"]?.string == "◉ Background: 1" }?["badge"])
         let details = try #require(badge["details"]?.array)
