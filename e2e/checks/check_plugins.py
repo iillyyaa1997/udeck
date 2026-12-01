@@ -51,10 +51,12 @@ folder chosen in Settings is chosen in the system's folder panel, by typing its
 path (`ui.choose_folder`).
 """
 
+import base64
 import hashlib
 import json
 import re
 import shlex
+import time
 import uuid
 
 from udeck_e2e import app, config, panel, plugin_repository, releases, ui, updates
@@ -8056,3 +8058,124 @@ def _log_entries(machine, log):
     """The entries of a run log: its lines that are not a run's stderr under one."""
     text = machine.ssh.ask(f"cat {log} 2>/dev/null || true", "reading the run log").stdout
     return [line for line in text.splitlines() if line and not line.startswith("  ")]
+
+
+# plugins.a-shorter-feed-shows-its-newest: a resident plugin of the lab's own, its
+# feed 300 entries long and then — as a plugin started again sends one — its
+# newest 60, the newest entry the same (a tool's id stays; others get new ones).
+FEED_PLUGIN = "feedlab"
+FEED_TRIGGER = "~/.udeck-feedlab/shorter"
+FEED_NEWEST = "NEWEST-ENTRY"
+FEED_SCRIPT = r'''#!/usr/bin/env python3
+"""The lab's stand-in for a resident plugin with a long feed: 300 entries, then — once the
+check touches ~/.udeck-feedlab/shorter — the newest 60 alone, as a plugin started again sends
+them: the newest entry, a tool's, keeps its id; the user's and the assistant's get new ones."""
+import json, os, select, sys, uuid
+
+TRIGGER = os.path.expanduser("~/.udeck-feedlab/shorter")
+TOTAL, SHORT = 300, 60
+
+
+def entry(i, fresh):
+    role = ("tool", "user", "assistant")[i % 3]
+    if role == "tool":
+        text = "Bash  NEWEST-ENTRY" if i == TOTAL else "Bash  echo %d" % i
+        return {"id": "tool-%d" % i, "role": "tool", "text": text, "detail": "%d\n" % i}
+    words = "Entry %d: a few words that wrap over more than one line in a card of the panel. " % i
+    return {"id": ("%s-%d" % (uuid.uuid4().hex[:8], i)) if fresh else "e-%d" % i, "role": role, "text": words * 2}
+
+
+def say(short):
+    first = TOTAL - SHORT + 1 if short else 1
+    feed = [entry(i, short) for i in range(first, TOTAL + 1)]
+    if short:
+        feed[0]["before"] = first - 1
+    sys.stdout.write(json.dumps({"card": {"title": "Feed lab", "rows": [{"feed": feed}]}}) + "\n")
+    sys.stdout.flush()
+
+
+short = os.path.exists(TRIGGER)
+say(short)
+while True:
+    ready, _, _ = select.select([sys.stdin], [], [], 0.3)
+    if ready:
+        line = sys.stdin.readline()
+        if not line:
+            break
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("event") == "hello":
+            say(short)
+    elif not short and os.path.exists(TRIGGER):
+        short = True
+        say(short)
+'''
+
+
+def check_a_shorter_feed_shows_its_newest(machine, check_dir, lab):
+    """A feed that comes back shorter with the same newest entry shows that entry, not the black past its end.
+
+    A resident plugin started again — Agents after an install (12-01) — sends
+    the newest 60 entries of a conversation the card had 300 of, scrolled to
+    the newest. The newest entry, a tool's, keeps its id: the feed is not
+    another, and nothing scrolled it. Its offset stayed where 300 entries
+    ended, past the end of 60, and the card showed its title over an empty,
+    black feed until the person scrolled. The plugin here is the lab's own
+    (`FEED_SCRIPT`), dropped into `~/.udeck/plugins`; the check reads the
+    panel's accessibility tree, where an entry's `shown` says its middle is
+    inside every scroll area around it.
+    """
+    scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
+    try:
+        step = "placing the lab's feed plugin"
+        folder = f"{UDECK_HOME}/plugins/{FEED_PLUGIN}"
+        machine.ssh.run(f"mkdir -p {folder} ~/.udeck-feedlab && rm -f {FEED_TRIGGER}", step)
+        _write(machine, f"{folder}/manifest.json", {
+            "id": FEED_PLUGIN, "name": "Feed lab", "version": "1.0.0", "api": 1, "kind": "resident",
+            "description": "The lab's stand-in for a resident plugin with a long feed.", "author": "uDeck lab",
+            "run": ["./feed.py"], "window": {"defaultWidth": 6, "defaultHeight": 10, "minWidth": 3, "minHeight": 4}}, step)
+        script = base64.b64encode(FEED_SCRIPT.encode()).decode()
+        machine.ssh.run(f"printf %s {script} | base64 -D > {folder}/feed.py && chmod +x {folder}/feed.py", step)
+        tab = str(uuid.uuid4()).upper()
+        _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Feed", "windows": [
+            {"id": str(uuid.uuid4()).upper(), "pluginID": FEED_PLUGIN, "column": 0, "row": 0, "width": 6, "height": 10}]}]}, step)
+        app.launch(machine)
+        machine.sleep(4)
+        _open_the_panel(machine, "opening the panel")
+        machine.sleep(2)
+        try:
+            allow = ui.wait_for(machine, f"consent.{FEED_PLUGIN}.allow", "waiting for the feed plugin to ask", ui.PANEL, seconds=20)
+            machine.click(*allow.middle, "allowing the feed plugin")
+        except NotThere:
+            lab.note("   the feed plugin asked for nothing")
+        long = _the_newest_entry(machine, lab, "the long feed", seconds=40)
+        machine.screenshot(check_dir, "1 the long feed, at its newest")
+        expect(long is not None and long.shown, f"the long feed does not show its newest entry: {long}")
+
+        machine.ssh.run(f"touch {FEED_TRIGGER}", "the plugin sending its newest 60 entries alone")
+        machine.sleep(4)
+        machine.screenshot(check_dir, "2 the shorter feed")
+        short = _the_newest_entry(machine, lab, "the shorter feed", seconds=2)
+        expect(short is not None and short.shown,
+               f"the feed, 60 entries now with the same newest, does not show its newest entry: {short}")
+    finally:
+        scene.close()
+
+
+def _the_newest_entry(machine, lab, label, seconds):
+    """The feed's newest entry as the panel's accessibility tree has it — None while there is none — and what is shown."""
+    deadline = time.monotonic() + seconds
+    while True:
+        found = ui.walk(machine, f"reading {label}", ui.PANEL)
+        newest = [w for w in found if FEED_NEWEST in (w.title + w.value + w.description)]
+        entries = [w for w in found if "Entry " in (w.title + w.value + w.description) and w.shown]
+        if newest or time.monotonic() > deadline:
+            lab.note(f"   {label}: {len(entries)} entries shown; the newest {'shown' if any(w.shown for w in newest) else 'not shown' if newest else 'not in the tree'}"
+                     + (f" at {newest[-1].frame}" if newest else ""))
+            if not newest:
+                return None
+            entry = next((w for w in newest if w.shown), newest[-1])
+            return entry
+        machine.sleep(1)
