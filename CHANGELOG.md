@@ -32,7 +32,9 @@ for what that promises.
   another at once — one claude woke for a background task too — and a message
   stopped at the limit is not lost; a skill's command with words no longer
   leaves a chat «working»; Codex asks before an MCP tool and for more
-  permissions as questions in the card, and its chats have uDeck's server too.
+  permissions as questions in the card, and its chats have uDeck's server too;
+  a chat stopped at a limit with no account to go on under says so — «Пауза»,
+  until when, with uDeck's pause sound — and no «Готово» for that turn.
 
 ## [0.9.39] — 2026-11-30
 
