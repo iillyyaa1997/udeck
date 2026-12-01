@@ -92,6 +92,14 @@ extension AgentsApp {
             candidate == from ? until : limits[candidate.name]?.limitedUntil
         }.filter { $0 > now }.min() ?? until
         session.note((autoAccount ? "limit-wait:" : "limit-stop:") + "\(from.name)|\(Int(wake.timeIntervalSince1970))")
+        // Paused, said with uDeck's own sound for it (Q264 «1»), where the
+        // chat is shown: a turn stopped at a limit is no «Готово» —
+        // `ChatSession` says only `onLimit` for it. None when it goes on
+        // under another account (above).
+        notify(conversation.id, title: t("Пауза — ", "Paused — ") + conversation.title,
+               body: t("Ждёт сброса лимита до ", "Waits for the limit to reset at ") + AgentsCard.time(wake, self, now: now)
+                   + t(" — тогда продолжит сам", " — it goes on then"),
+               sound: "pause")
         waitingForLimit[conversation.id]?.cancel()
         waitingForLimit[conversation.id] = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(30, wake.timeIntervalSince(Date()) + 30)))

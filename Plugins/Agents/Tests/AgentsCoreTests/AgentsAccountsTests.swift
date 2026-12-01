@@ -192,7 +192,8 @@ struct AgentsAccountsTests {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
         try Data().write(to: home.appendingPathComponent(".claude-solo/fake-limited"))
-        let app = app(home)
+        let said = Said()
+        let app = app(home, said: said)
         setenv("UDECK_SETTING_ACCOUNT_MODE", "\"spareMain\"", 1)
         defer { unsetenv("UDECK_SETTING_ACCOUNT_MODE") }
         await app.newConversation(in: home, provider: .claude)
@@ -210,6 +211,54 @@ struct AgentsAccountsTests {
         let users = claude.items.compactMap { if case .user(_, let text) = $0 { text } else { nil } }
         #expect(users == [mode + " Look at the folder"], "the person's message once: a turn claude began itself sends none again")
         #expect(claude.state == .idle && claude.unsentMessages.isEmpty)
+        #expect(Self.notices(said).allSatisfy { $0["sound"]?.string != "pause" }, "gone on under another account: no pause")
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
+    static func notices(_ said: Said) -> [JSONValue] {
+        said.lines.compactMap { JSONValue.line(Substring($0))?["notify"] }
+    }
+
+    /// Q264 «1»: uDeck's own sound for a chat paused at a limit.
+    @Test("a chat that waits at a limit with nowhere to go: a notice of its pause, uDeck's own sound «pause», where it is shown — no «Готово» for that turn",
+          arguments: ["", "[notice-limit] "])
+    func pauseNotice(_ mode: String) async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        // Spent at once — or a turn claude begins itself for a background
+        // task's notice meets the limit, after the person's own was answered.
+        if mode.isEmpty { try Data().write(to: home.appendingPathComponent(".claude-pers2/fake-limited")) }
+        let said = Said()
+        let app = app(home, said: said)
+        await app.handle(#"{"event":"hello","view":"B","place":"card","size":{"columns":8,"rows":6},"language":"ru"}"#)
+        await app.handle(#"{"event":"choose","row":"message","menu":"account","option":"pers2"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.first.name("Сборка", from: .person)
+        #expect(app.places["B"]?.selection == conversation.id)
+        conversation.send(mode + "Look at the folder")
+        try await until("the wait", timeout: .seconds(20)) {
+            for ask in claude.asks { claude.answer(ask, with: .allow) }
+            return app.waitingForLimit[conversation.id] != nil
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let mine = Self.notices(said).filter { $0["id"]?.string == conversation.id.uuidString }
+        let pause = try #require(mine.last, "\(mine)")
+        #expect(pause["sound"]?.string == "pause")
+        #expect(pause["title"]?.string == "Пауза — Сборка")
+        let body = try #require(pause["body"]?.string)
+        #expect(body.hasPrefix("Ждёт сброса лимита до ") && body.hasSuffix(" — тогда продолжит сам"), "\(body)")
+        #expect(pause["views"] == ["B"], "where it is shown, as «Готово» and «Ждёт ответа»")
+        #expect(pause["actions"] == nil)
+        #expect(mine.filter { $0["sound"]?.string == "pause" }.count == 1)
+        // The turn stopped at the limit says nothing of being done: the only
+        // «Готово» is the person's own turn's, before it, when claude began
+        // the stopped one itself.
+        let done = mine.filter { $0["title"]?.string?.hasPrefix("Готово — ") == true }
+        #expect(done.count == (mode.isEmpty ? 0 : 1), "\(mine.map { $0["title"]?.string ?? "" })")
+        if let last = done.last { #expect(mine.lastIndex(of: last)! < mine.lastIndex(of: pause)!) }
         for agent in conversation.agents.values { await agent.close() }
     }
 

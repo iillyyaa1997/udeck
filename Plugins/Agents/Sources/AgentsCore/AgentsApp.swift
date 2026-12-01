@@ -826,8 +826,8 @@ public final class AgentsApp {
     /// Conversations whose «waiting for you» notification may still show.
     private var notifiedWaiting: Set<UUID> = []
 
-    private func notify(_ id: UUID, title: String, body: String, actions: [JSONValue] = [], reply: JSONValue? = nil,
-                        sound: JSONValue? = nil) {
+    func notify(_ id: UUID, title: String, body: String, actions: [JSONValue] = [], reply: JSONValue? = nil,
+                sound: JSONValue? = nil) {
         var notice: [String: JSONValue] = ["id": .string(id.uuidString), "title": .string(title),
                                            "body": .string(String(body.prefix(240)))]
         if !actions.isEmpty { notice["actions"] = .array(actions) }
