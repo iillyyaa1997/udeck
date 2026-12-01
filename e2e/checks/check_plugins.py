@@ -8090,13 +8090,23 @@ TRIGGER, EXIT, RUNS, EXITED = (os.path.join(STATE, name) for name in ("shorter",
 TOTAL, SHORT = 300, 60
 
 
+VARIED = sys.argv[1:] == ["varied"]
+
+
 def entry(i, fresh):
-    role = ("tool", "user", "assistant")[i % 3]
+    # Varied: tools two in a row (drawn as one group), answers of one to eight
+    # lines with a list or a code block, as a conversation of Agents has them.
+    role = ("tool", "tool", "user", "assistant", "tool", "assistant")[i % 6] if VARIED else ("tool", "user", "assistant")[i % 3]
     if role == "tool":
         text = "Bash  NEWEST-ENTRY" if i == TOTAL else "Bash  echo %d" % i
         return {"id": "tool-%d" % i, "role": "tool", "text": text, "detail": "%d\n" % i}
     words = "Entry %d: a few words that wrap over more than one line in a card of the panel. " % i
-    return {"id": ("%s-%d" % (uuid.uuid4().hex[:8], i)) if fresh else "e-%d" % i, "role": role, "text": words * 2}
+    text = words * 2
+    if VARIED:
+        text = words * (1 + i % 4)
+        if i % 12 == 3:
+            text += "\n\n- one\n- two\n- three\n\n```\nlet entry = %d\n```" % i
+    return {"id": ("%s-%d" % (uuid.uuid4().hex[:8], i)) if fresh else "e-%d" % i, "role": role, "text": text}
 
 
 def say(short):
@@ -8226,20 +8236,92 @@ def check_a_feed_shows_its_newest_when_its_plugin_starts_again(machine, check_di
         scene.close()
 
 
+def check_a_feed_shrunk_behind_the_closed_panel_shows_its_newest(machine, check_dir, lab):
+    """A feed that comes back shorter while the panel is closed shows its newest entry when the panel opens.
+
+    12-01: the panel was out at 14:53 and next at 15:03; Agents was started
+    again at 14:56:33, in between, and sent the 60 newest entries of a chat
+    the card had shown 498 of. With the panel open the scroll view keeps
+    inside what it holds (`plugins.a-shorter-feed-shows-its-newest`); here
+    the feed shrinks — 300 entries of many heights, tools in groups, to the
+    newest 60, the user's and the assistant's under new ids, the newest the
+    same — in a panel put away, and the entry above the newest is to be shown
+    once it is out again.
+    """
+    scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
+    try:
+        _the_long_feed(machine, check_dir, lab, varied=True)
+        _put_the_panel_away(machine, "before the feed comes back shorter")
+        machine.ssh.run(f"touch {FEED_TRIGGER}", "the plugin sending its newest 60 entries alone, the panel away")
+        machine.sleep(4)
+        _open_the_panel(machine, "opening the panel on the shorter feed")
+        machine.sleep(3)
+        machine.screenshot(check_dir, "2 the shorter feed, the panel out again")
+        short = _the_newest_entry(machine, lab, "the shorter feed, the panel out again", seconds=2)
+        expect(short is not None and short.shown,
+               f"the feed, 60 entries now with the same newest behind the closed panel, does not show its newest entry: {short}")
+    finally:
+        scene.close()
+
+
+def check_a_feed_shows_its_newest_when_its_plugin_starts_again_behind_the_closed_panel(machine, check_dir, lab):
+    """A resident plugin started again while the panel is closed shows its feed at the newest entry when the panel opens — its card kept, and gone.
+
+    As `plugins.a-feed-shrunk-behind-the-closed-panel-shows-its-newest`, but
+    the feed comes back shorter as it did on 12-01: from a run started again.
+    The lab's plugin, its feed of many heights, exits 0 with the panel put
+    away once its card is 1 s old — the card stays as it was — and, the
+    second time, 16 s old with a card's life of 4 s, so that the card is not
+    shown and the feed drawn on the next one is a new one, made behind the
+    closed panel. Each time the entry above the newest is to be shown once
+    the panel is out again.
+    """
+    scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
+    try:
+        step = "giving a card a life of 4 s while its plugin is not running"
+        machine.ssh.run(f"mkdir -p {UDECK_HOME}", step)
+        settings = _read_json(machine, SETTINGS) or {}
+        _write(machine, SETTINGS, {**settings, "defaultCardTTL": FEED_CARD_TTL, "silentTTLMultiplier": 3}, step)
+        _the_long_feed(machine, check_dir, lab, varied=True)
+        missing = []
+        for shot, (age, its_card) in enumerate(((1, "as it was"), (FEED_CARD_TTL * 3 + 4, "not shown")), start=2):
+            label = f"started again behind the closed panel, its card {its_card} after {age} s"
+            step = f"the plugin exiting once its card is {age} s old, the panel away"
+            _put_the_panel_away(machine, step)
+            runs = _feed_runs(machine)
+            machine.ssh.run(f"rm -f {FEED_EXITED} && printf %s {age} > {FEED_EXIT}", step)
+            deadline = time.monotonic() + age + 20
+            while _feed_runs(machine) <= runs:
+                if time.monotonic() > deadline:
+                    raise LabError(step, f"uDeck did not start the lab's feed plugin again within {age + 20} s")
+                machine.sleep(0.5)
+            machine.sleep(4)
+            _open_the_panel(machine, f"opening the panel: {label}")
+            machine.sleep(3)
+            machine.screenshot(check_dir, f"{shot} {label}")
+            entry = _the_newest_entry(machine, lab, label, seconds=2)
+            if entry is None or not entry.shown:
+                missing.append(f"{label}: {entry}")
+        expect(not missing, "the feed does not show its newest entry once its plugin is " + "; ".join(missing))
+    finally:
+        scene.close()
+
+
 def _feed_runs(machine):
     text = machine.ssh.ask(f"cat {FEED_RUNS} 2>/dev/null || true", "reading how many times the feed plugin has run").stdout
     return int(text) if text.strip().isdigit() else 0
 
 
-def _the_long_feed(machine, check_dir, lab):
-    """The lab's feed plugin placed alone on a tab, uDeck launched, the panel open and the feed of 300 entries shown at its newest."""
+def _the_long_feed(machine, check_dir, lab, varied=False):
+    """The lab's feed plugin placed alone on a tab, uDeck launched, the panel open and the feed of 300 entries shown at its newest — `varied`, entries of many heights and tools in groups."""
     step = "placing the lab's feed plugin"
     folder = f"{UDECK_HOME}/plugins/{FEED_PLUGIN}"
     machine.ssh.run(f"rm -rf ~/.udeck-feedlab && mkdir -p {folder} ~/.udeck-feedlab", step)
     _write(machine, f"{folder}/manifest.json", {
         "id": FEED_PLUGIN, "name": "Feed lab", "version": "1.0.0", "api": 1, "kind": "resident",
         "description": "The lab's stand-in for a resident plugin with a long feed.", "author": "uDeck lab",
-        "run": ["./feed.py"], "window": {"defaultWidth": 6, "defaultHeight": 10, "minWidth": 3, "minHeight": 4}}, step)
+        "run": ["./feed.py"] + (["varied"] if varied else []),
+        "window": {"defaultWidth": 6, "defaultHeight": 10, "minWidth": 3, "minHeight": 4}}, step)
     script = base64.b64encode(FEED_SCRIPT.encode()).decode()
     machine.ssh.run(f"printf %s {script} | base64 -D > {folder}/feed.py && chmod +x {folder}/feed.py", step)
     tab = str(uuid.uuid4()).upper()
