@@ -342,6 +342,14 @@
       "group": "groups"
     },
     {
+      "key": "udeck_mcp",
+      "type": "bool",
+      "default": true,
+      "label": "Models know they are in uDeck",
+      "help": "Every new session gets uDeck's MCP server: where it runs and how its answers are drawn, and tools to look at its chat, the other chats and whether you are at the screen",
+      "group": "groups"
+    },
+    {
       "key": "head_states",
       "type": "bool",
       "default": true,

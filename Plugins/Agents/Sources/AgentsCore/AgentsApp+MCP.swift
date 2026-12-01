@@ -1,0 +1,223 @@
+import CoreGraphics
+import Darwin
+import Foundation
+import UDeckAgents
+
+/// The socket uDeck's MCP servers ask Agents over (Q253): a line in — the
+/// tool and the processes above the server — and a line back with the text.
+/// The same user only, as a keeper's.
+final class UDeckMCPListener: @unchecked Sendable {
+    let path: String
+    private var listener: Int32 = -1
+    private var source: DispatchSourceRead?
+    private let queue = DispatchQueue(label: "udeck-mcp")
+    private let answer: @Sendable (String, [Int32]) async -> String
+
+    init(path: String, answer: @escaping @Sendable (String, [Int32]) async -> String) {
+        self.path = path
+        self.answer = answer
+    }
+
+    func start() throws {
+        unlink(path)
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw Keeper.Failure("socket: \(errno)") }
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
+            close(fd)
+            throw Keeper.Failure("socket path too long")
+        }
+        withUnsafeMutableBytes(of: &address.sun_path) { raw in
+            for (index, byte) in bytes.enumerated() { raw[index] = byte }
+            raw[bytes.count] = 0
+        }
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard bound == 0 else {
+            close(fd)
+            throw Keeper.Failure("bind: \(errno)")
+        }
+        chmod(path, 0o600)
+        guard listen(fd, 8) == 0 else {
+            close(fd)
+            throw Keeper.Failure("listen: \(errno)")
+        }
+        listener = fd
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        source.setEventHandler { [self] in accept() }
+        source.resume()
+        self.source = source
+    }
+
+    func stop() {
+        source?.cancel()
+        source = nil
+        if listener >= 0 { close(listener) }
+        listener = -1
+        unlink(path)
+    }
+
+    private func accept() {
+        let fd = Darwin.accept(listener, nil, nil)
+        guard fd >= 0 else { return }
+        var uid: uid_t = 0
+        var gid: gid_t = 0
+        guard getpeereid(fd, &uid, &gid) == 0, uid == getuid() else {
+            close(fd)
+            return
+        }
+        var one: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        var limit = timeval(tv_sec: 2, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
+        var received = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while !received.contains(10), received.count < 65536 {
+            let count = read(fd, &buffer, buffer.count)
+            guard count > 0 else { break }
+            received.append(contentsOf: buffer[0..<count])
+        }
+        guard let end = received.firstIndex(of: 10),
+              let request = JSONValue.line(Substring(decoding: received[..<end], as: UTF8.self)),
+              let tool = request["tool"]?.string else {
+            close(fd)
+            return
+        }
+        let callers = (request["callers"]?.array ?? []).compactMap { $0.int.map(Int32.init) }
+        let answer = answer
+        Task {
+            let text = await answer(tool, callers)
+            let reply: JSONValue = ["text": .string(text)]
+            let out = Array(((try? reply.encodedLine()) ?? "{}").utf8) + [10]
+            _ = out.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+            close(fd)
+        }
+    }
+}
+
+extension AgentsApp {
+    /// Whether every session gets uDeck's MCP server (setting `udeck_mcp`,
+    /// on until switched off).
+    var udeckMCPEnabled: Bool { settings.bool("udeck_mcp", true) }
+
+    static func mcpSocket(home: URL) -> String { home.appendingPathComponent(".udeck/agents/udeck.sock").path }
+
+    /// Listens for uDeck's MCP servers — by the plugin's process, not by the
+    /// tests' apps, which have none.
+    public func startMCP() {
+        guard mcpListener == nil else { return }
+        let listener = UDeckMCPListener(path: Self.mcpSocket(home: home)) { [weak self] tool, callers in
+            await MainActor.run { self?.mcpAnswer(tool, callers: callers) ?? "" }
+        }
+        do {
+            try listener.start()
+            mcpListener = listener
+            log.say("mcp: listening at \(listener.path)")
+        } catch {
+            log.say("mcp: could not listen: \(error)")
+        }
+    }
+
+    /// The `--mcp-config` a session's `claude` is given: uDeck's server, this
+    /// plugin's own binary in its `mcp` role.
+    nonisolated static func mcpConfig(executable: URL, socket: String) -> String {
+        let config: JSONValue = ["mcpServers": ["udeck": [
+            "type": "stdio", "command": .string(executable.path), "args": ["mcp", "--socket", .string(socket)],
+        ]]]
+        return (try? config.encodedLine()) ?? "{}"
+    }
+
+    /// The chat whose `claude` started the server: one of `callers`.
+    func conversation(started callers: [Int32]) -> Conversation? {
+        conversations.first { conversation in
+            guard let pid = conversation.claude?.processIdentifier else { return false }
+            return callers.contains(pid)
+        }
+    }
+
+    /// A tool's text, for the chat whose `claude` is among `callers`.
+    func mcpAnswer(_ tool: String, callers: [Int32], now: Date = Date()) -> String {
+        guard let conversation = conversation(started: callers) else {
+            return t("Этот чат не найден в uDeck: возможно, он запущен не из Agents.",
+                     "This chat is not one uDeck's Agents runs: it may have been started elsewhere.")
+        }
+        noteStates(now: now)
+        switch tool {
+        case "here": return hereText(conversation, now: now)
+        case "chats": return chatsText(besides: conversation, now: now)
+        default: return t("Нет такого инструмента: \(tool)", "No tool \(tool)")
+        }
+    }
+
+    /// `here`: the chat, where it is shown, and the person.
+    func hereText(_ conversation: Conversation, now: Date) -> String {
+        var lines = [t("Чат «\(conversation.title)»", "Chat «\(conversation.title)»")]
+        let codes = AgentsCard.squareCodes(self)
+        let group = self.group(of: conversation).map { groupName($0.key) }
+        lines.append(t("Группа: ", "Group: ") + (group ?? t("нет", "none"))
+                     + (codes[conversation.id].map { t(", буквы на квадрате: ", ", letters on its square: ") + $0 } ?? ""))
+        lines.append(t("Состояние: ", "State: ") + stateWords(conversation, now: now))
+        let shown = places.filter { $0.value.selection == conversation.id }.values.map { place -> String in
+            let kind = switch place.kind {
+            case "tab": t("вкладка во всю панель", "a whole tab of the panel")
+            case "window": t("своё окно", "a window of its own")
+            case "mini": t("мини-окно", "a mini window")
+            default: t("карточка на панели", "the panel's card")
+            }
+            let narrow = place.size.columns <= 4 ? t(", узкая: пиши короткими строками", ", narrow: keep lines short") : ""
+            return kind + " \(place.size.columns)×\(place.size.rows)" + t(" клеток", " cells") + narrow
+        }
+        lines.append(t("Показан: ", "Shown: ")
+                     + (shown.isEmpty ? t("сейчас нигде, человек смотрит другой чат", "nowhere now; the person looks at another chat")
+                                      : shown.sorted().joined(separator: "; ")))
+        lines.append(t("Папка: ", "Folder: ") + conversation.folder.path)
+        lines.append(t("Человек: ", "The person: ") + personWords())
+        return lines.joined(separator: "\n")
+    }
+
+    /// `chats`: every other chat, waiting first.
+    func chatsText(besides conversation: Conversation, now: Date) -> String {
+        let order: [SessionState: Int] = [.waiting: 0, .working: 1, .ready: 2]
+        let others = conversations.filter { $0.id != conversation.id }
+            .sorted { (order[sessionState($0)] ?? 3) < (order[sessionState($1)] ?? 3) }
+        guard !others.isEmpty else { return t("Других чатов в uDeck сейчас нет.", "No other chats in uDeck now.") }
+        return others.map { other in
+            var line = "• «\(other.title)»"
+            if let key = group(of: other)?.key { line += " · " + groupName(key) }
+            line += " — " + stateWords(other, now: now) + " · " + other.folder.lastPathComponent
+            if let last = AgentsCard.doingNow(other, self) ?? AgentsCard.lastLine(other) {
+                line += "\n  " + t("последнее: ", "last: ") + last
+            }
+            return line
+        }.joined(separator: "\n")
+    }
+
+    /// «ждёт человека: разрешение · 12 мин», «работает 4:12», «готов · 2 ч назад».
+    func stateWords(_ conversation: Conversation, now: Date) -> String {
+        let since = stateSince[conversation.id]?.at ?? now
+        switch sessionState(conversation) {
+        case .waiting:
+            return t("ждёт человека: ", "waits for the person: ") + waitsFor(conversation).lowercased()
+                + " · " + AgentsCard.minutes(now.timeIntervalSince(since), self)
+        case .working:
+            return t("работает ", "working ") + AgentsCard.clock(now.timeIntervalSince(since))
+        case .ready:
+            return t("готов · ", "ready · ") + AgentsCard.ago(since, self)
+        }
+    }
+
+    /// How long since the person last touched the keyboard or mouse.
+    func personWords() -> String {
+        let anyInput = CGEventType(rawValue: ~0) ?? .null
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        guard idle.isFinite, idle >= 0 else { return t("неизвестно", "unknown") }
+        if idle < 60 { return t("у экрана: касался клавиатуры или мыши меньше минуты назад",
+                                "at the screen: touched the keyboard or mouse under a minute ago") }
+        return t("не трогал клавиатуру и мышь ", "has not touched the keyboard or mouse for ")
+            + AgentsCard.minutes(idle, self) + t(" — возможно, не у экрана", " — may be away")
+    }
+}

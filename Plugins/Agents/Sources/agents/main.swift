@@ -10,6 +10,12 @@ if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "keep" {
     Keeper.main(Array(CommandLine.arguments.dropFirst(2)))
 }
 
+// `agents mcp --socket <path>`: uDeck's MCP server in a session (`UDeckMCP`),
+// started by the session's `claude`, not the plugin.
+if CommandLine.arguments.count > 1, CommandLine.arguments[1] == "mcp" {
+    UDeckMCP.main(Array(CommandLine.arguments.dropFirst(2)))
+}
+
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
 
@@ -21,6 +27,7 @@ func run() async {
         FileHandle.standardOutput.write(Data((line + "\n").utf8))
     }
     app.keeperExecutable = Bundle.main.executableURL?.resolvingSymlinksInPath()
+    app.startMCP()
     app.render()
     // Stopped by uDeck's helper — SIGTERM, an update of uDeck — every session
     // is closed first: before, this process died at once and each `claude` it

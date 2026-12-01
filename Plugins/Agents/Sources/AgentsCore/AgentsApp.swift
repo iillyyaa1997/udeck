@@ -44,6 +44,8 @@ public final class AgentsApp {
     /// The `agents` binary, to start keepers with (`Keeper`); none — tests,
     /// a build without it — runs each `claude` as this process's own child.
     public var keeperExecutable: URL?
+    /// Where uDeck's MCP servers ask this Agents (Q253).
+    var mcpListener: UDeckMCPListener?
     /// Whether `claude` runs under a keeper (setting `keep_sessions`, on until
     /// switched off).
     var keepSessionsEnabled: Bool { keeperExecutable != nil && settings.bool("keep_sessions", true) }
@@ -878,6 +880,12 @@ public final class AgentsApp {
         // setting for new sessions says (11-28).
         if session.chrome == nil { session.chrome = settings.bool("chrome_new", false) }
         if session.chrome == true { arguments.append("--chrome") }
+        // uDeck's own MCP server: the model knows where it runs and can look
+        // at its chat and the others (Q253) — the plugin's own binary, when
+        // it runs as the plugin.
+        if udeckMCPEnabled, let executable = keeperExecutable {
+            arguments += ["--mcp-config", Self.mcpConfig(executable: executable, socket: Self.mcpSocket(home: home))]
+        }
         // Its background tasks kept as they change (11-29).
         session.onTasks = { [weak self, weak session] in
             if let self, let session { self.recordTasks(session) }

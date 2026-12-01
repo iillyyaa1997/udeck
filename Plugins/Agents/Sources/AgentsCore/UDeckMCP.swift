@@ -1,0 +1,161 @@
+import Darwin
+import Foundation
+import UDeckAgents
+
+/// uDeck's own MCP server in every session Agents starts (Q253 «1»: the
+/// models know they are in uDeck, see what goes on in it and, step by step,
+/// act in it). `agents mcp --socket <path>` is started by the CLI itself, as
+/// any stdio MCP server it is given (`--mcp-config`): its `instructions` say
+/// where the model is — Claude Code puts a server's instructions into its
+/// system prompt — and its tools ask the running Agents over its socket.
+///
+/// A chat is found by the CLI that started the server: the server's parent,
+/// or the one above it, is that chat's `claude` — the same across an Agents
+/// restart, while a keeper keeps the CLI and the CLI keeps its servers.
+public enum UDeckMCP {
+    /// What the model is told about where it runs, once, in the system prompt.
+    public static let instructions = """
+        Ты работаешь внутри uDeck — панели в строке меню macOS, — в карточке Agents, а не в терминале. \
+        Человек видит этот разговор лентой чата:
+        - ответ рисуется как Markdown: заголовки, списки, таблицы, блоки кода; пути к файлам и адреса сайтов \
+        кликабельны. Карточка бывает узкой: короткие абзацы, небольшие таблицы;
+        - разрешения и вопросы AskUserQuestion показываются кнопками под лентой, в подсмотре панели и в \
+        уведомлениях: человек может ответить, не открывая чат. Первая строка вопроса должна сама говорить, что нужно;
+        - слева полоса со всеми чатами: кто ждёт человека, кто работает, кто готов. Имя, группу и две буквы чату \
+        даёт Haiku в его первый час;
+        - сообщение «Another Claude session sent a message» пришло из другого чата, а не от человека;
+        - сообщение, которое начинается с «Это продолжение разговора», — итог прошлого чата («Новый с итогом»): \
+        продолжай описанную в нём работу;
+        - человек может быть не у экрана: uDeck сам скажет ему, когда ты закончишь или будешь ждать ответа.
+        Инструменты этого сервера: here — твой чат в uDeck (имя, группа, состояние, где он открыт и какой ширины, \
+        у экрана ли человек); chats — остальные чаты и что с ними. Спрашивай их, когда это важно для ответа: \
+        например, прежде чем ждать человека, или когда спрашивают про другие чаты.
+        """
+
+    /// The tools, as `tools/list` gives them.
+    public static let tools: [JSONValue] = [
+        ["name": "here",
+         "description": .string("Your chat in uDeck: its name, group and two letters, its state and since when, where it is shown (the panel's card, a tab, a window of its own, a mini window) and how big, its folder, and how long since the person last touched the keyboard or mouse."),
+         "inputSchema": ["type": "object", "properties": .object([:])]],
+        ["name": "chats",
+         "description": .string("The other chats in uDeck: each one's name, group, state — waiting for the person (and for what), working, ready — for how long, its folder and its last line."),
+         "inputSchema": ["type": "object", "properties": .object([:])]],
+    ]
+
+    /// The server: one JSON-RPC message a line on stdin, its answer a line on
+    /// stdout, until stdin closes.
+    public static func main(_ arguments: [String]) -> Never {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        signal(SIGPIPE, SIG_IGN)
+        let socket = arguments.firstIndex(of: "--socket").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        let callers = ancestors(of: getpid())
+        while let line = readLine(strippingNewline: true) {
+            guard let answer = respond(line, ask: { tool, _ in
+                guard let socket else { return nil }
+                return ask(socket: socket, callers: callers, tool: tool)
+            }) else { continue }
+            FileHandle.standardOutput.write(Data((answer + "\n").utf8))
+        }
+        exit(0)
+    }
+
+    /// The answer to one JSON-RPC line — none for a notification. `ask`
+    /// gives a tool's text, or nil when uDeck's Agents cannot be reached.
+    public static func respond(_ line: String, ask: (String, JSONValue) -> String?) -> String? {
+        guard let message = JSONValue.line(Substring(line)), let method = message["method"]?.string else { return nil }
+        let id = message["id"]
+        // A notification — `notifications/initialized` and the like — gets
+        // no answer.
+        guard let id, id != .null else { return nil }
+        let result: JSONValue
+        switch method {
+        case "initialize":
+            let asked = message["params"]?["protocolVersion"]?.string ?? "2025-06-18"
+            result = ["protocolVersion": .string(asked), "capabilities": ["tools": .object([:])],
+                      "serverInfo": ["name": "udeck", "version": "1.0.0"],
+                      "instructions": .string(instructions)]
+        case "ping":
+            result = .object([:])
+        case "tools/list":
+            result = ["tools": .array(tools)]
+        case "tools/call":
+            let name = message["params"]?["name"]?.string ?? ""
+            guard tools.contains(where: { $0["name"]?.string == name }) else {
+                return encoded(["jsonrpc": "2.0", "id": id, "error": ["code": -32602, "message": .string("No tool «\(name)»")]])
+            }
+            if let text = ask(name, message["params"]?["arguments"] ?? .object([:])) {
+                result = ["content": [["type": "text", "text": .string(text)]]]
+            } else {
+                result = ["content": [["type": "text", "text": "uDeck's Agents could not be reached: it may be restarting. Try again in a few seconds."]],
+                          "isError": true]
+            }
+        default:
+            return encoded(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": .string("No method «\(method)»")]])
+        }
+        return encoded(["jsonrpc": "2.0", "id": id, "result": result])
+    }
+
+    static func encoded(_ value: JSONValue) -> String {
+        (try? value.encodedLine()) ?? "{}"
+    }
+
+    // MARK: - Asking Agents
+
+    /// One question to the running Agents: a line there, a line back.
+    public static func ask(socket path: String, callers: [Int32], tool: String, seconds: Double = 5) -> String? {
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return nil }
+        withUnsafeMutableBytes(of: &address.sun_path) { raw in
+            for (index, byte) in bytes.enumerated() { raw[index] = byte }
+            raw[bytes.count] = 0
+        }
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard connected == 0 else { return nil }
+        var one: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        var limit = timeval(tv_sec: Int(seconds), tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
+        let request: JSONValue = ["tool": .string(tool), "callers": .array(callers.map { .number(Double($0)) })]
+        let out = Array(((try? request.encodedLine()) ?? "{}").utf8) + [10]
+        guard out.withUnsafeBytes({ write(fd, $0.baseAddress, $0.count) }) == out.count else { return nil }
+        var received = Data()
+        var buffer = [UInt8](repeating: 0, count: 65536)
+        while !received.contains(10) {
+            let count = read(fd, &buffer, buffer.count)
+            guard count > 0 else { break }
+            received.append(contentsOf: buffer[0..<count])
+        }
+        guard let end = received.firstIndex(of: 10),
+              let answer = JSONValue.line(Substring(decoding: received[..<end], as: UTF8.self)) else { return nil }
+        return answer["text"]?.string
+    }
+
+    /// This process's parent and the ones above it, nearest first: the CLI
+    /// that started the server among them.
+    public static func ancestors(of pid: Int32, depth: Int = 4) -> [Int32] {
+        var chain: [Int32] = []
+        var current = pid
+        for _ in 0..<depth {
+            guard let parent = parent(of: current), parent > 1 else { break }
+            chain.append(parent)
+            current = parent
+        }
+        return chain
+    }
+
+    static func parent(of pid: Int32) -> Int32? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_eproc.e_ppid
+    }
+}
