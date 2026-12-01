@@ -79,6 +79,42 @@ struct CodexSessionTests {
         await session.close()
     }
 
+    @Test("more permissions asked: the network and the paths read; granted as asked, for the turn or the session, or none")
+    func permissionsAsked() throws {
+        let asked: JSONValue = ["network": ["enabled": true],
+                                "fileSystem": ["write": ["/tmp/out"],
+                                               "entries": [["access": "read", "path": ["type": "path", "path": "/etc/hosts"]],
+                                                           ["access": "write", "path": ["type": "glob_pattern", "pattern": "/tmp/*.log"]]]]]
+        let request = CodexInbound(["id": 5, "method": "item/permissions/requestApproval",
+                                    "params": ["threadId": "t", "turnId": "u", "itemId": "i", "cwd": "/tmp", "startedAtMs": 1,
+                                               "reason": "проверка связи", "permissions": asked]])
+        let ask = try #require(request.approval)
+        #expect(ask.kind == .permissions(network: true, write: ["/tmp/out", "/tmp/*.log"], read: ["/etc/hosts"]))
+        #expect(ask.offersSession)
+        #expect(CodexOutbound.refusal(request) == nil, "an approval has an answer of its own")
+        #expect(CodexOutbound.decide(ask, "accept") == ["id": 5, "result": ["permissions": asked, "scope": "turn"]])
+        #expect(CodexOutbound.decide(ask, "acceptForSession") == ["id": 5, "result": ["permissions": asked, "scope": "session"]])
+        #expect(CodexOutbound.decide(ask, "decline") == ["id": 5, "result": ["permissions": .object([:])]])
+        #expect(CodexOutbound.decide(ask, "decline")["result"]?["decision"] == nil, "no decision: codex cannot read one there")
+        #expect(CodexAsk(requestID: "5", ask: ask).summary == "network, write /tmp/out, write /tmp/*.log, read /etc/hosts — проверка связи")
+    }
+
+    @Test("more permissions in a turn: granted for the turn or the session the turn goes on with them; declined it goes on without")
+    func permissionsInATurn() async throws {
+        let (session, folder) = try await started()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (decision, said) in [("accept", "GRANTED for the turn."), ("acceptForSession", "GRANTED for the session."), ("decline", "DENIED.")] {
+            session.send("[permissions] Check the network")
+            try await until("the question, \(decision)") { !session.asks.isEmpty }
+            let ask = try #require(session.asks.first)
+            #expect(ask.ask.kind == .permissions(network: true, write: [], read: []))
+            session.answer(ask, with: decision)
+            try await until("the turn's end, \(decision)") { session.state == .idle }
+            #expect(session.lastAnswer == said)
+        }
+        await session.close()
+    }
+
     @Test("requests uDeck does not take up are answered at once — an elicitation declined, an unknown method an error — so the turn ends")
     func unknownRequests() async throws {
         let (session, folder) = try await started()

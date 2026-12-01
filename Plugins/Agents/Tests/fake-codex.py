@@ -8,7 +8,9 @@ A turn whose text says "[mcp]" asks instead to call uDeck's MCP tool `here`, as 
 (measured 12-01): an `mcpServer/elicitation/request` marked `codex_approval_kind: "mcp_tool_call"`;
 accepted, the tool runs. One that says "[unknown]" sends two requests uDeck does not take up — an
 elicitation of no approval kind and a method of no name it knows — and goes on once both are
-answered, saying the answers. A file `.fake-codex-record` in the folder it runs in gets each
+answered, saying the answers. One that says "[permissions]" asks for the network as the model's
+`request_permissions` tool does (codex 0.160, measured 12-01) and says GRANTED with the scope given, or
+DENIED — as for an answer without `permissions`, which codex cannot read. A file `.fake-codex-record` in the folder it runs in gets each
 thread/start and thread/resume written to it, a JSON line each.
 
 `turn/interrupt` ends the running turn as interrupted, its question withdrawn. A message steered into a running turn (`turn/steer`) is taken as codex 0.160 takes one (measured
@@ -104,6 +106,12 @@ def start_turn(request_id, text):
             "message": "Allow the udeck MCP server to run tool \"here\"?",
             "requestedSchema": {"type": "object", "properties": {}}})
         return
+    if "[permissions]" in text:
+        ask(turn, "perm", "item/permissions/requestApproval", {
+            "threadId": THREAD, "turnId": turn, "itemId": "exec-" + uuid.uuid4().hex[:6], "environmentId": "local",
+            "startedAtMs": int(time.time() * 1000), "cwd": "/tmp", "reason": "проверка связи",
+            "permissions": {"network": {"enabled": True}, "fileSystem": None}})
+        return
     if "[unknown]" in text:
         ask(turn, "elicit", "mcpServer/elicitation/request", {
             "threadId": THREAD, "turnId": turn, "serverName": "colours", "mode": "form", "_meta": None,
@@ -128,6 +136,14 @@ def ask(turn, kind, method, params):
 def answered(turn, kind, message):
     """An answer to one of the turn's requests other than a command's."""
     result = message.get("result") or {}
+    if kind == "perm":
+        granted = (result.get("permissions") or {}).get("network") or {}
+        if "permissions" in result and granted.get("enabled"):
+            say(turn, "GRANTED for the %s." % result.get("scope", "turn"))
+        else:
+            say(turn, "DENIED.")
+        close(turn)
+        return
     if kind == "mcp":
         action = result.get("action")
         if action == "accept":

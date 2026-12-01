@@ -771,7 +771,7 @@ public final class AgentsApp {
                 var actions = [action("allow:" + ask.requestID, t("Разрешить", "Allow"))]
                 if ask.ask.offersSession { actions.append(action("always:" + ask.requestID, t("Разрешать в сессии", "Allow in session"))) }
                 actions.append(action("deny:" + ask.requestID, t("Отклонить", "Deny")))
-                asked(AgentsCard.codexAskTitle(ask, self) + ": " + ask.summary, actions: actions)
+                asked(AgentsCard.codexAskTitle(ask, self) + ": " + AgentsCard.codexAskDetail(ask, self), actions: actions)
             }
             session.onTurnFinished = { [weak self, weak session] words in
                 finished(words)

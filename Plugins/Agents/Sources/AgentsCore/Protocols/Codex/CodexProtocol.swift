@@ -70,6 +70,10 @@ public struct CodexApprovalAsk: Sendable, Equatable {
         /// The server, the tool when Codex's words name it, and those words —
         /// `Allow the probe MCP server to run tool "here"?`.
         case mcpTool(server: String, tool: String?, message: String)
+        /// More than the sandbox gives (`item/permissions/requestApproval`,
+        /// the model's `request_permissions` tool): the network, and the paths
+        /// to write and to read.
+        case permissions(network: Bool, write: [String], read: [String])
         case other(String)
     }
 
@@ -96,6 +100,19 @@ public struct CodexApprovalAsk: Sendable, Equatable {
         case CodexInbound.elicitation:
             let message = params["message"]?.string ?? ""
             kind = .mcpTool(server: params["serverName"]?.string ?? "", tool: Self.tool(in: message), message: message)
+        case "item/permissions/requestApproval":
+            let asked = params["permissions"] ?? .null
+            let files = asked["fileSystem"] ?? .null
+            let entries = files["entries"]?.array ?? []
+            func paths(_ access: String, legacy: String) -> [String] {
+                (files[legacy]?.array ?? []).compactMap(\.string)
+                    + entries.filter { $0["access"]?.string == access }.compactMap { entry in
+                        let path = entry["path"] ?? .null
+                        return path["path"]?.string ?? path["pattern"]?.string ?? path["kind"]?.string
+                    }
+            }
+            kind = .permissions(network: asked["network"]?["enabled"]?.bool == true,
+                                write: paths("write", legacy: "write"), read: paths("read", legacy: "read"))
         default: kind = .other(method)
         }
     }
@@ -221,7 +238,20 @@ public enum CodexOutbound {
     /// "content": {}}` or `{"action": "decline"}`; for this session, the
     /// accept with `"_meta": {"persist": "session"}` — measured on codex 0.160
     /// (12-01): the same tool called twice asked once, twice without it.
+    ///
+    /// More permissions are answered with those granted: what was asked for,
+    /// for the turn or the session, or none — `{"permissions": {}}`. A
+    /// `{"decision": …}` there codex cannot read («missing field
+    /// `permissions`») and takes for a refusal (measured 12-01).
     public static func decide(_ ask: CodexApprovalAsk, _ decision: JSONValue) -> JSONValue {
+        if case .permissions = ask.kind {
+            let granted: JSONValue = switch decision.string {
+            case "accept": ["permissions": ask.params["permissions"] ?? .object([:]), "scope": "turn"]
+            case "acceptForSession": ["permissions": ask.params["permissions"] ?? .object([:]), "scope": "session"]
+            default: ["permissions": .object([:])]
+            }
+            return ["id": ask.id, "result": granted]
+        }
         guard case .mcpTool = ask.kind else { return ["id": ask.id, "result": ["decision": decision]] }
         let result: JSONValue = switch decision.string {
         case "accept": ["action": "accept", "content": .object([:])]

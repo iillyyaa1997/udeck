@@ -969,13 +969,26 @@ enum AgentsCard {
                             "label": .string(short ? app.t("В сессии", "Session") : app.t("Разрешать в этой сессии", "Allow this session"))])
         }
         buttons.append(["id": .string("deny:" + ask.requestID), "label": .string(app.t("Отклонить", "Deny"))])
-        return ["id": .string(ask.requestID), "title": .string(codexAskTitle(ask, app)), "detail": .string(ask.summary),
+        return ["id": .string(ask.requestID), "title": .string(codexAskTitle(ask, app)), "detail": .string(codexAskDetail(ask, app)),
                 "buttons": .array(buttons)]
     }
 
+    /// What it asks about: the command, the tool's question — or, for more
+    /// permissions, which, in the person's language, and why.
+    static func codexAskDetail(_ ask: CodexAsk, _ app: AgentsApp) -> String {
+        guard case .permissions(let network, let write, let read) = ask.ask.kind else { return ask.summary }
+        var parts: [String] = []
+        if network { parts.append(app.t("сеть", "the network")) }
+        if !write.isEmpty { parts.append(app.t("запись: ", "writing: ") + write.joined(separator: ", ")) }
+        if !read.isEmpty { parts.append(app.t("чтение: ", "reading: ") + read.joined(separator: ", ")) }
+        let what = parts.isEmpty ? app.t("больше прав", "more permissions") : parts.joined(separator: "; ")
+        return what + (ask.ask.reason.map { " — " + $0 } ?? "")
+    }
+
     /// «Хочет выполнить Shell»; for an MCP tool its tool and server —
-    /// «Хочет вызвать here сервера probe».
+    /// «Хочет вызвать here сервера probe»; for more permissions «Просит права».
     static func codexAskTitle(_ ask: CodexAsk, _ app: AgentsApp) -> String {
+        if case .permissions = ask.ask.kind { return app.t("Просит больше прав", "Asks for more permissions") }
         guard case .mcpTool(let server, let tool, _) = ask.ask.kind else {
             return app.t("Хочет выполнить ", "Wants to run ") + ask.title
         }

@@ -41,6 +41,7 @@ public struct CodexAsk: Sendable, Equatable, Identifiable {
         case .command: "Shell"
         case .fileChange: "Edit"
         case .mcpTool(let server, let tool, _): tool.map { $0 + " · " + server } ?? server
+        case .permissions: "Permissions"
         case .other(let method): method
         }
     }
@@ -50,6 +51,9 @@ public struct CodexAsk: Sendable, Equatable, Identifiable {
         case .command(let command): command
         case .fileChange: ask.reason ?? ""
         case .mcpTool(_, _, let message): message
+        case .permissions(let network, let write, let read):
+            ([network ? "network" : nil] + write.map { "write " + $0 } + read.map { "read " + $0 }).compactMap { $0 }
+                .joined(separator: ", ") + (ask.reason.map { " — " + $0 } ?? "")
         case .other: ask.reason ?? ""
         }
     }
