@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.40] — 2026-12-01
 
 - **The chats on the card's left**: a plugin's card may show its things as a
   rail of squares (`side`) — point at one to peek at what waits there and

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import UDeckPluginFormat
 
-/// A card's side — the rail of its chats on the left (the release after
-/// 0.9.39, Q246 variant 8).
+/// A card's side — the rail of its chats on the left (0.9.40, Q246
+/// variant 8).
 @Suite("Card side")
 struct CardSideTests {
     static let json = #"""
@@ -86,7 +86,7 @@ struct CardSideTests {
         #expect(again.side != nil)
     }
 
-    @Test("what a card's side uses is dated: the release after 0.9.39, its colours and tones too")
+    @Test("what a card's side uses is dated: 0.9.40, its colours and tones too")
     func used() throws {
         let object = try #require(StrictJSON.parse(Array(Self.json.utf8)).value?.object)
         let used = ContractFeatures.used(byCard: object)
@@ -101,7 +101,7 @@ struct CardSideTests {
                                          .menuColor("purple"), .tone("run")] {
             #expect(used.contains(feature), "\(feature)")
         }
-        #expect(ContractFeatures.registry[.cardField("side")] == .next)
+        #expect(ContractFeatures.registry[.cardField("side")] == .released(SemanticVersion(major: 0, minor: 9, patch: 40)))
         #expect(used.allSatisfy { ContractFeatures.release(of: $0) != nil }, "everything it uses is in the registry")
     }
 }

@@ -154,8 +154,9 @@ public enum ContractFeatures {
     /// 0.9.36 changes nothing in it; 0.9.37 brings a menu's group headings,
     /// right-click menus and drops, and a feed's earlier entries; 0.9.38
     /// changes nothing in it; 0.9.39 brings a card's look, the colour
-    /// setting, a badge of parts and the menu it opens.
-    static let reviewedAt = "0.9.39"
+    /// setting, a badge of parts and the menu it opens; 0.9.40 brings a card's
+    /// side and what a group heading's mark means.
+    static let reviewedAt = "0.9.40"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -296,16 +297,16 @@ public enum ContractFeatures {
         add(lookRelease, [.rowField(row: "bar.badge", field: "parts"), .rowField(row: "bar.badge", field: "menu")])
         add(lookRelease, BadgePart.CodingKeys.allCases.map { .rowField(row: "bar.badge.parts", field: $0.stringValue) })
 
-        // What a group heading's mark means, said on hover (11-30): the
-        // release after 0.9.39.
-        add(.next, [.rowField(row: "menu.groups", field: "markNote")])
+        // What a group heading's mark means, said on hover (11-30): 0.9.40.
+        let sideRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 40))
+        add(sideRelease, [.rowField(row: "menu.groups", field: "markNote")])
         // A rail of the card's chats on its left, widened into a list by
-        // dragging its edge (Q246, variant 8): the release after 0.9.39.
-        add(.next, [.cardField("side")])
-        add(.next, CardSide.CodingKeys.allCases.map { .rowField(row: "side", field: $0.stringValue) })
-        add(.next, SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) })
-        add(.next, SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) })
-        add(.next, SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
+        // dragging its edge (Q246, variant 8): 0.9.40.
+        add(sideRelease, [.cardField("side")])
+        add(sideRelease, CardSide.CodingKeys.allCases.map { .rowField(row: "side", field: $0.stringValue) })
+        add(sideRelease, SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) })
+        add(sideRelease, SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) })
+        add(sideRelease, SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
