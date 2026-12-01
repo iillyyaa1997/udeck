@@ -8069,6 +8069,9 @@ FEED_TRIGGER = "~/.udeck-feedlab/shorter"
 # it has started and sent its card; and its word that it is exiting.
 FEED_EXIT = "~/.udeck-feedlab/exit"
 FEED_RUNS = "~/.udeck-feedlab/runs"
+# Touched: the lab's feed plugin shows another conversation in its card; removed, its own again.
+FEED_OTHER = "~/.udeck-feedlab/other"
+FEED_OTHER_NEWEST = "Other 59:"
 FEED_EXITED = "~/.udeck-feedlab/exited"
 # A card's life here, not uDeck's 60 s: a resident that is not running ages its card by
 # it — stale past it, not shown at all past three of it (`silentTTLMultiplier`).
@@ -8086,7 +8089,7 @@ runs that have sent their card."""
 import json, os, select, sys, time, uuid
 
 STATE = os.path.expanduser("~/.udeck-feedlab")
-TRIGGER, EXIT, RUNS, EXITED = (os.path.join(STATE, name) for name in ("shorter", "exit", "runs", "exited"))
+TRIGGER, EXIT, RUNS, EXITED, OTHER = (os.path.join(STATE, name) for name in ("shorter", "exit", "runs", "exited", "other"))
 TOTAL, SHORT = 300, 60
 
 
@@ -8109,11 +8112,21 @@ def entry(i, fresh):
     return {"id": ("%s-%d" % (uuid.uuid4().hex[:8], i)) if fresh else "e-%d" % i, "role": role, "text": text}
 
 
+def another_chat():
+    """Another conversation shown in the same card, as Agents does on a chat chosen there: none of its entries is this one's."""
+    feed = [{"id": "other-%d" % i, "role": ("assistant", "user")[i % 2],
+             "text": ("Other %d: another chat's words, which wrap over more than one line in a card. " % i) * (1 + i % 3)}
+            for i in range(1, SHORT)]
+    return feed + [{"id": "other-tool-%d" % SHORT, "role": "tool", "text": "Bash  OTHER-NEWEST", "detail": "%d\n" % SHORT}]
+
+
 def say(short):
     first = TOTAL - SHORT + 1 if short else 1
     feed = [entry(i, short) for i in range(first, TOTAL + 1)]
     if short:
         feed[0]["before"] = first - 1
+    if other:
+        feed = another_chat()
     sys.stdout.write(json.dumps({"card": {"title": "Feed lab", "rows": [{"feed": feed}]}}) + "\n")
     sys.stdout.flush()
     return time.monotonic()
@@ -8128,6 +8141,7 @@ def runs():
 
 started = runs() + 1
 short = started > 1 or os.path.exists(TRIGGER)
+other = os.path.exists(OTHER)
 said = say(short)
 open(RUNS, "w").write(str(started))
 while True:
@@ -8142,6 +8156,9 @@ while True:
             continue
         if event.get("event") == "hello":
             said = say(short)
+    elif os.path.exists(OTHER) != other:
+        other = not other
+        said = say(short)
     elif not short and os.path.exists(TRIGGER):
         short = True
         said = say(short)
@@ -8307,6 +8324,43 @@ def check_a_feed_shows_its_newest_when_its_plugin_starts_again_behind_the_closed
         scene.close()
 
 
+def check_a_feed_shows_its_newest_when_another_chat_is_shown_in_its_card(machine, check_dir, lab):
+    """A card that shows another conversation in its feed, and this one again, shows each at its newest — with the panel out and with it closed.
+
+    Agents shows the chat a notification is about in the card it is opened
+    from (12-01 14:54:49: «shown here (211D377D…), 498 feed entries»): the
+    feed becomes another, none of its entries the last one's, and uDeck
+    starts it again from its newest (`begin`; the operator, 11-28: an empty,
+    black stretch of the old offset). The lab's plugin, its 300 entries of
+    many heights, shows another chat of 60 in its card with the panel out;
+    then, the panel put away, this chat again; then, the panel still away,
+    the other once more. Each time the entry above the newest is to be shown
+    once the panel is out.
+    """
+    scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
+    try:
+        _the_long_feed(machine, check_dir, lab, varied=True)
+        missing = []
+        for shot, (away, switch, text, label) in enumerate((
+                (False, "touch", FEED_OTHER_NEWEST, "another chat, the panel out"),
+                (True, "rm -f", FEED_NEWEST, "this chat again, shown behind the closed panel"),
+                (True, "touch", FEED_OTHER_NEWEST, "another chat again, shown behind the closed panel")), start=2):
+            if away:
+                _put_the_panel_away(machine, f"before {label}")
+            machine.ssh.run(f"{switch} {FEED_OTHER}", f"the plugin showing {label}")
+            machine.sleep(4)
+            if away:
+                _open_the_panel(machine, f"opening the panel on {label}")
+                machine.sleep(3)
+            machine.screenshot(check_dir, f"{shot} {label}")
+            entry = _the_newest_entry(machine, lab, label, seconds=2, newest_text=text)
+            if entry is None or not entry.shown:
+                missing.append(f"{label}: {entry}")
+        expect(not missing, "the feed does not show its newest entry: " + "; ".join(missing))
+    finally:
+        scene.close()
+
+
 def _feed_runs(machine):
     text = machine.ssh.ask(f"cat {FEED_RUNS} 2>/dev/null || true", "reading how many times the feed plugin has run").stdout
     return int(text) if text.strip().isdigit() else 0
@@ -8341,12 +8395,12 @@ def _the_long_feed(machine, check_dir, lab, varied=False):
     expect(long is not None and long.shown, f"the long feed does not show its newest entry: {long}")
 
 
-def _the_newest_entry(machine, lab, label, seconds):
+def _the_newest_entry(machine, lab, label, seconds, newest_text=FEED_NEWEST):
     """The feed's newest entry as the panel's accessibility tree has it — None while there is none — and what is shown."""
     deadline = time.monotonic() + seconds
     while True:
         found = ui.walk(machine, f"reading {label}", ui.PANEL)
-        newest = [w for w in found if FEED_NEWEST in (w.title + w.value + w.description)]
+        newest = [w for w in found if newest_text in (w.title + w.value + w.description)]
         entries = [w for w in found if "Entry " in (w.title + w.value + w.description) and w.shown]
         tools = [f"{w.role} {w.title!r} {w.value!r} {w.description!r}" for w in found if "Bash" in (w.title + w.value + w.description)]
         if newest or time.monotonic() > deadline:
