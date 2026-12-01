@@ -90,7 +90,7 @@ struct CodexSessionTests {
                                                "reason": "проверка связи", "permissions": asked]])
         let ask = try #require(request.approval)
         #expect(ask.kind == .permissions(network: true, write: ["/tmp/out", "/tmp/*.log"], read: ["/etc/hosts"]))
-        #expect(ask.offersSession)
+        #expect(!ask.offersSession, "granted for the session, codex asked again all the same")
         #expect(CodexOutbound.refusal(request) == nil, "an approval has an answer of its own")
         #expect(CodexOutbound.decide(ask, "accept") == ["id": 5, "result": ["permissions": asked, "scope": "turn"]])
         #expect(CodexOutbound.decide(ask, "acceptForSession") == ["id": 5, "result": ["permissions": asked, "scope": "session"]])

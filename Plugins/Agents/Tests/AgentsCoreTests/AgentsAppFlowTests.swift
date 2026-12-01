@@ -66,7 +66,8 @@ struct AgentsAppFlowTests {
         #expect(ask["title"]?.string == "Просит больше прав")
         #expect(ask["detail"]?.string == "сеть — проверка связи")
         let request = codex.asks[0].requestID
-        #expect(ask["buttons"]?.array?.compactMap { $0["id"]?.string } == ["allow:" + request, "always:" + request, "deny:" + request])
+        #expect(ask["buttons"]?.array?.compactMap { $0["id"]?.string } == ["allow:" + request, "deny:" + request],
+                "no «В сессии»: codex asks again all the same")
         await app.handle(#"{"event":"press","id":"allow:\#(request)"}"#)
         try await until("the turn's end") { codex.state == .idle && codex.lastAnswer == "GRANTED for the turn." }
         for agent in conversation.agents.values { await agent.close() }

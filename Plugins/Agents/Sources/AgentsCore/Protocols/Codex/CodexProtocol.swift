@@ -119,10 +119,16 @@ public struct CodexApprovalAsk: Sendable, Equatable {
 
     /// Whether «for this session» can be answered: always for a command or a
     /// file change (`acceptForSession`); for an MCP tool when Codex offers to
-    /// keep it (`_meta.persist` holds `session`).
+    /// keep it (`_meta.persist` holds `session`). Never for more permissions:
+    /// granted for the session, codex 0.160 asked again at the next turn's
+    /// request all the same (measured 12-01) — the button would promise what
+    /// it does not keep.
     public var offersSession: Bool {
-        guard case .mcpTool = kind else { return true }
-        return params["_meta"]?["persist"]?.array?.contains(.string("session")) == true
+        switch kind {
+        case .mcpTool: params["_meta"]?["persist"]?.array?.contains(.string("session")) == true
+        case .permissions: false
+        default: true
+        }
     }
 
     /// The tool in Codex's question, `… to run tool "here"?`: it sends no field
