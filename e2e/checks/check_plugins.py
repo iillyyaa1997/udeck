@@ -8174,6 +8174,7 @@ def check_a_feed_shrunk_behind_the_closed_panel_shows_its_newest(machine, check_
         machine.sleep(3)
         machine.screenshot(check_dir, "2 the shorter feed, the panel out again")
         short = _the_newest_entry(machine, lab, "the shorter feed, the panel out again", seconds=2)
+        _what_the_feed_said(machine, lab)
         expect(short is not None and short.shown,
                f"the feed, 60 entries now with the same newest behind the closed panel, does not show its newest entry: {short}")
     finally:
@@ -8218,9 +8219,20 @@ def check_a_feed_shows_its_newest_when_its_plugin_starts_again_behind_the_closed
             entry = _the_newest_entry(machine, lab, label, seconds=2)
             if entry is None or not entry.shown:
                 missing.append(f"{label}: {entry}")
+        _what_the_feed_said(machine, lab)
         expect(not missing, "the feed does not show its newest entry once its plugin is " + "; ".join(missing))
     finally:
         scene.close()
+
+
+def _what_the_feed_said(machine, lab):
+    """uDeck's feed log of the last two minutes, in the report: not in the lab's window on the log (`panel.SUBSYSTEM`'s categories), and what tells a feed that grew much shorter or stood past its end."""
+    said = machine.ssh.ask(
+        "/usr/bin/log show --last 2m --style compact "
+        f"--predicate {shlex.quote(f'subsystem == "{panel.SUBSYSTEM}" AND category == "feed"')} 2>/dev/null | tail -n 12",
+        "reading what the feed said in uDeck's log").stdout
+    lines = [line.split("] ", 1)[-1] for line in said.splitlines() if ":feed]" in line]
+    lab.note(f"   the feed's log: {lines or 'nothing'}")
 
 
 def _feed_runs(machine):
