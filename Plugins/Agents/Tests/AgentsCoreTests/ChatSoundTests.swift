@@ -100,6 +100,19 @@ struct ChatSoundTests {
         #expect(AgentsApp.named("Карта умного дома\nLetters:\nКа").letters == "Ка", "the value on the line below")
     }
 
+    @Test("the sound's rules: no sound for an example, a mode and a motif none of the others has, the whole range, the JSON's fields")
+    func rules() {
+        for instructions in [AgentsApp.namingInstructions, AgentsApp.namingInstructions(groups: ["Warren"])] {
+            #expect(instructions.contains("a mode and a motif none of them has if you can, a timbre few of them have"))
+            #expect(instructions.contains("Use the whole range"))
+            #expect(instructions.contains(#"The sound as JSON on one line, with these fields: {"mode": …, "root": …, "motif": […], "timbre": …, "tempo": …}"#))
+            #expect(!instructions.contains("For example: {"), "an example's motif came back in 5 chats of 12")
+            #expect(!instructions.contains(#""motif": [1"#))
+            #expect(instructions.contains("«Sound: »"))
+        }
+        #expect(!AgentsApp.suggestInstructions.contains("none of them has"), "«Предложить имя» asks for names only")
+    }
+
     @Test("told apart: another open chat's timbre and motif both — the next timbre none of them has; the same every time")
     func distinct() {
         let sound = ChatSound(mode: "lydian", root: "F4", motif: [1, 3, 5], timbre: "kalimba", tempo: 120)
@@ -282,6 +295,35 @@ extension AgentsNamesTests {
         #expect(note.hasSuffix("\n" + (try apart.json.encodedLine())))
         #expect(!note.contains("«"), "the sounds, not the other chats' names")
         for conversation in chats { for agent in conversation.agents.values { await agent.close() } }
+    }
+
+    @Test("a chat not yet named is no sound to differ from: neither told apart from nor shown to the model; once named it is")
+    func soundOnlyKept() async throws {
+        let (app, home, _) = try await soundApp()
+        defer { try? FileManager.default.removeItem(at: home) }
+        // A Codex chat has its key — the thread's id — before anything is said in it.
+        await app.newConversation(in: home, provider: .codex)
+        let unnamed = try #require(app.conversations.last)
+        try await until("idle") { unnamed.current.state == .idle }
+        let unnamedKey = try #require(unnamed.first.nameKey)
+        #expect(app.names.entries[unnamedKey]?.sound == nil)
+        await app.newConversation(in: home, provider: .claude)
+        let named = try #require(app.conversations.last)
+        try await until("idle") { named.current.state == .idle }
+        try await turn("Посмотри заметки в папке [name-me]", in: named, app)
+        let key = try #require(named.first.nameKey)
+        try await until("its sound") { app.names.entries[key]?.sound != nil }
+        #expect(app.names.entries[key]?.sound == Self.haikusSound, "nothing to be told apart from")
+        #expect(app.otherSounds(besides: named).isEmpty, "the unnamed one's hash is for now only")
+        #expect(app.otherSoundsNote(besides: named).isEmpty)
+        #expect(app.sound(of: unnamed) == ChatSound.hashed(unnamedKey), "it still sounds as its hash says")
+        #expect(app.otherSounds(besides: unnamed) == [Self.haikusSound])
+
+        let kept = ChatSound(mode: "dorian", root: "G4", motif: [1, 4, 5], timbre: "pluck", tempo: 132)
+        app.names.sound(unnamedKey, kept)
+        #expect(app.otherSounds(besides: named) == [kept])
+        #expect(app.otherSoundsNote(besides: named).hasSuffix("\n" + (try kept.json.encodedLine())))
+        for conversation in app.conversations { for agent in conversation.agents.values { await agent.close() } }
     }
 
     @Test("a sign-in's notice is no chat's: no sound")

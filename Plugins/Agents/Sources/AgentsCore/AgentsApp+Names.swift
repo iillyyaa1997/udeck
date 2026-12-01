@@ -55,7 +55,10 @@ extension AgentsApp {
 
     /// The chat's own sound (Q256 «1»): the rules the samples were made by
     /// (planning-workflow 74-sounds, approach 1), and the other open chats'
-    /// sounds in the message to differ from.
+    /// sounds in the message to differ from. No sound for an example: on the
+    /// real Haiku (12-01, 76-chat-sounds) the example's motif came back in 5
+    /// of 12 chats; without it, and asked for a mode and a motif none of the
+    /// others has, 11 motifs of 12 were different.
     static let soundRules = """
         The chat also has a sound of its own, heard when it is done or waits for the person: a short motif uDeck \
         plays. Choose it by what the name means, as a sound logo:
@@ -69,8 +72,10 @@ extension AgentsApp {
         tools, steady work);
         - tempo: 96 to 160 beats a minute, calmer slower;
         - rhythm: only for a swing, each step's length in beats — [1.5, 0.5, 1].
-        When the message lists the other open chats' sounds, this one differs from each at least in timbre or motif.
-        For example: {"mode": "lydian", "root": "F4", "motif": [1, 3, 5], "timbre": "kalimba", "tempo": 120}.
+        When the message lists the other open chats' sounds, make this one easy to tell from all of them by ear: a mode \
+        and a motif none of them has if you can, a timbre few of them have. Use the whole range — every mode, timbre, \
+        root and tempo above fits some chat.
+        The sound as JSON on one line, with these fields: {"mode": …, "root": …, "motif": […], "timbre": …, "tempo": …}.
         """
 
     /// The last line of `namingInstructions`, and what stands there when the
@@ -421,9 +426,13 @@ extension AgentsApp {
         return ChatSound.hashed(key ?? conversation.id.uuidString)
     }
 
-    /// The other open chats' sounds.
+    /// The other open chats' sounds — those kept with their names: a chat not
+    /// yet named sounds as its hash says only for now, and is no sound to
+    /// differ from (it gets its own, told apart, when it is named).
     func otherSounds(besides conversation: Conversation) -> [ChatSound] {
-        conversations.filter { $0.id != conversation.id }.map { sound(of: $0) }
+        conversations.filter { $0.id != conversation.id }.compactMap { other in
+            other.first.nameKey.flatMap { names.entries[$0]?.sound }
+        }
     }
 
     /// The other open chats' sounds, for the model to differ from — without
