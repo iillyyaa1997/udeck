@@ -561,6 +561,7 @@ public final class AgentsApp {
         if id.hasPrefix("grp:") { pressGroup(id); return }
         // ＋ on the side: a new Claude chat, its folder chosen next.
         if id == "side:new" { select("new:claude"); return }
+        if id == "side:history" { select("history"); render(); return }
         if id.hasPrefix("side:") { pressSide(id); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
         if id == "waiting:now" { selected?.current.sendNow(); return }

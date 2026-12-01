@@ -80,7 +80,10 @@ enum AgentsCard {
         var title: [String: JSONValue] = ["text": .string(session?.title ?? "Agents")]
         if let session { title["tone"] = .string(tone(session, app)) }
         items.append(["title": .object(title)])
-        items.append(["menu": sessionMenu(app)])
+        // The counter and the chat menu, unless the person keeps them to the
+        // rail only (setting `head_states`, Q251: «лучше сделать настройкой»).
+        let states = app.headStatesShown
+        if states { items.append(["menu": sessionMenu(app)]) }
         if let session {
             if compact(app) {
                 items.append(["badge": stateBadge(session, app)])
@@ -90,7 +93,7 @@ enum AgentsCard {
         }
         // Every session by state, three numbers (11-29) — «ещё 7» said how
         // many, not what they need.
-        if let states = statesBadge(app) { items.append(states) }
+        if states, let badge = statesBadge(app) { items.append(badge) }
         items.append(["spacer": true])
         if let session, !narrow(app) { items.append(app.lookButton(session)) }
         items.append(["button": [

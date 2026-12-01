@@ -22,6 +22,10 @@ enum SideMode: String, Codable {
 }
 
 extension AgentsApp {
+    /// Whether the title line keeps the counter and the chat menu (setting
+    /// `head_states`, on by default, Q251).
+    var headStatesShown: Bool { settings.bool("head_states", true) }
+
     /// A press on the side: a chat or a mode (＋ is `select`'s, in `press`).
     func pressSide(_ id: String) {
         let rest = String(id.dropFirst("side:".count))
@@ -135,12 +139,22 @@ extension AgentsCard {
             "modes": [["id": "side:mode:state", "label": .string(app.t("По состоянию", "By state"))],
                       ["id": "side:mode:project", "label": .string(app.t("По проектам", "By project"))]],
             "mode": .string("side:mode:" + app.sideMode.rawValue),
-            "buttons": [["id": "side:new", "label": .string(app.t("Новый чат", "New chat")), "short": "＋"]],
+            "buttons": .array(sideButtons(app)),
             "search": .string(app.t("Найти чат", "Find a chat")),
             "next": "side:next",
             // ▦: all of them on a board by state (variant 9).
             "board": .string(app.t("Все чаты", "All chats")),
         ]
+    }
+
+    /// ＋ — and, with the chat menu out of the title line, the history it
+    /// held.
+    static func sideButtons(_ app: AgentsApp) -> [JSONValue] {
+        var buttons: [JSONValue] = [["id": "side:new", "label": .string(app.t("Новый чат", "New chat")), "short": "＋"]]
+        if !app.headStatesShown {
+            buttons.append(["id": "side:history", "label": .string(app.t("История", "History")), "short": "◷"])
+        }
+        return buttons
     }
 
     /// Ready this long, a chat is folded under «Давно без дела»: since before

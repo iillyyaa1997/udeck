@@ -342,6 +342,14 @@
       "group": "groups"
     },
     {
+      "key": "head_states",
+      "type": "bool",
+      "default": true,
+      "label": "The counter and the chat menu in the title line",
+      "help": "The rail on the left shows the same. Switched off, the title line keeps the name, ◐, ＋ and ✕, and the history opens from the rail",
+      "group": "groups"
+    },
+    {
       "key": "ctx_badge",
       "type": "enum",
       "default": "tokens",

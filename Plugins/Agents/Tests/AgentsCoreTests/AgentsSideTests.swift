@@ -115,6 +115,38 @@ struct AgentsSideTests {
         try await until("its turn ends") { asking.claude?.state == .idle }
     }
 
+    @Test("the counter and the chat menu stay in the title line by default; switched off, the history opens from the rail")
+    func headStates() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        for shown in [true, false] {
+            if !shown { setenv("UDECK_SETTING_HEAD_STATES", "false", 1) }
+            defer { unsetenv("UDECK_SETTING_HEAD_STATES") }
+            let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-head-" + UUID().uuidString)
+            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
+            defer { try? FileManager.default.removeItem(at: home) }
+            let said = Said()
+            let app = AgentsApp(home: home) { said.lines.append($0) }
+            await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+            await app.newConversation(in: home, provider: .claude)
+            await app.newConversation(in: home, provider: .claude)
+            try await until("idle") { app.conversations.allSatisfy { $0.claude?.state == .idle } }
+            app.render()
+            let items = said.cards.last?["rows"]?.array?.first?["bar"]?["items"]?.array ?? []
+            let menu = items.contains { $0["menu"]?["id"]?.string == "session" }
+            let counter = items.contains { $0["badge"]?["parts"] != nil }
+            #expect(menu == shown && counter == shown, "shown: \(shown)")
+            let buttons = side(said)?["buttons"]?.array?.compactMap { $0["id"]?.string } ?? []
+            #expect(buttons == (shown ? ["side:new"] : ["side:new", "side:history"]))
+            if !shown {
+                await app.handle(#"{"event":"press","id":"side:history"}"#)
+                #expect(app.showingHistory)
+            }
+            for conversation in app.conversations { for agent in conversation.agents.values { await agent.close() } }
+        }
+    }
+
     @Test("three names read without their numbers, each once")
     func suggested() {
         #expect(AgentsApp.suggested("1. Кондиционер днём\n2) Нагрев\n- Нагрев\n• Умный дом\nЕщё один")
