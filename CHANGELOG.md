@@ -15,6 +15,19 @@ for what that promises.
   read above, it stays where you are. Either is said in uDeck's log, and so
   is a feed that grows much shorter at once, with how tall it is and where it
   stood.
+- **Chats have sounds of their own**: a short motif fitting each chat's name,
+  played when it is done or waits for you, in place of macOS's sound — none
+  while that chat is in front of you. A plugin's notice may carry a sound
+  uDeck synthesizes (`sound`) and the places that show what it is about
+  (`views`).
+- **«Тихо»** in uDeck's menu: plugins' notices without a sound until it is
+  switched off.
+- Agents (installed separately): each chat's sound is chosen by Haiku with its
+  name in its first hour; a session whose account ran out goes on under
+  another at once — one claude woke for a background task too — and a message
+  stopped at the limit is not lost; a skill's command with words no longer
+  leaves a chat «working»; Codex asks before an MCP tool and for more
+  permissions as questions in the card, and its chats have uDeck's server too.
 
 ## [0.9.39] — 2026-11-30
 
