@@ -833,6 +833,11 @@ public final class AgentsApp {
         if !actions.isEmpty { notice["actions"] = .array(actions) }
         if let reply { notice["reply"] = reply }
         if let sound { notice["sound"] = sound }
+        // Where the chat is shown now (Q257 «1»): uDeck plays its sound only
+        // when the person is not looking at it there. uDeck's own names — ""
+        // is no place, a uDeck older than places.
+        let views = places.keys.sorted().filter { !$0.isEmpty && places[$0]?.selection == id }
+        if !views.isEmpty { notice["views"] = .array(views.map { .string($0) }) }
         if actions.isEmpty { notifiedWaiting.remove(id) } else { notifiedWaiting.insert(id) }
         send(["notify": .object(notice)])
     }

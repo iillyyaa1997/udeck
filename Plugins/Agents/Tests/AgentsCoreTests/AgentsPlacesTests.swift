@@ -15,6 +15,7 @@ struct AgentsPlacesTests {
             lines.reversed().compactMap { JSONValue.line(Substring($0)) }.first { $0["view"]?.string == view && $0["card"] != nil }
         }
         var shown: [String] { lines.compactMap { JSONValue.line(Substring($0))?["show"]?["view"]?.string } }
+        var notices: [JSONValue] { lines.compactMap { JSONValue.line(Substring($0))?["notify"] } }
     }
 
     func app() -> (AgentsApp, URL, Said) {
@@ -47,6 +48,61 @@ struct AgentsPlacesTests {
         claude.answer(claude.asks[0], with: .allow)
         try await until("its session") { claude.state == .idle && claude.sessionID != nil }
         return made
+    }
+
+    /// A turn of `conversation`'s, its question allowed: «Ждёт ответа», then
+    /// «Готово» — the notices it brought.
+    func turn(_ conversation: Conversation, _ said: Said) async throws -> [JSONValue] {
+        let claude = try #require(conversation.claude)
+        let before = said.lines.count
+        conversation.send("Again")
+        try await until("its question") { !claude.asks.isEmpty }
+        claude.answer(claude.asks[0], with: .allow)
+        try await until("its end") { claude.state == .idle && claude.asks.isEmpty }
+        try await until("«Готово»") {
+            said.lines.dropFirst(before).contains { JSONValue.line(Substring($0))?["notify"]?["title"]?.string?.hasPrefix("Done — ") == true }
+        }
+        return said.lines.dropFirst(before).compactMap { JSONValue.line(Substring($0))?["notify"] }
+            .filter { $0["id"]?.string == conversation.id.uuidString }
+    }
+
+    @Test("a notice says where its chat is shown: its place, both of two, none when another is shown or uDeck names no place; a sign-in's none")
+    func noticeViews() async throws {
+        let (app, home, said) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await hello(app, "B")
+        let x = try await conversation(app, in: home)
+        #expect(app.places["B"]?.selection == x.id)
+        let shown = try await turn(x, said)
+        #expect(shown.map { $0["title"]?.string?.prefix(7) } == ["Waiting", "Done — "], "\(shown)")
+        #expect(shown.allSatisfy { $0["views"] == ["B"] }, "shown on the board: its view")
+
+        let y = try await conversation(app, in: home)
+        #expect(app.places["B"]?.selection == y.id, "the board shows the new one")
+        let hidden = try await turn(x, said)
+        #expect(hidden.count == 2 && hidden.allSatisfy { $0["views"] == nil }, "shown nowhere: no views")
+
+        await hello(app, "W", place: "window")
+        app.places["W"]?.selection = x.id
+        app.places["B"]?.selection = x.id
+        let twice = try await turn(x, said)
+        #expect(twice.count == 2 && twice.allSatisfy { $0["views"] == ["B", "W"] }, "\(twice)")
+
+        app.notifyApart(UUID(), title: "Sign in again — pers", body: "", actions: [])
+        #expect(said.notices.last?["views"] == nil, "a sign-in's notice is no chat's")
+        await close(app)
+    }
+
+    @Test("a uDeck that names no place: no views — \"\" is no place")
+    func noticeNoPlace() async throws {
+        let (app, home, said) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
+        let x = try await conversation(app, in: home)
+        #expect(app.places[""]?.selection == x.id)
+        let notices = try await turn(x, said)
+        #expect(notices.count == 2 && notices.allSatisfy { $0["views"] == nil })
+        await close(app)
     }
 
     func close(_ app: AgentsApp) async {
