@@ -43,8 +43,9 @@ public enum ResidentMessage: Equatable, Sendable {
             var actions: [PluginNotice.Action]?
             var reply: PluginNotice.Reply?
             var sound: NoticeSound?
+            var views: [String]?
 
-            enum CodingKeys: String, CodingKey { case id, title, body, actions, reply, sound }
+            enum CodingKeys: String, CodingKey { case id, title, body, actions, reply, sound, views }
 
             init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -55,6 +56,7 @@ public enum ResidentMessage: Equatable, Sendable {
                 reply = try c.decodeIfPresent(PluginNotice.Reply.self, forKey: .reply)
                 // A sound uDeck cannot read is no sound: the notice is kept.
                 sound = (try? c.decodeIfPresent(NoticeSound.self, forKey: .sound)) ?? nil
+                views = (try? c.decodeIfPresent([String].self, forKey: .views)) ?? nil
             }
         }
         struct Unnotify: Decodable { var id: String }
@@ -84,7 +86,8 @@ public enum ResidentMessage: Equatable, Sendable {
                                          name: envelope.name.flatMap { $0.count <= Self.nameLimit ? $0 : nil }))
         } else if let notify = envelope.notify {
             self = .notify(PluginNotice(id: notify.id, title: notify.title ?? "", body: notify.body ?? "",
-                                        actions: notify.actions ?? [], reply: notify.reply, sound: notify.sound))
+                                        actions: notify.actions ?? [], reply: notify.reply, sound: notify.sound,
+                                        views: notify.views ?? []))
         } else if let unnotify = envelope.unnotify {
             self = .unnotify(id: unnotify.id)
         } else if let pick = envelope.pick {
@@ -140,11 +143,16 @@ public struct PluginNotice: Equatable, Sendable {
     public var reply: Reply?
     /// Its own sound, played instead of macOS's; none: macOS's.
     public var sound: NoticeSound?
+    /// The places that show what it is about, each a `view` uDeck named in
+    /// `hello`: while one of them is in front of the person, it is silent
+    /// (the release after 0.9.39; the operator's Q257 «1»).
+    public var views: [String]
+    public static let viewLimit = 16
 
     /// The notice as uDeck holds it: at most three buttons, each with an id
     /// and a text of its own; anything too long cut or left out.
     public init(id: String, title: String, body: String, actions: [Action] = [], reply: Reply? = nil,
-                sound: NoticeSound? = nil) {
+                sound: NoticeSound? = nil, views: [String] = []) {
         func cut(_ text: String) -> String { String(text.prefix(Self.textLimit)) }
         self.id = id
         self.title = title
@@ -155,6 +163,7 @@ public struct PluginNotice: Equatable, Sendable {
         }.prefix(Self.actionLimit)).map { Action(id: $0.id, text: cut($0.text)) }
         self.reply = reply.flatMap { $0.button.isEmpty ? nil : Reply(button: cut($0.button), placeholder: $0.placeholder.map(cut)) }
         self.sound = sound
+        self.views = Array(views.filter { !$0.isEmpty && $0.count <= Self.idLimit }.prefix(Self.viewLimit))
     }
 
     /// Whether it carries anything to press or write in.

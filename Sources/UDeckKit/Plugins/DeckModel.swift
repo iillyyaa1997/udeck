@@ -423,6 +423,13 @@ public final class DeckModel {
     public private(set) var liveResidents: Set<PluginIdentifier> = []
     /// A resident plugin asked for a notification (`PluginNotice`).
     public var onPluginNotice: ((PluginIdentifier, PluginNotice) -> Void)?
+    /// Whether a window of uDeck's own — a card's window, a mini window — is
+    /// seen on the screen now: the shell's to say.
+    @ObservationIgnored public var placeOnScreen: (UUID) -> Bool = { _ in false }
+    /// Seconds since the person last pressed a key or moved the pointer.
+    @ObservationIgnored public var personIdle: () -> TimeInterval = {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0) ?? .null)
+    }
     /// A resident plugin's notification is not wanted any more: (plugin, its id).
     public var onPluginUnnotify: ((PluginIdentifier, String) -> Void)?
     /// A resident plugin asked for a folder: (plugin, request id, prompt).

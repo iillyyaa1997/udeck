@@ -47,6 +47,25 @@ struct PluginNoticeTests {
         #expect(plain.sound == nil, "none: macOS's sound, as before")
     }
 
+    @Test("the places that show what a notice is about are read; anything else there is none, the notice kept")
+    func views() {
+        let line = #"{"notify":{"id":"c-1","title":"Done","body":"ok","views":["211D377D-54A0-4A4B-8AED-402DE9816B13",""]}}"#
+        guard case .notify(let notice) = ResidentMessage(line: line) else {
+            Issue.record("not a notice")
+            return
+        }
+        #expect(notice.views == ["211D377D-54A0-4A4B-8AED-402DE9816B13"], "an empty one left out")
+        for odd in [#""views":"x""#, #""views":[1,2]"#, #""views":null"#] {
+            guard case .notify(let kept) = ResidentMessage(line: #"{"notify":{"id":"c-1","title":"Done","body":"ok","# + odd + "}}") else {
+                Issue.record("\(odd): the notice was lost")
+                continue
+            }
+            #expect(kept.views.isEmpty, "\(odd): no places")
+        }
+        let many = PluginNotice(id: "n", title: "t", body: "b", views: (0 ..< 40).map { "v\($0)" })
+        #expect(many.views.count == PluginNotice.viewLimit)
+    }
+
     @Test("at most three buttons, each with an id and a text of its own; long words cut")
     func limits() {
         let many = (0..<5).map { PluginNotice.Action(id: "a\($0)", text: "Button \($0)") }

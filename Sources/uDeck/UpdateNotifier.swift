@@ -60,13 +60,14 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
     /// category of its own. Through the current API, which a signed uDeck has.
     /// One with a sound of its own goes to macOS silent, and uDeck plays the
     /// sound — unless the person turned the sounds of uDeck's notifications
-    /// off in System Settings.
-    func postPluginNotice(plugin: String, notice: PluginNotice) {
+    /// off in System Settings. `silent`: what it is about is in front of the
+    /// person — no sound at all (Q257 «1»).
+    func postPluginNotice(plugin: String, notice: PluginNotice, silent: Bool = false) {
         guard bundled else { return }
         let content = UNMutableNotificationContent()
         content.title = notice.title
         content.body = String(notice.body.prefix(240))
-        content.sound = notice.sound == nil ? .default : nil
+        content.sound = silent || notice.sound != nil ? nil : .default
         content.threadIdentifier = plugin
         if notice.answers {
             let category = pluginCategory(for: notice)
@@ -91,7 +92,7 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
                 // that names it is.
                 _ = await center.notificationCategories()
                 try await center.add(request)
-                if let sound = notice.sound, await center.notificationSettings().soundSetting == .enabled {
+                if !silent, let sound = notice.sound, await center.notificationSettings().soundSetting == .enabled {
                     sounds.play(sound)
                 }
             } catch {

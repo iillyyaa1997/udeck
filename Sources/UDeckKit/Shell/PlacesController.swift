@@ -24,6 +24,13 @@ public final class PlacesController: NSObject, NSWindowDelegate {
         self.model = model
     }
 
+    /// Whether the window of the place `id` is seen: open, not in the Dock,
+    /// and not all hidden behind others or on another desktop.
+    public func isOnScreen(_ id: UUID) -> Bool {
+        guard let window = windows[id] else { return false }
+        return window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+    }
+
     /// Opens a window for every card the layout shows in one, and closes the
     /// windows of cards it no longer does.
     public func sync() {

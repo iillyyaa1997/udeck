@@ -267,7 +267,8 @@ What the plugin prints:
             "actions": [{"id": "allow:r7", "text": "Allow"}, {"id": "deny:r7", "text": "Deny"}],
             "reply": {"button": "Reply", "placeholder": "Message"}}}
 {"notify": {"id": "s-41", "title": "Done", "body": "The tests pass",
-            "sound": {"mode": "major", "root": "D4", "motif": [1, 5], "timbre": "felt", "tempo": 96, "state": "done"}}}
+            "sound": {"mode": "major", "root": "D4", "motif": [1, 5], "timbre": "felt", "tempo": 96, "state": "done"},
+            "views": ["4F2A…"]}}
 {"unnotify": {"id": "s-41"}}
 {"card": { … }, "view": "4F2A…", "keep": "s-41", "name": "Fix the badge"}
 {"show": {"view": "4F2A…"}}
@@ -297,7 +298,12 @@ What the plugin prints:
   `sound` it cannot read at all leaves macOS's sound, never the notice. uDeck
   plays none when the person turned the sounds of its notifications off in
   System Settings; a uDeck before it ignores the field, and macOS plays its
-  own.
+  own. `views` (the same release) names the places that show what the notice
+  is about, each a `view` from `hello`: while one of them is in front of the
+  person — a card on its cell with the panel open at its tab, a whole tab
+  the panel shows, a window of its own that is seen — and the person has
+  touched the keyboard or the pointer within a minute, the notice comes
+  silent, its own sound and macOS's alike. Name none, and it sounds as ever.
 * `unnotify` — the notification `id` is not wanted any more, answered on the
   card: it leaves Notification Centre, its buttons with it.
 * `pick` — ask for a folder; the answer comes as a `folder` event.

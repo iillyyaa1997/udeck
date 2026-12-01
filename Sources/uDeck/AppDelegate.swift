@@ -96,8 +96,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // registers at launch silently puts back a login item the operator removed.
         self.loginItem = SystemLoginItem()
         // Resident plugins: their notifications, and the folders they ask for.
-        model.onPluginNotice = { [weak self] plugin, notice in
-            self?.updater.notifier.postPluginNotice(plugin: plugin.rawValue, notice: notice)
+        // Silent while what it is about is in front of the person (Q257 «1»).
+        model.onPluginNotice = { [weak self, weak model] plugin, notice in
+            self?.updater.notifier.postPluginNotice(plugin: plugin.rawValue, notice: notice,
+                                                    silent: model?.noticeIsSilent(notice) ?? false)
         }
         model.onPluginUnnotify = { [weak self] plugin, id in
             self?.updater.notifier.withdrawPluginNotice(plugin: plugin.rawValue, id: id)
@@ -143,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // launch on, as the layout says.
         let places = PlacesController(model: model)
         self.places = places
+        model.placeOnScreen = { [weak places] id in places?.isOnScreen(id) ?? false }
         model.onPlacesChanged = { [weak places] in places?.sync() }
         // The panel sits above ordinary windows: it closes for a card's own
         // window, as it does for Settings, and stays for a mini window.
