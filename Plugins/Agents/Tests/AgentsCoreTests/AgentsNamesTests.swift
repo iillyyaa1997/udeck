@@ -218,10 +218,16 @@ struct AgentsNamesTests {
         #expect(naming.contains("haiku"))
         #expect(naming.firstIndex(of: "--setting-sources").map { naming[$0 + 1] } == "project", "no hooks of the person's")
 
-        // Once a session: the next turn asks no model again.
+        // In its first hour, after each answer: named again (Q252 «1»).
+        try await until("born") { app.names.entries[key]?.born != nil }
         try await turn("и ещё раз [name-me]", in: conversation, app)
+        try await until("named again") { (try? namingRuns().count) == 2 }
+
+        // After its first hour: no model asked again.
+        app.names.entries[key]?.born = .distantPast
+        try await turn("и в третий раз [name-me]", in: conversation, app)
         try await Task.sleep(for: .milliseconds(500))
-        #expect(try namingRuns().count == 1, "no second naming run")
+        #expect(try namingRuns().count == 2, "no naming run after the first hour")
         for agent in conversation.agents.values { await agent.close() }
     }
 

@@ -32,12 +32,17 @@ public struct ChatNames: Sendable, Equatable, Codable {
         /// The two letters of its square in the side rail, from the model
         /// that named it (Q246).
         public var code: String?
+        /// When it began: the first hour it is named again after each answer
+        /// (Q252).
+        public var born: Date?
 
-        public init(name: String? = nil, byPerson: Bool = false, at: Date = Date(), code: String? = nil) {
+        public init(name: String? = nil, byPerson: Bool = false, at: Date = Date(), code: String? = nil,
+                    born: Date? = nil) {
             self.name = name
             self.byPerson = byPerson
             self.at = at
             self.code = code
+            self.born = born
         }
 
         /// The name with where it came from, if there is one.
@@ -88,7 +93,16 @@ public struct ChatNames: Sendable, Equatable, Codable {
     /// never replaces.
     public mutating func name(_ key: String, _ name: String, byPerson: Bool) {
         if !byPerson, entries[key]?.byPerson == true { return }
-        entries[key] = Entry(name: name, byPerson: byPerson, code: entries[key]?.code)
+        entries[key] = Entry(name: name, byPerson: byPerson, code: entries[key]?.code, born: entries[key]?.born)
+        prune()
+    }
+
+    /// When it began, kept the first time it is known.
+    public mutating func born(_ key: String, _ date: Date) {
+        var entry = entries[key] ?? Entry()
+        guard entry.born == nil else { return }
+        entry.born = date
+        entries[key] = entry
         prune()
     }
 

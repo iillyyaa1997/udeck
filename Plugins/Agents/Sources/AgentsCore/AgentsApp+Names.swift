@@ -161,33 +161,54 @@ extension AgentsApp {
         let agent = conversation.first
         guard let key = agent.nameKey else { return }
         guard case .claude(let session) = agent, let id = session.sessionID else {
+            if names.entries[key]?.born == nil {
+                names.born(key, startedHere.contains(conversation.id) ? Date() : .distantPast)
+                names.save(home: home)
+            }
             if let reason = namingReason(conversation, key: key) { makeUpName(conversation, key: key, reason: reason) }
             return
         }
         let config = session.account.folder(home: home)
         Task {
-            let own = await Task.detached(priority: .utility) {
-                SessionHistory.transcript(ofSession: id, config: config).flatMap { SessionHistory.glance($0).customTitle }
+            let (own, created) = await Task.detached(priority: .utility) { () -> (String?, Date?) in
+                guard let file = SessionHistory.transcript(ofSession: id, config: config) else { return (nil, nil) }
+                let created = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.creationDate] as? Date
+                return (SessionHistory.glance(file).customTitle, created)
             }.value
             if let own, session.name(own, from: .own) { render() }
+            // When it began: its transcript's, the first time it is asked.
+            if names.entries[key]?.born == nil {
+                names.born(key, created ?? (startedHere.contains(conversation.id) ? Date() : .distantPast))
+                names.save(home: home)
+            }
             if let reason = namingReason(conversation, key: key) { makeUpName(conversation, key: key, reason: reason) }
         }
     }
 
-    /// Why a session is named now, if it is (Q247 «По вехам + «сейчас»»):
-    /// a new chat carrying another's summary, or one compacted since it was
-    /// last looked at, is named again by what it is about now; one with no
-    /// name a model or the person gave gets one; one named before the letters
-    /// came gets its letters and, with none, a group — its name kept.
-    func namingReason(_ conversation: Conversation, key: String) -> NamingReason? {
-        if let carried = carriedForNaming.removeValue(forKey: conversation.id) { return .milestone(carried) }
-        if let session = conversation.claude {
-            let count = session.contextTrack.compactions.count
-            let seen = compactionsSeen[key]
-            compactionsSeen[key] = count
-            if let seen, count > seen { return .milestone(session.contextTrack.compactions.last?.summary ?? "") }
+    /// How long Haiku may name a chat again after each answer (Q252 «1»):
+    /// its first hour; then its name, group, letters and sound stay.
+    static let namingHour: TimeInterval = 3600
+
+    /// Whether the chat is in its first hour.
+    func isYoung(_ key: String, now: Date = Date()) -> Bool {
+        guard let born = names.entries[key]?.born else { return false }
+        return now.timeIntervalSince(born) < Self.namingHour
+    }
+
+    /// Why a session is named now, if it is (Q252 «1»): in its first hour,
+    /// after each answer, by what it is about now — the summary a new chat
+    /// carries the first time; one with no name a model or the person gave
+    /// gets one; one named before the letters came gets its letters and,
+    /// with no group, a group — its name kept. The person's name, or the
+    /// session's own, is never touched.
+    func namingReason(_ conversation: Conversation, key: String, now: Date = Date()) -> NamingReason? {
+        let source = conversation.first.titleSource
+        let carried = carriedForNaming.removeValue(forKey: conversation.id)
+        if isYoung(key, now: now), source != .person, source != .own {
+            if source < .model, carried == nil { return .start }
+            return .milestone(carried ?? "")
         }
-        if conversation.first.titleSource < .model { return .start }
+        if source < .model { return .start }
         // The pass, tried as many times as a name is: a model that gives no
         // letters is not asked after every turn for ever.
         if names.entries[key]?.code == nil, namingTries["pass:" + key, default: 0] < Self.namingTries {
@@ -208,7 +229,8 @@ extension AgentsApp {
     @discardableResult
     func makeUpName(_ conversation: Conversation, key: String, reason: NamingReason = .start) -> Task<Void, Never>? {
         let agent = conversation.first
-        guard nameChatsEnabled else { return nil }
+        // One at a time: an answer while it is named is named after.
+        guard nameChatsEnabled, !namingNow.contains(key) else { return nil }
         let renames: Bool
         var excerpt = "Folder: " + conversation.folder.lastPathComponent + "\n\n"
         switch reason {
@@ -222,7 +244,8 @@ extension AgentsApp {
             // The person's name, or the session's own, is never touched.
             guard agent.titleSource != .person, agent.titleSource != .own else { return nil }
             renames = true
-            excerpt += Self.milestoneNote + "\n\n" + Self.nowExcerpt(summary, agent.items)
+            let began = summary.isEmpty ? Self.excerpt(agent.items).map { "How it began:\n" + $0 + "\n\n" } ?? "" : ""
+            excerpt += Self.milestoneNote + "\n\n" + began + Self.nowExcerpt(summary, agent.items)
         case .pass:
             guard let start = Self.excerpt(agent.items) else { return nil }
             renames = agent.titleSource < .model
@@ -240,7 +263,9 @@ extension AgentsApp {
             if !places.isEmpty { excerpt = "Places it works in: " + places.joined(separator: ", ") + "\n" + excerpt }
             instructions = Self.namingInstructions(groups: movableGroups().map(groupName))
         }
+        namingNow.insert(key)
         return Task {
+            defer { namingNow.remove(key) }
             let answer: String? = switch agent {
             case .claude(let session): await nameByClaude(excerpt, account: session.account, instructions: instructions)
             case .codex(let session): await nameByCodex(excerpt, like: session)
@@ -271,9 +296,8 @@ extension AgentsApp {
         }
     }
 
-    /// What a long conversation is named by at a milestone.
-    static let milestoneNote = "This conversation has gone on for a while: name it by what it is about now, "
-        + "not by how it began."
+    /// What a conversation is named by again, in its first hour.
+    static let milestoneNote = "Name this conversation by what it is about now, which may have moved on from how it began."
 
     /// What a conversation is about now: the summary it was compacted to or
     /// carried — its end, the newest — and the last things said in it.
@@ -533,10 +557,11 @@ final class OnceAnswer: @unchecked Sendable {
     }
 }
 
-/// What a naming call is for (Q247): a new chat's first name; a milestone —
-/// a compaction, a new chat carrying another's summary — where the name, the
-/// group and the letters are chosen again; or the one pass over a chat named
-/// before the letters came, for its letters and, with none, a group.
+/// What a naming call is for (Q252): a new chat's first name; again, in its
+/// first hour, by what it is about now — the summary a new chat carries the
+/// first time — the name, the group and the letters chosen again; or the one
+/// pass over a chat named before the letters came, for its letters and, with
+/// none, a group.
 enum NamingReason: Equatable {
     case start
     case milestone(String)

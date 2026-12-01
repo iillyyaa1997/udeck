@@ -129,9 +129,11 @@ public final class AgentsApp {
     /// A new chat carrying another's summary («Новый с итогом»): named again
     /// by it after its first turn (Q247).
     var carriedForNaming: [UUID: String] = [:]
-    /// How many compactions a session had when it was last looked at for a
-    /// name: one more is a milestone, named again (Q247).
-    var compactionsSeen: [String: Int] = [:]
+    /// The chats being named this moment: one at a time each.
+    var namingNow: Set<String> = []
+    /// The conversations started in this run — new, not continued: they are
+    /// born now, for the first hour of naming (Q252).
+    var startedHere: Set<UUID> = []
     /// «Предложить имя» (Q247): the chat, and Haiku's three names once they
     /// came — nil while it thinks.
     var nameChoices: (id: UUID, names: [String]?)?
@@ -616,12 +618,14 @@ public final class AgentsApp {
         case .claude:
             let session = ChatSession(folder: folder, account: autoAccount ? (autoPick()?.account ?? account) : account)
             let conversation = adopt(.claude(session))
+            startedHere.insert(conversation.id)
             if let group { groupPending[conversation.id] = group }
             await startClaude(session, resume: nil)
             if let message, !message.isEmpty { conversation.send(message) }
         case .codex:
             let session = CodexSession(folder: folder)
             let conversation = adopt(.codex(session))
+            startedHere.insert(conversation.id)
             await startCodex(session)
             if let message, !message.isEmpty { conversation.send(message) }
         }

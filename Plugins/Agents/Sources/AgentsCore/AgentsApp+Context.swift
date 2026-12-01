@@ -35,13 +35,13 @@ extension AgentsApp {
                 }
                 // It goes on under the old one's name — not one made up from
                 // «Продолжи…» — until Haiku names it again by what it carries,
-                // after its first turn (Q247).
+                // after its first turn, as any chat in its first hour (Q252).
                 if titleSource >= .firstWords { fresh.first.name(title, from: titleSource) }
                 fresh.carry(t("Это продолжение разговора «\(title)». Что было в нём:\n\n",
                               "This goes on from the conversation «\(title)». What happened in it:\n\n") + summary)
                 fresh.current.note("carried:\(summary.count / 4)")
                 // Named again by what it carries, after its first turn — the
-                // group and the letters with it (Q247).
+                // group and the letters with it (Q252).
                 carriedForNaming[fresh.id] = summary
                 // It starts by itself (the operator, 11-30: «чат не стартанул,
                 // просто загрузился и все»): the summary goes with a first

@@ -209,7 +209,7 @@ struct AgentsMilestoneNamesTests {
         #expect(AgentsApp.nowExcerpt("", []).isEmpty)
     }
 
-    @Test("why a session is named: carried, compacted since, unnamed, no letters yet — the pass tried a few times")
+    @Test("why a session is named: in its first hour after each answer, the carried summary first; after it, only a missing name or letters")
     func reasons() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-names-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -219,21 +219,28 @@ struct AgentsMilestoneNamesTests {
         ])
         let conversation = Conversation(.claude(session))
         let key = "claude:test"
+        let now = Date()
+        app.names.born(key, now.addingTimeInterval(-600))
 
-        #expect(app.namingReason(conversation, key: key) == .start, "first words only: named")
+        #expect(app.namingReason(conversation, key: key, now: now) == .start, "first words only: named")
         session.name("Сборка падает", from: .model)
-        for _ in 0..<AgentsApp.namingTries { #expect(app.namingReason(conversation, key: key) == .pass) }
-        #expect(app.namingReason(conversation, key: key) == nil, "the pass is not asked for ever")
-        app.names.letters(key, "Сб")
-        #expect(app.namingReason(conversation, key: key) == nil)
-
+        #expect(app.namingReason(conversation, key: key, now: now) == .milestone(""), "in its first hour: again")
+        #expect(app.namingReason(conversation, key: key, now: now) == .milestone(""), "after each answer")
         app.carriedForNaming[conversation.id] = "итог"
-        #expect(app.namingReason(conversation, key: key) == .milestone("итог"))
-        #expect(app.namingReason(conversation, key: key) == nil, "once")
+        #expect(app.namingReason(conversation, key: key, now: now) == .milestone("итог"), "the carried summary first")
 
-        session.contextTrack.compacted(at: Date(), from: 100)
-        session.contextTrack.summary("сжатый итог")
-        #expect(app.namingReason(conversation, key: key) == .milestone("сжатый итог"))
-        #expect(app.namingReason(conversation, key: key) == nil, "once a compaction")
+        // After its first hour: its name stays; only letters it never got, a few tries.
+        let later = now.addingTimeInterval(3600)
+        for _ in 0..<AgentsApp.namingTries { #expect(app.namingReason(conversation, key: key, now: later) == .pass) }
+        #expect(app.namingReason(conversation, key: key, now: later) == nil, "the pass is not asked for ever")
+
+        // The person's name: never touched, young or not.
+        let other = "claude:mine"
+        app.names.born(other, now)
+        app.names.letters(other, "Мо")
+        session.name("Мой чат", from: .person)
+        #expect(app.namingReason(conversation, key: other, now: now) == nil)
+        #expect(app.isYoung(other, now: now) && !app.isYoung(other, now: now.addingTimeInterval(3601)))
+        #expect(!app.isYoung("claude:unknown", now: now), "no birth known: not young")
     }
 }
