@@ -8195,6 +8195,7 @@ def check_a_feed_shows_its_newest_when_its_plugin_starts_again(machine, check_di
     scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
     try:
         step = "giving a card a life of 4 s while its plugin is not running"
+        machine.ssh.run(f"mkdir -p {UDECK_HOME}", step)
         settings = _read_json(machine, SETTINGS) or {}
         _write(machine, SETTINGS, {**settings, "defaultCardTTL": FEED_CARD_TTL, "silentTTLMultiplier": 3}, step)
         _the_long_feed(machine, check_dir, lab)
