@@ -89,7 +89,8 @@ struct KeeperTests {
         await first.start(channel: channel)
         try await until("idle") { first.state == .idle }
         first.send("[rich] [notice-later] hello")
-        try await until("its own turn begun") {
+        // The [rich] turn comes first: on a loaded runner over 10 s (CI 46664342283).
+        try await until("its own turn begun", timeout: .seconds(30)) {
             first.state == .working && first.items.contains { if case .note(_, let text) = $0 { text.hasPrefix("task:") } else { false } }
         }
         let id = try #require(first.sessionID)

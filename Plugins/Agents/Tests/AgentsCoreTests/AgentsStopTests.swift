@@ -86,7 +86,8 @@ struct AgentsStopTests {
         session.send("look")
         try await Task.sleep(for: .milliseconds(100))
         session.send("second")
-        try await until("the limit", timeout: .seconds(5)) { resets.count == 1 }
+        // A deadline, not a wait: on a loaded runner (CI 46664342283) over 5 s.
+        try await until("the limit", timeout: .seconds(30)) { resets.count == 1 }
         #expect(session.state == .idle)
         let reset = try #require(resets.first ?? nil)
         #expect(reset.timeIntervalSinceNow > 5 * 86_400, "the week's reset, as the CLI said it")
