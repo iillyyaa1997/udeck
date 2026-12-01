@@ -8,6 +8,14 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **A feed scrolled past its end** — a card's title over an empty, black
+  feed — goes back to its newest entry when you were following it; when you
+  read above, it stays where you are. Either is said in uDeck's log, and so
+  is a feed that grows much shorter at once, with how tall it is and where it
+  stood.
+
 ## [0.9.39] — 2026-11-30
 
 - **A chat's look**: Читалка, Мессенджер or Терминал, the feed's and the
