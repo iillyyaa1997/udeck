@@ -132,4 +132,24 @@ struct AgentsMachineMessagesTests {
         #expect(session.items.filter { if case .user(_, "/compact") = $0 { true } else { false } }.count == 1)
         await session.close()
     }
+
+    /// 12-01: «Работает 36:12» after «/planning-workflow если есть вопросы
+    /// задавай» — the CLI gave the command back in its own form, which never
+    /// matched what was sent, and the session worked on through every turn.
+    @Test("a skill's command with words is taken from the CLI's form of it: the turn ends idle, the command shown once")
+    func skillCommand() async throws {
+        let (session, folder) = try await startFake()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await until("idle") { session.state == .idle }
+        session.send("/planning-workflow если есть вопросы задавай")
+        try await until("the turn ends", timeout: .seconds(20)) {
+            for ask in session.asks { session.answer(ask, with: .allow) }
+            return session.state == .idle && session.lastAnswer.isEmpty == false
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(session.state == .idle, "nothing left untaken")
+        let users = session.items.compactMap { if case .user(_, let text) = $0 { text } else { nil } }
+        #expect(users == ["/planning-workflow если есть вопросы задавай"], "shown once, as typed")
+        await session.close()
+    }
 }

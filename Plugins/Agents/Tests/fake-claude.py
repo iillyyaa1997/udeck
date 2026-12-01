@@ -644,6 +644,19 @@ while True:
         if not NAMING and text.strip() in ("/compact", "/cost"):
             local_command(text.strip())
             continue
+        if not NAMING and text.startswith("/") and " " in text.strip():
+            # A skill's command with its words, as the real one gives it back (12-01): its own form, then the
+            # skill's text as a meta line — never the line as typed.
+            name, args = text.strip().split(" ", 1)
+            if REPLAY:
+                out({"type": "user", "message": {"role": "user", "content":
+                 "<command-message>%s</command-message>\n<command-name>%s</command-name>\n<command-args>%s</command-args>"
+                     % (name[1:], name, args)}, "isReplay": True, "uuid": "echo-%d" % time.time_ns(), "session_id": SESSION})
+                out({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text":
+                     "Base directory for this skill: /tmp/fake-skill\n\n# fake skill"}]}, "isMeta": True, "isReplay": True,
+                     "uuid": "echo-%d" % time.time_ns(), "session_id": SESSION})
+            turn(*said(message))
+            continue
         echo(message)
         turn(*said(message))
         if not NAMING and "[notice-later]" in text:

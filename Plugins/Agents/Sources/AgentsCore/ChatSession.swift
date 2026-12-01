@@ -671,7 +671,13 @@ public final class ChatSession: Identifiable {
                 }
             }
         case .userEcho(let text, _):
-            if let index = unconfirmed.firstIndex(where: { $0.told == text }) {
+            // A skill's slash command comes back in the CLI's form —
+            // `<command-message>…<command-name>/name</command-name>
+            // <command-args>…` — not as typed: taken all the same, or the
+            // session «worked» until the next restart (12-01: «Работает
+            // 36:12» after «/planning-workflow если есть вопросы задавай»).
+            let typed = SessionHistory.typedCommand(text)
+            if let index = unconfirmed.firstIndex(where: { $0.told == text || $0.told == typed }) {
                 taken(at: index)
             } else {
                 // Not one of ours: the conversation read back from the journal,

@@ -387,6 +387,16 @@ public enum SessionHistory {
         case peer(from: String, body: String)
     }
 
+    /// A slash command's echo as the person typed it — «/planning-workflow
+    /// если есть вопросы задавай» for the CLI's `<command-message>…
+    /// <command-name>/planning-workflow</command-name><command-args>если есть
+    /// вопросы задавай</command-args>` — nil for any other line.
+    static func typedCommand(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("<command-"), case .said(let typed) = spoken(trimmed) else { return nil }
+        return typed
+    }
+
     /// What a user line of a transcript is: the person's words (a slash
     /// command shown as they typed it), the compaction summary, or something
     /// the tool wrote there.
