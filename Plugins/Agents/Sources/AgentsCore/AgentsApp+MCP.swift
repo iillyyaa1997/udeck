@@ -189,7 +189,10 @@ extension AgentsApp {
             var line = "• «\(other.title)»"
             if let key = group(of: other)?.key { line += " · " + groupName(key) }
             line += " — " + stateWords(other, now: now) + " · " + other.folder.lastPathComponent
-            if let last = AgentsCard.doingNow(other, self) ?? AgentsCard.lastLine(other) {
+            // What it does this moment, «Сейчас: …», or its last answer's start.
+            if let now = AgentsCard.doingNow(other, self) {
+                line += "\n  " + now
+            } else if let last = AgentsCard.lastLine(other) {
                 line += "\n  " + t("последнее: ", "last: ") + last
             }
             return line

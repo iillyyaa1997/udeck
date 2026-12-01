@@ -79,6 +79,31 @@ struct AgentsMachineMessagesTests {
         #expect(AgentsCard.noteText("task:", app) == "A background task ended")
         await session.close()
     }
+    @Test("a turn under way it did not see begin — what the CLI says in it shows it: the session works until its result")
+    func turnSeenUnderWay() async throws {
+        let (session, folder) = try await startFake()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await until("idle") { session.state == .idle }
+        // A built-in command's answer is no turn.
+        session.receive(ClaudeInbound(["type": "assistant", "session_id": "fake-session-0001", "parent_tool_use_id": nil,
+                                       "message": ["role": "assistant", "content": [["type": "text", "text": "<local-command-stdout>ok</local-command-stdout>"]]]]))
+        // An answer, after Agents attached in the middle of a turn: the session works.
+        session.receive(ClaudeInbound(["type": "assistant", "session_id": "fake-session-0001", "parent_tool_use_id": nil,
+                                       "message": ["role": "assistant", "content": [["type": "tool_use", "id": "toolu_x", "name": "Bash",
+                                                                                     "input": ["command": "ls"]]]]]))
+        #expect(session.state == .working && session.inTurn)
+        #expect(session.turnStartedAt != nil, "its clock runs")
+        session.receive(ClaudeInbound(["type": "result", "subtype": "success", "is_error": false, "num_turns": 3,
+                                       "result": "done", "session_id": "fake-session-0001"]))
+        #expect(session.state == .idle)
+        // A tool's result seen first does the same.
+        session.receive(ClaudeInbound(["type": "user", "session_id": "fake-session-0001", "parent_tool_use_id": nil,
+                                       "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "toolu_y",
+                                                                                "content": "x", "is_error": false]]]]))
+        #expect(session.state == .working)
+        await session.close()
+    }
+
     /// `/compact` in the operator's chat (11-27): «Отправляет запрос» for the
     /// 104 s it took, «Работает» after it, and the context at 79% until the
     /// next turn ended.

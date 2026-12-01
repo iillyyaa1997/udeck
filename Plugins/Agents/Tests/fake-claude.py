@@ -612,6 +612,16 @@ while True:
             continue
         echo(message)
         turn(*said(message))
+        if not NAMING and "[notice-later]" in text:
+            # A turn of its own a moment later, as the real one begins one for a background task's notice (12-01):
+            # the notice echoed as a user message, an answer begun, then nothing until an interrupt.
+            time.sleep(0.3)
+            notice = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text":
+                      "<task-notification>\n<task-id>bfake</task-id>\n<status>completed</status>\n"
+                      "<summary>Background command \"fake\" completed (exit code 0)</summary>\n</task-notification>"}]}}
+            echo(notice)
+            say("The background task ended.")
+            wait_for_interrupt(notice, False)
 # A CLI that does not go when its stdin closes — the real one with a task of its own still running (11-27).
 time.sleep(float(os.environ.get("FAKE_CLAUDE_LINGER", "0")))
 sys.exit(0)

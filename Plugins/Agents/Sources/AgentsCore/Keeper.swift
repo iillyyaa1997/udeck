@@ -364,6 +364,13 @@ final class KeeperServer: @unchecked Sendable {
 
     // MARK: Lines
 
+    /// Whether a line of `claude`'s is a message of a turn — the person's,
+    /// an answer, a tool's result — compact JSON or not.
+    static func speaks(_ line: String) -> Bool {
+        ["\"type\":\"assistant\"", "\"type\": \"assistant\"", "\"type\":\"user\"", "\"type\": \"user\""]
+            .contains { line.contains($0) }
+    }
+
     static func parse(_ line: String) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
     }
@@ -376,6 +383,10 @@ final class KeeperServer: @unchecked Sendable {
     /// A line of `claude`'s: what a new client must be told kept, and the
     /// line passed on.
     func fromClaude(_ line: String) {
+        // A turn `claude` began on its own — a background task's notice, a
+        // monitor's event — is under way as much as one a client began: a
+        // client attaching now is told so (12-01).
+        if !turn, Self.speaks(line) { turn = true }
         if line.contains("control_") || line.contains("\"result\"") || line.contains("init")
             || line.contains("task_") || line.contains("background_tasks_changed"),
             let object = Self.parse(line)

@@ -70,6 +70,44 @@ struct KeeperTests {
         #expect(!FileManager.default.fileExists(atPath: Keeper.socket(Keeper.folder(home: home), record.id)))
     }
 
+    @Test("a turn claude began on its own — a background task's notice — is told to the next Agents as under way")
+    func ownTurn() async throws {
+        try #require(FileManager.default.isExecutableFile(atPath: agents.path), "build the agents product first")
+        let home = URL(fileURLWithPath: "/tmp/kp-" + UUID().uuidString.prefix(8), isDirectory: true)
+        let folder = home.appendingPathComponent("work")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: folder.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: home) }
+
+        let channel = try await Keeper.start(keeper: agents, claude: URL(fileURLWithPath: "/usr/bin/python3"),
+                                             arguments: [fakeClaude.path, "--replay-user-messages"],
+                                             environment: ["PATH": "/usr/bin:/bin", "FAKE_CLAUDE_DELAY": "0"],
+                                             directory: folder, home: home)
+        let first = session(folder)
+        first.kept = channel
+        await first.start(channel: channel)
+        try await until("idle") { first.state == .idle }
+        first.send("[rich] [notice-later] hello")
+        try await until("its own turn begun") {
+            first.state == .working && first.items.contains { if case .note(_, let text) = $0 { text.hasPrefix("task:") } else { false } }
+        }
+        let id = try #require(first.sessionID)
+        let record = try #require(Keeper.live(sessionID: id, home: home))
+        first.detach()
+        try await Task.sleep(for: .milliseconds(300))
+
+        let again = try await KeptChannel.connect(path: Keeper.socket(Keeper.folder(home: home), record.id),
+                                                  claudePid: record.claudePid)
+        let second = session(folder, resume: id)
+        second.kept = again
+        await second.start(channel: again, reattached: true)
+        try await until("told the turn is under way") { second.state == .working }
+        second.interrupt()
+        try await until("the turn ends") { second.state == .idle }
+        await second.close(grace: .seconds(3))
+        try await until("the keeper gone", timeout: .seconds(10)) { !Keeper.alive(record.pid) }
+    }
+
     @Test("a keeper whose claude ended tells the next client so, and goes")
     func endedWhileAway() async throws {
         try #require(FileManager.default.isExecutableFile(atPath: agents.path), "build the agents product first")

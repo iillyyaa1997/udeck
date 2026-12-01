@@ -622,6 +622,7 @@ public final class ChatSession: Identifiable {
             if !info.mcpServers.isEmpty { mcpStates = info.mcpServers }
             if changed { onRecord?() }
         case .partial(let event, _):
+            turnUnderWay()
             follow(event)
             guard event.parentToolUseID == nil, case .text(let delta)? = event.delta else { return }
             appendStreaming(delta)
@@ -630,6 +631,8 @@ public final class ChatSession: Identifiable {
             if message.localCommand != nil {
                 if compactedInTurn { return }
                 commandAnswered = true
+            } else {
+                turnUnderWay()
             }
             if let usage = message.usage, message.localCommand == nil, usage.prompt > 0 {
                 contextTrack.call(usage, at: Date())
@@ -677,6 +680,7 @@ public final class ChatSession: Identifiable {
                SessionHistory.spoken(text) == .compacted {
                 contextTrack.summary(text)
             }
+            if !results.isEmpty { turnUnderWay() }
             if !results.isEmpty, state == .working { activity = .requesting }
             for result in results {
                 // A tool's result answers the ask about it, whoever answered.
@@ -875,6 +879,18 @@ public final class ChatSession: Identifiable {
     }
 
     /// A turn starts its clock, its count of tokens and its activity once.
+    /// A turn under way that this session did not see begin — Agents
+    /// attached to a `claude` in the middle of one its keeper did not know
+    /// of, one the CLI began on its own for a background task's notice —
+    /// shown by what the CLI says in it: the session works (12-01: a chat
+    /// drawn ready all through a long turn after Agents restarted).
+    private func turnUnderWay() {
+        guard state == .idle, !isEnded else { return }
+        state = .working
+        inTurn = true
+        beginTurnClock()
+    }
+
     private func beginTurnClock() {
         guard turnStartedAt == nil else { return }
         turnStartedAt = Date()
