@@ -8,6 +8,12 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- A question's «Разрешать всегда» and «Отклонить» are readable on a dark
+  panel when the Mac is light: they take the panel's appearance, not the
+  system's.
+
 ## [0.9.40] — 2026-12-01
 
 - **The chats on the card's left**: a plugin's card may show its things as a
