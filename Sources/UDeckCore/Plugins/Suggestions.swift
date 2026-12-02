@@ -21,7 +21,9 @@ public enum Suggestions {
     /// `start` — a skill named mid-message, not a command, which works only
     /// first (the operator, 11-28: «когда уже есть текст и я добавляю / … то
     /// подсказок нет»); «@grid» after a space anywhere. Nothing once a space
-    /// is typed after it.
+    /// is typed after it, nor for a word with its trigger in it again:
+    /// «/Users/me/notes.md» is a path — pasted, or put in the field from a
+    /// feed link's menu — not a command.
     public static func token(in text: String, caret: Int, tabs: [SuggestTab]) -> Token? {
         let string = text as NSString
         guard caret >= 0, caret <= string.length else { return nil }
@@ -38,6 +40,7 @@ public enum Suggestions {
             guard !opened.isEmpty else { continue }
             let location = (String(before.prefix(wordStart)) as NSString).length
             let query = String(word.dropFirst(trigger.count))
+            guard !query.contains(trigger) else { continue }
             let token = Token(trigger: trigger, tabs: opened.map(\.id), query: query,
                               range: NSRange(location: location, length: caret - location))
             // The longer trigger wins where one is the start of another.

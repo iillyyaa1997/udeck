@@ -25,6 +25,9 @@ struct SuggestionsTests {
         #expect(empty.query == "")
         // The caret in the middle: what is before it counts.
         #expect(Suggestions.token(in: "/co rest", caret: 3, tabs: tabs)?.query == "co")
+        #expect(Suggestions.token(in: "/Users/me/notes.md", caret: 18, tabs: tabs) == nil, "a path, not a command")
+        #expect(Suggestions.token(in: "look at @src/a.swift", caret: 20, tabs: tabs)?.query == "src/a.swift",
+                "a file's path after «@» is still its query")
     }
 
     @Test("after text, «/» opens only its tabs that are not start-only: a skill named mid-message, not a command")
