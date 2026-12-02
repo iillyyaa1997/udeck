@@ -10,6 +10,12 @@ for what that promises.
 
 ## [Unreleased]
 
+- **A link's menu on a right-click** in a feed: a file opens in the editor,
+  in Quick Look or in Finder, and its path is copied or put in the card's
+  field; a folder opens in Finder, copied or put in the field; a site opens
+  in the browser or is copied. The menu takes the panel's appearance.
+- A path in the field — put there from a link's menu, or pasted — no longer
+  opens the list of commands.
 - A question's «Разрешать всегда» and «Отклонить» are readable on a dark
   panel when the Mac is light: they take the panel's appearance, not the
   system's.
