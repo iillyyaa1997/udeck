@@ -28,6 +28,14 @@ public struct DeckTheme: Sendable {
     /// than leaving half the panel unreadable.
     public var ink: PanelInk
 
+    /// The system's appearance that matches the panel's ink — light ink on a
+    /// dark panel, dark ink on a light one — for what the system draws in it:
+    /// a bordered button's label, a material. The window keeps the system's,
+    /// so under a dark panel on a light Mac a system control drew dark on
+    /// dark (lab 11-30: the board's material; 0.9.40's gallery: a question's
+    /// «Разрешать всегда» and «Отклонить»).
+    public var colorScheme: ColorScheme { ink == .light ? .dark : .light }
+
     /// Every colour, worked out once from the look.
     public let palette: Palette
 

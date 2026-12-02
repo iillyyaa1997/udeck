@@ -804,6 +804,8 @@ struct AskRowView: View {
                     }
                 }
             }
+            // The system draws these: in the panel's appearance, not the Mac's.
+            .environment(\.colorScheme, theme.colorScheme)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)

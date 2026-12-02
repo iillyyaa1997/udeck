@@ -386,7 +386,7 @@ private struct SidePeek: View {
         .frame(width: 340, alignment: .leading)
         // The popover in the panel's appearance, not the system's (lab
         // 11-30: a dark panel's light text on the system's light popover).
-        .preferredColorScheme(theme.ink == .light ? .dark : .light)
+        .preferredColorScheme(theme.colorScheme)
     }
 }
 
@@ -567,7 +567,7 @@ private struct SideListRow: View {
                         .lineLimit(1)
                 }
                 if full, let ask = item.ask, !ask.buttons.isEmpty {
-                    SideAskButtons(ask: ask, send: send)
+                    SideAskButtons(ask: ask, theme: theme, send: send)
                 }
             }
             .padding(.top, full ? 1 : 3)
@@ -599,6 +599,7 @@ private struct SideListRow: View {
 /// The buttons of what waits in a chat, under its row: answered there.
 private struct SideAskButtons: View {
     let ask: AskRow
+    let theme: DeckTheme
     let send: (ResidentEvent) -> Void
 
     var body: some View {
@@ -615,6 +616,8 @@ private struct SideAskButtons: View {
                 }
             }
         }
+        // The system draws these: in the panel's appearance, not the Mac's.
+        .environment(\.colorScheme, theme.colorScheme)
         .padding(.top, 2)
     }
 }
@@ -837,7 +840,7 @@ private struct SideBoardCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let ask = item.ask, !ask.buttons.isEmpty {
-                SideAskButtons(ask: ask) { send($0, false) }
+                SideAskButtons(ask: ask, theme: theme) { send($0, false) }
             }
         }
         .padding(8)
@@ -871,7 +874,7 @@ struct SideMaterial: View {
     var body: some View {
         Rectangle()
             .fill(.thickMaterial)
-            .environment(\.colorScheme, theme.ink == .light ? .dark : .light)
+            .environment(\.colorScheme, theme.colorScheme)
     }
 }
 
