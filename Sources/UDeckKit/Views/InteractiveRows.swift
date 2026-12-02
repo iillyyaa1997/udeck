@@ -588,22 +588,23 @@ struct MarkdownBlocks: View {
                 let caret = streaming && index == blocks.count - 1 ? AttributedString(" ▍") : AttributedString()
                 switch block {
                 case .paragraph(let value):
-                    Text(Self.inline(value) + caret).font(theme.bodyFont)
+                    LinkedText(text: Self.inline(value) + caret, theme: theme).font(theme.bodyFont)
                 case .bullet(let value, let level):
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(level == 0 ? "•" : "◦").font(theme.bodyFont).foregroundStyle(theme.muted)
-                        Text(Self.inline(value) + caret).font(theme.bodyFont)
+                        LinkedText(text: Self.inline(value) + caret, theme: theme).font(theme.bodyFont)
                     }
                     .padding(.leading, CGFloat(level) * 14)
                 case .numbered(let marker, let value, let level):
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(marker).font(theme.bodyFont).foregroundStyle(theme.muted).monospacedDigit()
-                        Text(Self.inline(value) + caret).font(theme.bodyFont)
+                        LinkedText(text: Self.inline(value) + caret, theme: theme).font(theme.bodyFont)
                     }
                     .padding(.leading, CGFloat(level) * 14)
                 case .heading(let value, let level):
-                    Text(Self.inline(value) + caret)
-                        .font(.system(size: theme.textSize + (level == 1 ? 3 : level == 2 ? 1.5 : 0), weight: .semibold))
+                    let size = theme.textSize + (level == 1 ? 3 : level == 2 ? 1.5 : 0)
+                    LinkedText(text: Self.inline(value) + caret, theme: theme, size: size, weight: .semibold)
+                        .font(.system(size: size, weight: .semibold))
                         .padding(.top, 2)
                 case .code(let value, let language):
                     CodeBlock(code: value, language: language, caret: caret, theme: theme)
@@ -612,7 +613,7 @@ struct MarkdownBlocks: View {
                 case .quote(let value):
                     HStack(alignment: .top, spacing: 8) {
                         RoundedRectangle(cornerRadius: 1.5).fill(theme.muted.opacity(0.5)).frame(width: 3)
-                        Text(Self.inline(value) + caret).font(theme.bodyFont).foregroundStyle(theme.muted)
+                        LinkedText(text: Self.inline(value) + caret, theme: theme).font(theme.bodyFont).foregroundStyle(theme.muted)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 case .rule:

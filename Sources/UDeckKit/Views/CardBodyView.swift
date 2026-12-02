@@ -252,6 +252,13 @@ struct CardBodyView: View {
                     send(.link(url: url.absoluteString, keys: FeedLinks.keys(NSEvent.modifierFlags)))
                     return .handled
                 })
+                // A link's menu on a right-click (Q205 «1»): the plugin told
+                // as a click with keys held; the path put in the card's field.
+                .environment(\.feedLinkActions, FeedLinkActions(
+                    open: { url, keys in send(.link(url: url.absoluteString, keys: keys)) },
+                    put: fieldKey.map { key in
+                        { path in Drafts.shared.texts[key] = FeedLinkMenu.put(path, after: Drafts.shared.texts[key] ?? "") }
+                    }))
         case .ask(let ask):
             AskRowView(ask: ask, theme: theme, send: send)
         case .input(let input):
@@ -273,6 +280,15 @@ struct CardBodyView: View {
                 .foregroundStyle(theme.warn)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Where the card's field keeps what is written in it (`InputRowView`'s
+    /// draft): a feed link's path is put there. Nil for a card with no field.
+    private var fieldKey: String? {
+        let input = card.rows.lazy.compactMap { row -> InputRow? in
+            if case .input(let input) = row { input } else { nil }
+        }.first
+        return input.map { (windowID?.uuidString ?? "") + "/" + pluginID.rawValue + "/" + $0.id }
     }
 
     /// What the person did on a resident plugin's row, told to the plugin —

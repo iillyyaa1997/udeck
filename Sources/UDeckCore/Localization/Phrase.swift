@@ -870,6 +870,17 @@ public enum Phrase: Sendable, Equatable {
     case feedEarlier(count: Int)
     /// The button back to the newest entry, said on hover.
     case feedToNewest
+    /// A link's menu in a feed, on a right-click (Q205 «1», Q207 «1»): a
+    /// file, a folder, a site.
+    case feedLinkOpenInEditor
+    case feedLinkQuickLook
+    case feedLinkShowInFinder
+    case feedLinkOpenInFinder
+    case feedLinkCopyPath
+    case feedLinkPutInTheField
+    case feedLinkOpenInBrowser
+    case feedLinkCopyAddress
+    case feedLinkOpen
     /// The handle on a card's side rail (the release after 0.9.39).
     case sideDragToWiden
     /// A folded section of a side, unfolded by a click.
