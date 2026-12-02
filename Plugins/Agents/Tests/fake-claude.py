@@ -565,6 +565,13 @@ def play(text, pictures):
         # An answer with what a feed draws besides text (uDeck 0.9.27): a table, code, a quote, a rule, a path.
         say(RICH)
         return take_waiting()
+    if "[paths]" in text:
+        # A file, a folder and a site in one answer: each a link with a menu of its own (Q205 «1», Q207 «1»).
+        say("Файл notes.md:1, папка ~/Workspace/udeck и сайт nexusmods.com.\n\n"
+            "Длинный абзац, чтобы строка перенеслась не раз: в нём ссылка стоит не в первой строке, а ниже, "
+            "и меню по правому клику должно найти её там же, где её нарисовала лента, — после переносов, "
+            "которые лента делает сама по ширине карточки, вот она: notes.md:2 — и дальше текст ещё идёт.")
+        return take_waiting()
     if "[touch " in text:
         # Files changed (11-29, session groups): «[touch /a/b.swift /c/d.md]» — an Edit of each.
         for index, path in enumerate(text.split("[touch ", 1)[1].split("]", 1)[0].split()):
