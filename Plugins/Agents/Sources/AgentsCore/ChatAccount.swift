@@ -44,7 +44,8 @@ public struct ChatAccount: Sendable, Equatable, Hashable, Identifiable {
         var groups: [(identity: String?, folders: [URL])] = []
         let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
         var mainAlternates: [URL] = []
-        for name in names.sorted() where name.hasPrefix(".claude-") {
+        // The folders first, then their order: a home holds many other names.
+        for name in names.filter({ $0.hasPrefix(".claude-") }).sorted() {
             let folder = home.appendingPathComponent(name, isDirectory: true)
             guard signedIn(folder) else { continue }
             let found = identity(of: folder.appendingPathComponent(".claude.json"))
