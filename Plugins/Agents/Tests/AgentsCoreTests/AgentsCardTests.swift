@@ -35,7 +35,7 @@ struct AgentsCardTests {
     @MainActor
     @Test("a saved session written a moment ago opens to be read, and is not resumed")
     func heldBack() async throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString)")
+        let home = testHome("agents")
         let folder = home.appendingPathComponent(".claude/projects/-tmp-work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -98,7 +98,7 @@ struct AgentsCardTests {
     @MainActor
     @Test("the card opens with a bar: the title, the session menu with the saved sessions, and ＋")
     func header() async throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString)")
+        let home = testHome("agents")
         let folder = home.appendingPathComponent(".claude/projects/-tmp-work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }

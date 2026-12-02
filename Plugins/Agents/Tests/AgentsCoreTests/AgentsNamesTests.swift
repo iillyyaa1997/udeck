@@ -20,7 +20,7 @@ struct AgentsNamesTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-names-" + UUID().uuidString)
+        let home = testHome("agents-names")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let app = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"\#(language)"}"#)
@@ -100,7 +100,7 @@ struct AgentsNamesTests {
 
     @Test("the names kept: the person's is not replaced by a model's; the newest are kept")
     func kept() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-names-" + UUID().uuidString)
+        let home = testHome("agents-names")
         defer { try? FileManager.default.removeItem(at: home) }
         var names = ChatNames()
         let news = names.mark("claude:a")
@@ -127,7 +127,7 @@ struct AgentsNamesTests {
 
     @Test("the history names a session by its own name, else its first words — not by the last thing typed")
     func historyNames() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-names-" + UUID().uuidString)
+        let home = testHome("agents-names")
         defer { try? FileManager.default.removeItem(at: home) }
         try transcript([
             #"{"type":"user","entrypoint":"cli","cwd":"/tmp/work","message":{"role":"user","content":"1"}}"#,

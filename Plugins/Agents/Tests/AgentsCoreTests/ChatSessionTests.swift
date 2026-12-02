@@ -9,7 +9,7 @@ let fakeClaude = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
 
 @MainActor
 func startFake(resume: String? = nil, history: [FeedItem] = [], delay: Double = 0) async throws -> (ChatSession, URL) {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-chat-" + UUID().uuidString)
+    let folder = testHome("udeck-chat")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     var arguments = [fakeClaude.path, "--replay-user-messages"]
     if let resume { arguments += ["--resume", resume] }
@@ -21,8 +21,42 @@ func startFake(resume: String? = nil, history: [FeedItem] = [], delay: Double = 
     return (session, folder)
 }
 
+/// A fresh path for a test's home or folder, `name-<UUID>`, in a folder of the
+/// tests' own rather than in the temporary directory itself: an `AgentsApp`
+/// reads every name in its home (`ChatAccount.discover`), and the temporary
+/// directory of a Mac that runs these tests often held 43 431 names (12-02),
+/// read and sorted on the main actor while every other test waited for it —
+/// waits of 10 s timed out at a load of 170. Not made, as a path from
+/// `temporaryDirectory` was not; what earlier runs left there an hour ago or
+/// more is removed on the first call.
+func testHome(_ name: String) -> URL {
+    TestHomes.root.appendingPathComponent(name + "-" + UUID().uuidString)
+}
+
+enum TestHomes {
+    static let root: URL = {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("udeck-agents-tests", isDirectory: true)
+        try? manager.createDirectory(at: root, withIntermediateDirectories: true)
+        let stale = Date().addingTimeInterval(-3600)
+        for name in (try? manager.contentsOfDirectory(atPath: root.path)) ?? [] {
+            let url = root.appendingPathComponent(name)
+            if let modified = (try? manager.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date, modified < stale {
+                try? manager.removeItem(at: url)
+            }
+        }
+        return root
+    }()
+}
+
+/// Waits for `condition`, looked at every 20 ms on the main actor; throws
+/// when `timeout` passes without it — a hang, not a slow machine: a test that
+/// passes waits no longer for a long one. 30 s by default: ~250 tests run at
+/// once on one main actor, and at a load of 150–230 (other builds on the Mac,
+/// a CI runner) a turn of 2 s took 10 to 19 (measured 12-02, the 20 ms sleep
+/// alone up to 1.4 s); 10 s timed out a run in two.
 @MainActor
-func until(_ what: String, timeout: Duration = .seconds(10), _ condition: () -> Bool) async throws {
+func until(_ what: String, timeout: Duration = .seconds(30), _ condition: () -> Bool) async throws {
     let deadline = ContinuousClock.now + timeout
     while !condition() {
         guard ContinuousClock.now < deadline else { throw ChatTestError("timed out waiting for \(what)") }
@@ -174,14 +208,14 @@ struct ChatSessionTests {
         }
         session.send("Ask me a question")
         #expect(session.waitingMessages.map(\.text) == ["Ask me a question"])
-        try await until("the second turn's ask", timeout: .seconds(20)) { session.asks.first?.ask.toolName == "AskUserQuestion" }
+        try await until("the second turn's ask") { session.asks.first?.ask.toolName == "AskUserQuestion" }
         let closing = try index(session) { if case .assistant(_, let text, false) = $0 { text.hasPrefix("There is one file") } else { false } }
         let taken = try index(session) { if case .user(_, "Ask me a question") = $0 { true } else { false } }
         #expect(closing < taken, "after the first turn's last words")
         #expect(finished == 0, "the first result left a message to take: no turn's end said")
         let ask = session.asks[0]
         session.answer(ask, with: .choices([ask.ask.questions![0].question: ["Blue"]]))
-        try await until("the second turn's end", timeout: .seconds(20)) { session.state == .idle }
+        try await until("the second turn's end") { session.state == .idle }
         #expect(finished == 1)
         await session.close()
     }
@@ -259,7 +293,7 @@ struct ChatSessionTests {
 struct ChatAccountTests {
     @Test("the main account and every ~/.claude-<name> with a login of its own")
     func discover() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-home-" + UUID().uuidString)
+        let home = testHome("udeck-home")
         defer { try? FileManager.default.removeItem(at: home) }
         for name in [".claude", ".claude-pers2", ".claude-old"] {
             try FileManager.default.createDirectory(at: home.appendingPathComponent(name), withIntermediateDirectories: true)
@@ -285,7 +319,7 @@ struct ChatAccountTests {
 
     @Test("saved sessions newest first, with their folder and last prompt, read from head and tail")
     func history() throws {
-        let config = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-config-" + UUID().uuidString)
+        let config = testHome("udeck-config")
         defer { try? FileManager.default.removeItem(at: config) }
         let project = config.appendingPathComponent("projects/-Users-x-Workspace-udeck", isDirectory: true)
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)

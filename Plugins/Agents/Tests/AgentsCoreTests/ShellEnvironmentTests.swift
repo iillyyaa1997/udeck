@@ -6,7 +6,7 @@ import UDeckAgents
 @Suite("The terminal's environment, for agents started by uDeck")
 struct ShellEnvironmentTests {
     static func folder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-env-" + UUID().uuidString)
+        let url = testHome("udeck-env")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

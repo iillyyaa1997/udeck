@@ -23,7 +23,7 @@ struct AgentsPanelTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         if chromeNew { setenv("UDECK_SETTING_CHROME_NEW", "true", 1) } else { unsetenv("UDECK_SETTING_CHROME_NEW") }
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-panel-" + UUID().uuidString)
+        let home = testHome("agents-panel")
         let log = home.appendingPathComponent(".claude/fake-claude-log")
         try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: log)

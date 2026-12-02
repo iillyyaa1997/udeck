@@ -9,7 +9,7 @@ import UDeckAgents
 struct AgentsCloseInTimeTests {
     @Test("close(grace:) returns within the grace and the 3 s of SIGTERM, the CLI gone")
     func lingering() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("agents-linger-" + UUID().uuidString)
+        let folder = testHome("agents-linger")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let process = try AgentProcess(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeClaude.path],
@@ -142,7 +142,7 @@ struct AgentsMachineMessagesTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         try await until("idle") { session.state == .idle }
         session.send("/planning-workflow если есть вопросы задавай")
-        try await until("the turn ends", timeout: .seconds(20)) {
+        try await until("the turn ends") {
             for ask in session.asks { session.answer(ask, with: .allow) }
             return session.state == .idle && session.lastAnswer.isEmpty == false
         }

@@ -30,7 +30,7 @@ struct AgentsPeerTests {
 
     @Test("in the feed: a line of its own naming the session, its words on a click — and kept in the history")
     func drawn() throws {
-        let app = AgentsApp(home: FileManager.default.temporaryDirectory.appendingPathComponent("agents-peer-" + UUID().uuidString)) { _ in }
+        let app = AgentsApp(home: testHome("agents-peer")) { _ in }
         let entry = AgentsCard.feedEntry(.peer(id: UUID(), from: "u-pilot-15", text: "No objections"), app, label: nil, files: nil,
                                          folder: URL(fileURLWithPath: "/tmp"), track: nil, window: nil)
         #expect(entry["role"]?.string == "tool")

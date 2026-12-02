@@ -24,7 +24,7 @@ struct AgentsTasksTests {
     func shown() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-tasks-" + UUID().uuidString)
+        let home = testHome("agents-tasks")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let app = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
@@ -35,7 +35,7 @@ struct AgentsTasksTests {
         try await until("idle") { claude.state == .idle }
         await app.handle(try JSONValue.object(["event": "submit", "row": "message", "text": "[rich] [task] watch"]).encodedLine())
         // The [rich] turn is long: on a loaded machine (load average ~200) over 10 s.
-        try await until("the task", timeout: .seconds(30)) { claude.state == .idle && claude.backgroundTasks.count == 1 }
+        try await until("the task") { claude.state == .idle && claude.backgroundTasks.count == 1 }
 
         let badge = try #require(status(app).first { $0["badge"]?["text"]?.string == "◉ Background: 1" }?["badge"])
         let details = try #require(badge["details"]?.array)
@@ -59,7 +59,7 @@ struct AgentsTasksTests {
 
     @Test("closing every session on the way out keeps their tasks; continued, a session is told which stopped")
     func revived() async throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-revive-" + UUID().uuidString)
+        let home = testHome("agents-revive")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let started = Date().addingTimeInterval(-3600)

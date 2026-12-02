@@ -16,7 +16,7 @@ struct AgentsCloseTests {
     func app(delay: String = "0") -> (AgentsApp, URL, Said) {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", delay, 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-close-" + UUID().uuidString)
+        let home = testHome("agents-close")
         try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let said = Said()
         return (AgentsApp(home: home, emit: { said.lines.append($0) }), home, said)

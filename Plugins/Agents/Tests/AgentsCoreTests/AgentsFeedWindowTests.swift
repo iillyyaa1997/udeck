@@ -12,7 +12,7 @@ import UDeckAgents
 struct AgentsFeedWindowTests {
     /// A saved session of `turns` questions and answers, opened to be read.
     func app(turns: Int) async throws -> (AgentsApp, URL) {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-feed-\(UUID().uuidString)")
+        let home = testHome("agents-feed")
         let folder = home.appendingPathComponent(".claude/projects/-tmp-work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let id = UUID().uuidString.lowercased()

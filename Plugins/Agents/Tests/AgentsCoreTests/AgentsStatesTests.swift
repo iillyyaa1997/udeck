@@ -33,7 +33,7 @@ struct AgentsStatesTests {
     func counts() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-states-" + UUID().uuidString)
+        let home = testHome("agents-states")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
         defer { try? FileManager.default.removeItem(at: home) }

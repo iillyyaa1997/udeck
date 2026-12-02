@@ -10,7 +10,7 @@ import UDeckAgents
 struct ChatLookTests {
     @Test("the settings' look as the card's: style, background, a lighter field, text; nothing while all is uDeck's")
     func fromSettings() async throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("look-" + UUID().uuidString)
+        let home = testHome("look")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let app = AgentsApp(home: home) { _ in }

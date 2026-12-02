@@ -11,7 +11,7 @@ struct AccountMergeTests {
     /// `.claude-pers`, a folder of its own — both signed in to account A.
     func home() throws -> URL {
         let manager = FileManager.default
-        let home = manager.temporaryDirectory.appendingPathComponent("agents-merge-" + UUID().uuidString)
+        let home = testHome("agents-merge")
         let main = home.appendingPathComponent(".claude")
         try manager.createDirectory(at: main.appendingPathComponent("projects/-Users-me-work"), withIntermediateDirectories: true)
         try Data("main session".utf8).write(to: main.appendingPathComponent("projects/-Users-me-work/same.jsonl"))
@@ -116,7 +116,7 @@ struct AccountMergeTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         let manager = FileManager.default
-        let home = manager.temporaryDirectory.appendingPathComponent("agents-moves-" + UUID().uuidString)
+        let home = testHome("agents-moves")
         defer { try? manager.removeItem(at: home) }
         let main = home.appendingPathComponent(".claude")
         try manager.createDirectory(at: main.appendingPathComponent("projects"), withIntermediateDirectories: true)
@@ -142,7 +142,7 @@ struct AccountMergeTests {
         #expect(session.account.configDir?.lastPathComponent == ".claude-two", "nothing known yet: its own folder")
         session.send("[rich] hello")
         // The [rich] turn is long: on a loaded machine (load average ~200) over 10 s.
-        try await until("answered", timeout: .seconds(30)) { session.state == .idle && session.sessionID != nil }
+        try await until("answered") { session.state == .idle && session.sessionID != nil }
 
         await app.refreshSignIns()
         try await until("started again from the other folder") {

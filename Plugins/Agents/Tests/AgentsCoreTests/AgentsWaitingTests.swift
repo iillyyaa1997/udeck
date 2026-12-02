@@ -19,7 +19,7 @@ struct AgentsWaitingTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-waiting-" + UUID().uuidString)
+        let home = testHome("agents-waiting")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let app = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"en"}"#)

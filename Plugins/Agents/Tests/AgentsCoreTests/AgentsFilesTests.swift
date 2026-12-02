@@ -17,7 +17,7 @@ struct AgentsFilesTests {
 
     /// A folder with a small picture, a big one and a text file.
     func files() throws -> (folder: URL, picture: URL, big: URL, text: URL) {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("agents-files-" + UUID().uuidString)
+        let folder = testHome("agents-files")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let picture = folder.appendingPathComponent("shot.png")
         try Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]).write(to: picture)
@@ -46,7 +46,7 @@ struct AgentsFilesTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-files-home-" + UUID().uuidString)
+        let home = testHome("agents-files-home")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let app = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"en"}"#)

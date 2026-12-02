@@ -6,7 +6,7 @@ import UDeckAgents
 @Suite("An extra account as a mirror of the main one")
 struct AccountMirrorTests {
     static func folders() throws -> (root: URL, main: URL, mirror: URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-mirror-" + UUID().uuidString)
+        let root = testHome("udeck-mirror")
         let main = root.appendingPathComponent("main"), mirror = root.appendingPathComponent("mirror")
         let manager = FileManager.default
         try manager.createDirectory(at: main.appendingPathComponent("projects"), withIntermediateDirectories: true)

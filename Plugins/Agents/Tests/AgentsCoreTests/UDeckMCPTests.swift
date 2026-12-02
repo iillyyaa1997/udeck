@@ -142,7 +142,7 @@ struct UDeckMCPTests {
     @Test("a Codex chat: no server without the plugin's own binary (the tests, the lab); with it, uDeck's server and the chat's id; here found by the id, or by its app-server")
     func codexChat() async throws {
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mcp-" + UUID().uuidString)
+        let home = testHome("agents-mcp")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let record = home.appendingPathComponent(".fake-codex-record")
@@ -206,7 +206,7 @@ struct UDeckMCPTests {
     func answers() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mcp-" + UUID().uuidString)
+        let home = testHome("agents-mcp")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
         defer { try? FileManager.default.removeItem(at: home) }

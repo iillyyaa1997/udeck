@@ -8,7 +8,7 @@ import Testing
 @MainActor
 struct AgentsPathLinksTests {
     func folder() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("agents-paths-" + UUID().uuidString)
+        let folder = testHome("agents-paths")
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("Sources/Views"), withIntermediateDirectories: true)
         try "x".write(to: folder.appendingPathComponent("Sources/Views/MessageEditor.swift"), atomically: true, encoding: .utf8)
         try "x".write(to: folder.appendingPathComponent("notes.md"), atomically: true, encoding: .utf8)

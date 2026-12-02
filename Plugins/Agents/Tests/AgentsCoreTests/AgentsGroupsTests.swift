@@ -94,7 +94,7 @@ struct AgentsGroupsTests {
     func menu() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-groups-" + UUID().uuidString)
+        let home = testHome("agents-groups")
         let work = home.appendingPathComponent("work")
         let repo = work.appendingPathComponent("repos/udeck")
         try FileManager.default.createDirectory(at: repo.appendingPathComponent(".git"), withIntermediateDirectories: true)

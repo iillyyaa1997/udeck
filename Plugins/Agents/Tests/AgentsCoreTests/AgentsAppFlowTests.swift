@@ -12,7 +12,7 @@ struct AgentsAppFlowTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-flow-" + UUID().uuidString)
+        let home = testHome("agents-flow")
         try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         return (AgentsApp(home: home) { _ in }, home)
     }

@@ -61,7 +61,7 @@ struct AgentsContextTests {
 
     @Test("a continued session's track from its transcript: turns, the line, what took the most, a compaction, the cache")
     func rebuilt() throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("transcript-\(UUID().uuidString).jsonl")
+        let file = testHome("transcript").appendingPathExtension("jsonl")
         defer { try? FileManager.default.removeItem(at: file) }
         func usage(_ read: Int, _ out: Int) -> String {
             #"{"input_tokens":2,"cache_read_input_tokens":\#(read),"cache_creation_input_tokens":100,"output_tokens":\#(out),"cache_creation":{"ephemeral_1h_input_tokens":100,"ephemeral_5m_input_tokens":0}}"#
@@ -120,7 +120,7 @@ struct AgentsContextTests {
     }
 
     func app() -> AgentsApp {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-context-" + UUID().uuidString)
+        let home = testHome("agents-context")
         return AgentsApp(home: home) { _ in }
     }
 
@@ -205,7 +205,7 @@ struct AgentsContextTests {
 
     @Test("a compaction sent in the pause is not sent again until the person writes")
     func pauseTriedUntilWritten() {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-pause-" + UUID().uuidString)
+        let home = testHome("agents-pause")
         let app = AgentsApp(home: home) { _ in }
         let session = ChatSession(folder: home, account: app.account)
         session.compactedInThePause = true
@@ -217,7 +217,7 @@ struct AgentsContextTests {
     func previewAndSettings() async throws {
         final class Said { var lines: [String] = [] }
         let said = Said()
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-preview-" + UUID().uuidString)
+        let home = testHome("agents-preview")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let app = AgentsApp(home: home) { said.lines.append($0) }

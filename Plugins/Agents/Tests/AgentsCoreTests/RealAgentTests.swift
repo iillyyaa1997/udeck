@@ -11,7 +11,7 @@ import UDeckAgents
 struct RealAgentTests {
     @Test("a real Codex turn: the answer streams, the turn completes, the context is reported")
     func realCodexTurn() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-real-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
@@ -51,7 +51,7 @@ struct RealAgentTests {
 
     @Test("Codex for real with uDeck's server: here answered in the Codex chat, the chat found by its id, nothing asked")
     func realCodexUDeckServer() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-real-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         // The plugin's own binary, built with the tests: its `mcp` role is the server.
@@ -90,7 +90,7 @@ struct RealAgentTests {
 
     @Test("Codex for real with a tool that asks first: asked in the session; allowed it runs, declined the turn ends — none hangs")
     func realCodexToolAsked() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-real-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let probe = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -124,7 +124,7 @@ struct RealAgentTests {
 
     @Test("Codex for real: a thread begun without uDeck's words is given them at a resume — the model reads them, the feed does not show them, they stay")
     func realCodexToldAtResume() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-real-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
@@ -177,7 +177,7 @@ struct RealAgentTests {
     @Test("Codex names a chat with its sound: the same instructions as Haiku, the answer read strictly — two chats")
     func realCodexNamesWithSound() async throws {
         unsetenv("UDECK_SETTING_CODEX")
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-real-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
@@ -229,7 +229,7 @@ struct RealAgentTests {
     @Test("Codex for real through Agents' code: its limits read, a picture seen, a name made and given to the thread")
     func realCodexThroughAgents() async throws {
         unsetenv("UDECK_SETTING_CODEX")
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-real-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let picture = folder.appendingPathComponent("number.png")
@@ -265,7 +265,7 @@ struct RealAgentTests {
         print("name:", answer ?? "none")
         let name = try #require(answer.flatMap { ChatNames.cleaned($0) })
         await session.setName(name)
-        try await until("Codex says the thread's name back", timeout: .seconds(20)) { session.title == name }
+        try await until("Codex says the thread's name back") { session.title == name }
         let listed = await session.savedThreads(limit: 20)
         print("listed:", listed.first { $0.id == session.threadID }.map { "\($0.title) \($0.source)" } ?? "not listed")
         await session.archive()
@@ -299,7 +299,7 @@ struct RealSteerTests {
 
     @Test("Claude for real: the message waits, goes in after a step, one turn heeds it")
     func realClaude() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-steer-" + UUID().uuidString)
+        let folder = testHome("udeck-real-steer")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         var shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
@@ -339,7 +339,7 @@ struct RealSteerTests {
 
     @Test("Codex for real: the message is steered in, goes in after a command, one turn heeds it")
     func realCodex() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-steer-" + UUID().uuidString)
+        let folder = testHome("udeck-real-steer")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let shell = try await ShellEnvironment.capture(shell: "/bin/zsh", home: NSHomeDirectory(), user: NSUserName())
@@ -446,7 +446,7 @@ struct RealStatusTests {
 
     @Test("Claude for real with status: called without a question, its line with ✦ in the list and the card while the turn goes on, gone at its end")
     func realClaudeStatus() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-status-" + UUID().uuidString)
+        let folder = testHome("udeck-real-status")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let agents = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -494,7 +494,7 @@ struct RealStatusTests {
 
     @Test("Codex for real with status: run without a question by its approval_mode, its line shown while the turn goes on, gone at its end")
     func realCodexStatus() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-real-status-" + UUID().uuidString)
+        let folder = testHome("udeck-real-status")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let agents = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

@@ -20,7 +20,7 @@ struct AgentsSuggestTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-suggest-" + UUID().uuidString)
+        let home = testHome("agents-suggest")
         try FileManager.default.createDirectory(at: home.appendingPathComponent("Sources/Layout"), withIntermediateDirectories: true)
         try "rows".write(to: home.appendingPathComponent("Sources/Layout/GridRows.swift"), atomically: true, encoding: .utf8)
         try "notes".write(to: home.appendingPathComponent("notes.md"), atomically: true, encoding: .utf8)

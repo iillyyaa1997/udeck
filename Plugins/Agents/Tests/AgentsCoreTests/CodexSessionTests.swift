@@ -10,7 +10,7 @@ let fakeCodex = URL(fileURLWithPath: #filePath).deletingLastPathComponent().dele
 @MainActor
 struct CodexSessionTests {
     func started() async throws -> (CodexSession, URL) {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let session = CodexSession(folder: folder)
         await session.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
@@ -130,7 +130,7 @@ struct CodexSessionTests {
 
     @Test("uDeck's server and words go with the thread's start; at a resume the server again, the words put into its history; none without them")
     func startedWithServer() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let record = folder.appendingPathComponent(".fake-codex-record")
@@ -272,7 +272,7 @@ struct CodexSessionTests {
 
     @Test("a saved thread continued: its turns read back oldest first, then the resume noted; the saved list leaves ephemeral ones out")
     func savedThread() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-" + UUID().uuidString)
+        let folder = testHome("udeck-codex")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = CodexSession(folder: folder, title: "Fix the notes", threadID: "saved-thread-1")

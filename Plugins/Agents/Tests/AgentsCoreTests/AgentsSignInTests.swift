@@ -38,7 +38,7 @@ struct AgentsSignInTests {
 
     @Test("an account is a folder signed in at least once — a .claude.json alone is not one")
     func discovered() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-discover-" + UUID().uuidString)
+        let home = testHome("agents-discover")
         defer { try? FileManager.default.removeItem(at: home) }
         for (name, json) in [("pers", #"{"firstStartTime": "2026-11-27"}"#), ("pers2", #"{"oauthAccount": {"emailAddress": "x"}}"#)] {
             let folder = home.appendingPathComponent(".claude-" + name)
@@ -50,7 +50,7 @@ struct AgentsSignInTests {
 
     @Test("its words: today or tomorrow at its time, minutes in its last hour, ended")
     func words() {
-        let app = AgentsApp(home: FileManager.default.temporaryDirectory) { _ in }
+        let app = AgentsApp(home: testHome("agents-empty")) { _ in }
         let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
         func said(_ seconds: TimeInterval, loggedIn: Bool = true) -> String {
             AgentsCard.signInWords(SignIn(loggedIn: loggedIn, expires: now.addingTimeInterval(seconds), email: nil),
@@ -66,7 +66,7 @@ struct AgentsSignInTests {
     @Test("a sign-in ending within the hour: in the card with «Войти снова», a notification once; pressed, signed in again as itself")
     func renews() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-signin-" + UUID().uuidString)
+        let home = testHome("agents-signin")
         let second = home.appendingPathComponent(".claude-second", isDirectory: true)
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
         try Data(#"{"oauthAccount": {}}"#.utf8).write(to: second.appendingPathComponent(".claude.json"))
@@ -99,7 +99,7 @@ struct AgentsSignInTests {
 
         // Pressed: claude auth login under the account, its address on the page.
         await app.handle(#"{"event":"press","id":"signin:second"}"#)
-        try await until("signed in again", timeout: .seconds(20)) { app.signingIn == nil && app.signInState(account)?.wanted() == false }
+        try await until("signed in again") { app.signingIn == nil && app.signInState(account)?.wanted() == false }
         let log = try String(contentsOf: second.appendingPathComponent("fake-claude-log"), encoding: .utf8)
         #expect(log.contains(#"["--setting-sources", "project", "auth", "login", "--email", "second@example.com"]"#),
                 "without the person's hooks, its address on the page")
@@ -111,7 +111,7 @@ struct AgentsSignInTests {
     @Test("a login that fails says so beside «Войти снова»")
     func fails() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-signin-" + UUID().uuidString)
+        let home = testHome("agents-signin")
         let second = home.appendingPathComponent(".claude-second", isDirectory: true)
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
         try Data(#"{"oauthAccount": {}}"#.utf8).write(to: second.appendingPathComponent(".claude.json"))
@@ -123,7 +123,7 @@ struct AgentsSignInTests {
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
         await app.refreshSignIns()
         await app.handle(#"{"event":"press","id":"signin:second"}"#)
-        try await until("it failed", timeout: .seconds(20)) { app.signingIn?.running == false }
+        try await until("it failed") { app.signingIn?.running == false }
         app.render()
         let bar = said.cards.last?["rows"]?.array?.compactMap { $0["bar"] }.first { $0["id"]?.string == "signin-second" }
         let text = bar?["items"]?[0]?["badge"]?["text"]?.string ?? ""

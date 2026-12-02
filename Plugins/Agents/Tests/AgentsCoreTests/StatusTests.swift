@@ -114,7 +114,7 @@ struct StatusTests {
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         setenv("FAKE_CLAUDE_THINK", "3", 1)
         defer { unsetenv("FAKE_CLAUDE_THINK") }
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-remind-" + UUID().uuidString)
+        let home = testHome("agents-remind")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
         defer { try? FileManager.default.removeItem(at: home) }
@@ -136,7 +136,7 @@ struct StatusTests {
         let words = nudge(61, of: turn)
         #expect(words.hasPrefix("Напоминание uDeck, не слова человека") && words.contains("mcp__udeck__status"), "\(words)")
         #expect(nudge(90, of: turn).isEmpty, "once a turn, heeded or not")
-        try await until("the turn over", timeout: .seconds(20)) {
+        try await until("the turn over") {
             if let claude = chat.claude { for ask in claude.asks { claude.answer(ask, with: .allow) } }
             return chat.claude?.state == .idle
         }
@@ -158,7 +158,7 @@ struct StatusTests {
     @Test("Codex runs no hook: the reminder goes into its running turn as a developer message, once")
     func remindedCodex() async throws {
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-remind-" + UUID().uuidString)
+        let home = testHome("agents-remind")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let record = home.appendingPathComponent(".fake-codex-record")
@@ -198,7 +198,7 @@ struct StatusTests {
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         setenv("FAKE_CLAUDE_THINK", "6", 1)
         defer { unsetenv("FAKE_CLAUDE_THINK") }
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-status-" + UUID().uuidString)
+        let home = testHome("agents-status")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
         defer { try? FileManager.default.removeItem(at: home) }
@@ -241,9 +241,9 @@ struct StatusTests {
         #expect(status("проверяю", at: said.addingTimeInterval(70)) == UDeckMCP.Reply("shown until the turn ends"))
 
         // A question to the person says more: the model's line steps aside.
-        try await until("asks", timeout: .seconds(20)) { chat.current.activity == .asking }
+        try await until("asks") { chat.current.activity == .asking }
         #expect(AgentsCard.doingNow(chat, app)?.hasPrefix("✦") == false)
-        try await until("the turn over", timeout: .seconds(20)) {
+        try await until("the turn over") {
             if let claude = chat.claude { for ask in claude.asks { claude.answer(ask, with: .allow) } }
             return chat.claude?.state == .idle
         }

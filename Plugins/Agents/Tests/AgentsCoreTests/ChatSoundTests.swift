@@ -143,7 +143,7 @@ struct ChatSoundTests {
 
     @Test("names.json keeps a chat's sound with its name; a sound that cannot be read loses only itself")
     func kept() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-sound-" + UUID().uuidString)
+        let home = testHome("agents-sound")
         defer { try? FileManager.default.removeItem(at: home) }
         var names = ChatNames()
         let sound = ChatSound(mode: "dorian", root: "G4", motif: [1, 4, 5], timbre: "pluck", tempo: 132)
@@ -174,7 +174,7 @@ extension AgentsNamesTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-sound-" + UUID().uuidString)
+        let home = testHome("agents-sound")
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
         try Data().write(to: home.appendingPathComponent(".claude/fake-claude-log"))
         FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())

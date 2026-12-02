@@ -46,7 +46,7 @@ struct AgentsKeepAwakeTests {
     func app(_ holder: Holder, _ clock: Clock) -> (AgentsApp, URL, Said) {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0.25", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-awake-" + UUID().uuidString)
+        let home = testHome("agents-awake")
         try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let said = Said()
         let keepAwake = KeepAwake(holder: holder, clock: { (clock.wall, clock.uptime) })
@@ -148,7 +148,7 @@ struct AgentsKeepAwakeTests {
 
     @Test("how long, said: minutes, then hours and minutes")
     func lengths() {
-        let app = AgentsApp(home: FileManager.default.temporaryDirectory, emit: { _ in },
+        let app = AgentsApp(home: testHome("agents-empty"), emit: { _ in },
                             keepAwake: KeepAwake(holder: Holder()))
         let from = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(app.sleptNote(from: from, to: from + 80 * 60).contains(" 1 h 20 min ("))

@@ -13,7 +13,7 @@ import UDeckAgents
 @MainActor
 struct AgentsStopTests {
     func fake(config: URL? = nil) async throws -> (ChatSession, URL) {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-stop-" + UUID().uuidString)
+        let folder = testHome("udeck-stop")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var environment = ["PATH": "/usr/bin:/bin", "FAKE_CLAUDE_DELAY": "0"]
         if let config { environment["CLAUDE_CONFIG_DIR"] = config.path }
@@ -50,7 +50,7 @@ struct AgentsStopTests {
         #expect(!session.items.contains { if case .assistant = $0 { true } else { false } })
         session.sendUnsent()
         #expect(session.unsentMessages.isEmpty)
-        try await until("both answered", timeout: .seconds(20)) {
+        try await until("both answered") {
             for ask in session.asks { session.answer(ask, with: .allow) }
             return session.state == .idle && session.waitingMessages.isEmpty && session.asks.isEmpty
         }
@@ -75,7 +75,7 @@ struct AgentsStopTests {
 
     @Test("a week's limit stops the turn at once — not «working» for hours; what waited behind it waits for the person")
     func weekLimit() async throws {
-        let config = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-week-" + UUID().uuidString)
+        let config = testHome("udeck-week")
         try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: config) }
         try Data().write(to: config.appendingPathComponent("fake-limited-wait"))
@@ -87,7 +87,7 @@ struct AgentsStopTests {
         try await Task.sleep(for: .milliseconds(100))
         session.send("second")
         // A deadline, not a wait: on a loaded runner (CI 46664342283) over 5 s.
-        try await until("the limit", timeout: .seconds(30)) { resets.count == 1 }
+        try await until("the limit") { resets.count == 1 }
         #expect(session.state == .idle)
         let reset = try #require(resets.first ?? nil)
         #expect(reset.timeIntervalSinceNow > 5 * 86_400, "the week's reset, as the CLI said it")
@@ -101,7 +101,7 @@ struct AgentsStopTests {
 
     @Test("Codex: Stop ends the turn, and what was steered and not taken is unsent")
     func codexStop() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-stop-" + UUID().uuidString)
+        let folder = testHome("udeck-codex-stop")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = CodexSession(folder: folder)
@@ -129,7 +129,7 @@ struct AgentsStopTests {
     func card() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-unsent-" + UUID().uuidString)
+        let home = testHome("agents-unsent")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let said = Said()
@@ -198,7 +198,7 @@ struct AgentsStopTests {
     func restoredAfterARestart() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-unsent-back-" + UUID().uuidString)
+        let home = testHome("agents-unsent-back")
         let folder = home.appendingPathComponent(".claude/projects/-tmp")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -264,7 +264,7 @@ struct AgentsLiveLineTests {
 
     @Test("the card's line: words, time and tokens; a retry in its own words")
     func line() throws {
-        let app = AgentsApp(home: FileManager.default.temporaryDirectory) { _ in }
+        let app = AgentsApp(home: testHome("agents-empty")) { _ in }
         #expect(AgentsCard.retryReason(status: 529, error: "overloaded_error", app) == "The server is overloaded (529)")
         #expect(AgentsCard.retryReason(status: nil, error: "", app) == "No connection to the server")
         var tokens = TurnTokens()
@@ -292,11 +292,11 @@ struct AgentsLiveLineTests {
         session.send("[think] Look at the folder")
         try await until("thinking") { session.activity == .thinking }
         let began = session.activitySince
-        try await until("its size", timeout: .seconds(10)) { session.tokens.thought >= 300 }
+        try await until("its size") { session.tokens.thought >= 300 }
         #expect(session.activity == .thinking, "still the same step")
         #expect(session.activitySince == began, "the step's time runs from its start")
         #expect(Date().timeIntervalSince(session.lastHeard) < 1.5, "heard every second while it thinks")
-        try await until("the ask", timeout: .seconds(10)) { !session.asks.isEmpty }
+        try await until("the ask") { !session.asks.isEmpty }
         session.answer(try #require(session.asks.first), with: .deny)
         try await until("the turn's end") { session.state == .idle }
         await session.close()
@@ -322,7 +322,7 @@ struct AgentsSendNowTests {
         session.send("second")
         #expect(session.waitingMessages.map(\.text) == ["second"])
         session.sendNow()
-        try await until("it answered", timeout: .seconds(20)) {
+        try await until("it answered") {
             for ask in session.asks { session.answer(ask, with: .allow) }
             return session.state == .idle && users(session.items).contains("second") && session.asks.isEmpty
         }
@@ -342,7 +342,7 @@ struct AgentsSendNowTests {
         session.send("third")
         #expect(session.waitingMessages.map(\.text) == ["second", "third"])
         session.sendNow(together: true)
-        try await until("it answered", timeout: .seconds(20)) {
+        try await until("it answered") {
             for ask in session.asks { session.answer(ask, with: .allow) }
             return session.state == .idle && users(session.items).contains("second\n\nthird") && session.asks.isEmpty
         }
@@ -353,7 +353,7 @@ struct AgentsSendNowTests {
 
     @Test("Codex: «Отправить сейчас» ends the turn and what was steered starts the next at once")
     func codexNow() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-codex-now-" + UUID().uuidString)
+        let folder = testHome("udeck-codex-now")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = CodexSession(folder: folder)
@@ -364,7 +364,7 @@ struct AgentsSendNowTests {
         session.send("Also say which file")
         try await Task.sleep(for: .milliseconds(300))
         session.sendNow()
-        try await until("the next turn's approval", timeout: .seconds(10)) {
+        try await until("the next turn's approval") {
             users(session.items).contains("Also say which file") && !session.asks.isEmpty
         }
         session.answer(try #require(session.asks.first), with: "decline")
@@ -377,7 +377,7 @@ struct AgentsSendNowTests {
     func openBack() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-open-" + UUID().uuidString)
+        let home = testHome("agents-open")
         let folder = home.appendingPathComponent(".claude/projects/-tmp")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -395,7 +395,7 @@ struct AgentsSendNowTests {
         let app = AgentsApp(home: home) { _ in }
         // The place keeps the second; the first comes back with it.
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"keep":\#(JSONValue.string(lines[1]).encodedLineOrEmpty)}"#)
-        try await until("both back", timeout: .seconds(10)) { app.conversations.count == 2 }
+        try await until("both back") { app.conversations.count == 2 }
         #expect(app.selected?.claude?.sessionID == Kept(lines[1])?.claude, "the place shows what it kept")
         #expect(Set(AgentsApp.loadOpen(home: home)).count == 2, "and both are still written down")
         for conversation in app.conversations { for agent in conversation.agents.values { await agent.close() } }
@@ -426,7 +426,7 @@ struct AgentsSendNowTests {
     func effortShown() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-effort-" + UUID().uuidString)
+        let home = testHome("agents-effort")
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         try #"{"effortLevel": "xhigh"}"#.write(to: home.appendingPathComponent(".claude/settings.json"), atomically: true, encoding: .utf8)
@@ -462,7 +462,7 @@ struct AgentsOrphansTests {
     func closeAll() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-close-all-" + UUID().uuidString)
+        let home = testHome("agents-close-all")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let app = AgentsApp(home: home) { _ in }
@@ -481,7 +481,7 @@ struct AgentsOrphansTests {
 struct MirroredSessionsTests {
     @Test("a session is found under an account whose projects folder links to the main one's")
     func throughTheLink() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mirror-" + UUID().uuidString)
+        let root = testHome("agents-mirror")
         defer { try? FileManager.default.removeItem(at: root) }
         let main = root.appendingPathComponent(".claude"), mirror = root.appendingPathComponent(".claude-pers2")
         let folder = main.appendingPathComponent("projects/-Users-me-work")

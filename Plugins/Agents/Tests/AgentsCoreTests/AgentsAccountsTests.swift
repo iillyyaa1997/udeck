@@ -13,7 +13,7 @@ struct AgentsAccountsTests {
     /// of its own. The stand-in reads its limits from the account's folder —
     /// the main one's is the real `~/.claude`, so the tests limit the mirrors.
     func home() throws -> URL {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-accounts-" + UUID().uuidString)
+        let home = testHome("agents-accounts")
         let manager = FileManager.default
         let main = home.appendingPathComponent(".claude")
         try manager.createDirectory(at: main.appendingPathComponent("projects"), withIntermediateDirectories: true)
@@ -172,8 +172,8 @@ struct AgentsAccountsTests {
         conversation.send("Look at the folder")
         try await Task.sleep(for: .milliseconds(100))
         conversation.send("And the size?")
-        try await until("going on under pers3", timeout: .seconds(15)) { claude.account.name == "pers3" }
-        try await until("both answered", timeout: .seconds(20)) {
+        try await until("going on under pers3") { claude.account.name == "pers3" }
+        try await until("both answered") {
             for ask in claude.asks { claude.answer(ask, with: .allow) }
             return claude.state == .idle && claude.waitingMessages.isEmpty && claude.asks.isEmpty
         }
@@ -202,11 +202,11 @@ struct AgentsAccountsTests {
         #expect(claude.account.name == "pers2")
         try await until("idle") { claude.state == .idle }
         conversation.send(mode + " Look at the folder")
-        try await until("going on under pers3", timeout: .seconds(20)) {
+        try await until("going on under pers3") {
             for ask in claude.asks { claude.answer(ask, with: .allow) }
             return claude.account.name == "pers3"
         }
-        try await until("idle under pers3", timeout: .seconds(20)) { claude.state == .idle }
+        try await until("idle under pers3") { claude.state == .idle }
         try await Task.sleep(for: .milliseconds(500))
         let users = claude.items.compactMap { if case .user(_, let text) = $0 { text } else { nil } }
         #expect(users == [mode + " Look at the folder"], "the person's message once: a turn claude began itself sends none again")
@@ -239,11 +239,13 @@ struct AgentsAccountsTests {
         conversation.first.name("Сборка", from: .person)
         #expect(app.places["B"]?.selection == conversation.id)
         conversation.send(mode + "Look at the folder")
-        try await until("the wait", timeout: .seconds(20)) {
+        try await until("the wait") {
             for ask in claude.asks { claude.answer(ask, with: .allow) }
             return app.waitingForLimit[conversation.id] != nil
         }
-        try await Task.sleep(for: .milliseconds(300))
+        try await until("the pause's notice") {
+            Self.notices(said).contains { $0["id"]?.string == conversation.id.uuidString && $0["sound"]?.string == "pause" }
+        }
         let mine = Self.notices(said).filter { $0["id"]?.string == conversation.id.uuidString }
         let pause = try #require(mine.last, "\(mine)")
         #expect(pause["sound"]?.string == "pause")

@@ -19,7 +19,7 @@ struct AgentsNoticeTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-notice-" + UUID().uuidString)
+        let home = testHome("agents-notice")
         try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let said = Said()
         return (AgentsApp(home: home) { said.lines.append($0) }, home, said)

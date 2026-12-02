@@ -16,7 +16,7 @@ struct ReplayAgent {
     let requestIDs: [String]
 
     init(recording name: String) throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-replay-" + UUID().uuidString)
+        folder = testHome("udeck-replay")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         script = folder.appendingPathComponent("agent.sh")
         received = folder.appendingPathComponent("received.jsonl")
@@ -131,7 +131,7 @@ struct ClaudeConnectionTests {
 
     @Test("a request with no answer times out instead of waiting forever")
     func timeout() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-silent-" + UUID().uuidString)
+        let folder = testHome("udeck-silent")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let connection = try ClaudeCodeConnection(
@@ -145,7 +145,7 @@ struct ClaudeConnectionTests {
 
     @Test("a program that exits ends the events, fails what is waiting, and refuses further writes")
     func exitEndsEverything() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("udeck-exit-" + UUID().uuidString)
+        let folder = testHome("udeck-exit")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let connection = try ClaudeCodeConnection(

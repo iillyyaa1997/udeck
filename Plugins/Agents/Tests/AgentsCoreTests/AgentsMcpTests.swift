@@ -42,7 +42,7 @@ struct AgentsMcpTests {
 
     @Test("why a server failed, in a few words")
     func reasons() {
-        let app = AgentsApp(home: FileManager.default.temporaryDirectory) { _ in }
+        let app = AgentsApp(home: testHome("agents-empty")) { _ in }
         #expect(AgentsCard.mcpReason("getaddrinfo ENOTFOUND pc-ilya", app) == "Host not found")
         #expect(AgentsCard.mcpReason("ECONNRESET: The socket connection was closed unexpectedly", app) == "Connection reset")
         #expect(AgentsCard.mcpReason("Server rejected the configured Authorization header (HTTP 403)", app) == "Access denied (403)")
@@ -53,7 +53,7 @@ struct AgentsMcpTests {
     func many() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mcp-" + UUID().uuidString)
+        let home = testHome("agents-mcp")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         try Data().write(to: home.appendingPathComponent(".fake-mcp-many"))
@@ -83,7 +83,7 @@ struct AgentsMcpTests {
     func panel() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-mcp-" + UUID().uuidString)
+        let home = testHome("agents-mcp")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         var opened: [URL] = []

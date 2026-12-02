@@ -38,7 +38,7 @@ struct KeeperTests {
         let claudePid = channel.processIdentifier
         first.send("[rich] hello")
         // The [rich] turn is long: on a loaded machine (load average ~200) over 10 s.
-        try await until("answered", timeout: .seconds(30)) { first.state == .idle && first.sessionID != nil }
+        try await until("answered") { first.state == .idle && first.sessionID != nil }
         let id = try #require(first.sessionID)
         let record = try #require(Keeper.live(sessionID: id, home: home), "the keeper knows its session")
         #expect(record.claudePid == claudePid)
@@ -66,7 +66,7 @@ struct KeeperTests {
 
         // Closed by the person: claude ends, and the keeper with it.
         await second.close(grace: .seconds(3))
-        try await until("the keeper gone", timeout: .seconds(10)) { !Keeper.alive(record.pid) }
+        try await until("the keeper gone") { !Keeper.alive(record.pid) }
         #expect(Keeper.live(sessionID: id, home: home) == nil)
         #expect(!FileManager.default.fileExists(atPath: Keeper.socket(Keeper.folder(home: home), record.id)))
     }
@@ -90,7 +90,7 @@ struct KeeperTests {
         try await until("idle") { first.state == .idle }
         first.send("[rich] [notice-later] hello")
         // The [rich] turn comes first: on a loaded runner over 10 s (CI 46664342283).
-        try await until("its own turn begun", timeout: .seconds(30)) {
+        try await until("its own turn begun") {
             first.state == .working && first.items.contains { if case .note(_, let text) = $0 { text.hasPrefix("task:") } else { false } }
         }
         let id = try #require(first.sessionID)
@@ -107,7 +107,7 @@ struct KeeperTests {
         second.interrupt()
         try await until("the turn ends") { second.state == .idle }
         await second.close(grace: .seconds(3))
-        try await until("the keeper gone", timeout: .seconds(10)) { !Keeper.alive(record.pid) }
+        try await until("the keeper gone") { !Keeper.alive(record.pid) }
     }
 
     @Test("a keeper whose claude ended tells the next client so, and goes")
@@ -128,7 +128,7 @@ struct KeeperTests {
         try again.write(line: "{}")
         let exit = await again.exit()
         #expect(exit.status == 3)
-        try await until("the keeper gone", timeout: .seconds(5)) { !Keeper.alive(records[0].pid) }
+        try await until("the keeper gone") { !Keeper.alive(records[0].pid) }
     }
 
     final class Awake: SleepHolding {
@@ -157,7 +157,7 @@ struct KeeperTests {
         try await until("idle") { first.state == .idle }
         #expect(first.kept != nil, "started under a keeper")
         await before.handle(#"{"event":"submit","row":"message","text":"[rich] hello"}"#)
-        try await until("answered", timeout: .seconds(30)) { first.state == .idle && first.sessionID != nil }
+        try await until("answered") { first.state == .idle && first.sessionID != nil }
         let id = try #require(first.sessionID)
         let claudePid = try #require(first.kept?.processIdentifier)
         await before.closeAll()
@@ -171,9 +171,9 @@ struct KeeperTests {
         #expect(continued.kept?.processIdentifier == claudePid, "attached to the same claude")
         try await until("idle again") { continued.state == .idle }
         continued.send("[rich] again")
-        try await until("answered again", timeout: .seconds(30)) { continued.state == .idle && continued.items.contains { if case .assistant = $0 { true } else { false } } }
+        try await until("answered again") { continued.state == .idle && continued.items.contains { if case .assistant = $0 { true } else { false } } }
         await continued.close(grace: .seconds(3))
-        try await until("claude gone", timeout: .seconds(10)) { !Keeper.alive(claudePid) }
+        try await until("claude gone") { !Keeper.alive(claudePid) }
     }
 }
 

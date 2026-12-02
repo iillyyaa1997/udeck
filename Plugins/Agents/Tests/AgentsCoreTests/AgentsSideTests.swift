@@ -31,7 +31,7 @@ struct AgentsSideTests {
     func byState() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-side-" + UUID().uuidString)
+        let home = testHome("agents-side")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
         defer { try? FileManager.default.removeItem(at: home) }
@@ -120,7 +120,7 @@ struct AgentsSideTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         for shown in [true, false] {
-            let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-head-" + UUID().uuidString)
+            let home = testHome("agents-head")
             try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
             defer { try? FileManager.default.removeItem(at: home) }
@@ -212,7 +212,7 @@ struct AgentsMilestoneNamesTests {
 
     @Test("why a session is named: in its first hour after each answer, the carried summary first; after it, only a missing name or letters")
     func reasons() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-names-" + UUID().uuidString)
+        let home = testHome("agents-names")
         defer { try? FileManager.default.removeItem(at: home) }
         let app = AgentsApp(home: home) { _ in }
         let session = ChatSession(folder: home, account: ChatAccount(name: "main", configDir: nil), history: [

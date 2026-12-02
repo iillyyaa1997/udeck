@@ -13,7 +13,7 @@ struct AgentsCodexLimitsTests {
     func shown() async throws {
         setenv("UDECK_SETTING_CODEX", "\"\(fakeCodex.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agents-codex-" + UUID().uuidString)
+        let home = testHome("agents-codex")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         var lines: [String] = []
@@ -42,7 +42,7 @@ struct AgentsCodexLimitsTests {
 
     @Test("windows named by their length")
     func names() {
-        let app = AgentsApp(home: FileManager.default.temporaryDirectory, emit: { _ in }, keepAwake: KeepAwake(holder: Fake()))
+        let app = AgentsApp(home: testHome("agents-empty"), emit: { _ in }, keepAwake: KeepAwake(holder: Fake()))
         #expect(AgentsCard.windowName(300, app) == "5h")
         #expect(AgentsCard.windowName(10080, app) == "week")
         #expect(AgentsCard.windowName(2880, app) == "2d")
