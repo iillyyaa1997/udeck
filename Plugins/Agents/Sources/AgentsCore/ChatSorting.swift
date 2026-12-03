@@ -7,7 +7,7 @@ import UDeckAgents
 /// the others.
 struct ChatGist: Equatable, Sendable {
     var name: String
-    /// The projects it works in, the most worked on first.
+    /// The projects it has worked in all along, the most worked on first.
     var places: [String] = []
     var began = ""
     var about = ""
@@ -16,14 +16,14 @@ struct ChatGist: Equatable, Sendable {
     var turns = TurnTally()
 
     /// `name`'s gist by its transcript: the projects whose files it has
-    /// spoken of lately, how it began, what its last summary says it is for,
-    /// and what the person asked last.
+    /// spoken of all along, how it began, what its last summary says it is
+    /// for, and what the person asked last.
     static func read(_ file: URL?, name: String, folder: String, home: String, finder: PlaceFinder) -> ChatGist {
         var gist = ChatGist(name: name)
         guard let file, let data = try? Data(contentsOf: file, options: .alwaysMapped) else { return gist }
         let lately = data.suffix(lately)
         let lines = lately.split(separator: 0x0A)
-        gist.places = places(in: lately, folder: folder, home: home, finder: finder)
+        gist.places = places(in: data, folder: folder, home: home, finder: finder)
         gist.began = said(in: data.prefix(atFirst).split(separator: 0x0A)) { $0.count >= 20 }.map { String($0.prefix(200)) } ?? ""
         gist.about = summary(in: data.suffix(longAgo)).map { String(purpose(of: $0).prefix(240)) } ?? ""
         gist.last = said(in: lines.reversed()) { $0.count >= 25 }.map { String($0.prefix(140)) } ?? ""
@@ -77,8 +77,35 @@ struct ChatGist: Equatable, Sendable {
         return SessionHistory.userText(line)
     }
 
-    /// The two projects whose files are spoken of most, each more than in passing.
-    private static func places(in data: Data, folder: String, home: String, finder: PlaceFinder) -> [String] {
+    /// The two projects whose files are spoken of most, in most of five
+    /// stretches of the chat and in each more than in passing. One it has
+    /// turned to lately is what it does, not what it is for: a chat about a
+    /// game's controller ran an app's builds for an hour, and was put with the
+    /// app six times of ten (12-03).
+    static func places(in data: Data, folder: String, home: String, finder: PlaceFinder) -> [String] {
+        let part = data.count / stretches
+        guard part > 0 else { return [] }
+        var counted: [String: Int] = [:], lasting: [String: Int] = [:]
+        for index in 0..<stretches {
+            let start = data.startIndex + index * part
+            let stretch = data[start..<start + min(part, stretchLength)]
+            let spoken = spokenOf(in: stretch, folder: folder, home: home, finder: finder)
+            let most = spoken.values.max() ?? 0
+            for (place, times) in spoken where times >= max(3, stretch.count / 50_000) && times * 10 >= most {
+                counted[place, default: 0] += times
+                lasting[place, default: 0] += 1
+            }
+        }
+        // What is spoken of in passing is spoken of less than a tenth as often.
+        let most = counted.values.max() ?? 0
+        return counted.filter { lasting[$0.key, default: 0] * 2 > stretches && $0.value * 10 >= most }
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(2).map(\.key)
+    }
+
+    private static let stretches = 5, stretchLength = 1_200_000
+
+    /// How often the files of each project are spoken of in `data`.
+    private static func spokenOf(in data: Data, folder: String, home: String, finder: PlaceFinder) -> [String: Int] {
         var folders: [String: Int] = [:]
         for root in [home + "/", "/tmp/", "/private/tmp/"] {
             let mark = Data(root.utf8)
@@ -97,9 +124,7 @@ struct ChatGist: Equatable, Sendable {
                                            gitRoot: finder.gitRoot, project: finder.project) else { continue }
             counted[place.name, default: 0] += times
         }
-        // What is spoken of in passing is spoken of less than a tenth as often.
-        let most = counted.values.max() ?? 0
-        return counted.filter { $0.value >= 25 && $0.value * 10 >= most }.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(2).map(\.key)
+        return counted
     }
 
     /// The first paragraph of a summary's «Primary Request and Intent», or of the summary.

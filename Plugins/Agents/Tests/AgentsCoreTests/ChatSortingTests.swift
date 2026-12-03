@@ -87,6 +87,12 @@ struct ChatSortingTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let gist = ChatGist.read(file, name: "Linux", folder: work.path, home: home.path, finder: finder)
         #expect(gist.places == ["warren-vpn"])
+
+        // A chat that has turned to another project lately is not that project's (12-03).
+        let talk = (0..<200).map { said("the controller does nothing in the game, look at it again \($0)") }
+        let turned = try transcript(talk + lines)
+        defer { try? FileManager.default.removeItem(at: turned) }
+        #expect(ChatGist.read(turned, name: "Controller", folder: work.path, home: home.path, finder: finder).places.isEmpty)
     }
 
     @Test("what Haiku is asked names nothing of one person, and how many groups there may be goes by the chats")
