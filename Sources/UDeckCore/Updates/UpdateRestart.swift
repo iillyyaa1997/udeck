@@ -46,6 +46,23 @@ public enum RestartHold: String, Sendable, Equatable, CaseIterable {
     }
 }
 
+/// Whether the panel, out, holds a restart into an update: while somebody is
+/// at the Mac.
+///
+/// Left out by a person who went away, it held 0.9.43 for hours on 2026-12-03:
+/// they came back to the uDeck of the day before. With nobody there the restart
+/// goes ahead, and brings the panel out again (`PanelPlace`).
+public enum PanelUse {
+    /// A quarter of an hour with nothing touched: longer than an answer is read.
+    public static let awayAfter: TimeInterval = 900
+
+    /// - Parameter sinceAnyInput: how long since any input on this Mac at all;
+    ///   nil, not to be had, is somebody there.
+    public static func inUse(out: Bool, sinceAnyInput: TimeInterval?) -> Bool {
+        out && (sinceAnyInput ?? 0) < awayAfter
+    }
+}
+
 /// Whether the settings window holds a restart into an update.
 ///
 /// It used to hold it for as long as the window was on the screen, and a
@@ -94,6 +111,51 @@ public enum SettingsUse {
     }
 }
 
+/// What a restart into an update leaves in uDeck's folder for the launch after
+/// it, which takes it: once, and only a fresh one.
+public protocol LeftForTheLaunch: Codable, Sendable {
+    var savedAt: Date { get }
+}
+
+extension LeftForTheLaunch {
+    /// Ten minutes: room for Sparkle's install and relaunch many times over.
+    public static var keptFor: TimeInterval { 600 }
+
+    /// Whether it was written in the last `keptFor` — and not later than a
+    /// minute from now, which only a clock set back could have done.
+    public func isFresh(at now: Date) -> Bool {
+        let age = now.timeIntervalSince(savedAt)
+        return age > -60 && age < Self.keptFor
+    }
+
+    /// What `store` holds, if it is fresh — and the file gone whatever it
+    /// held, fresh, stale or unreadable: it is for one launch.
+    public static func take(from store: JSONFileStore<Self>, now: Date = Date()) -> Self? {
+        let left = try? store.load()
+        try? FileManager.default.removeItem(at: store.url)
+        guard let left, left.isFresh(at: now) else { return nil }
+        return left
+    }
+}
+
+/// That the panel was out when uDeck restarted into an update: the restarted
+/// uDeck brings it out again, as large as it was.
+public struct PanelPlace: LeftForTheLaunch, Equatable {
+    public var fullscreen: Bool
+    public var savedAt: Date
+
+    public init(fullscreen: Bool, savedAt: Date) {
+        self.fullscreen = fullscreen
+        self.savedAt = savedAt
+    }
+
+    /// What `phase` leaves: a peek, which the pointer alone holds out, nothing.
+    public init?(_ phase: PanelPhase, savedAt: Date = Date()) {
+        guard phase == .open || phase == .fullscreen else { return nil }
+        self.init(fullscreen: phase == .fullscreen, savedAt: savedAt)
+    }
+}
+
 /// Where the settings window was when uDeck restarted into an update: what
 /// the restarted uDeck opens it at again — the pane, the window's frame, and
 /// whether it was in front, behind, or in the Dock. Not what was typed in a form: a form closes with
@@ -104,7 +166,7 @@ public enum SettingsUse {
 /// removed — by the next launch, which opens it only if it is fresh
 /// (`keptFor`): a uDeck that was not relaunched after the update, and opened
 /// by hand a day later, opens as it always does.
-public struct SettingsPlace: Codable, Equatable, Sendable {
+public struct SettingsPlace: LeftForTheLaunch, Equatable {
     /// The window's frame, in screen coordinates as AppKit gives them.
     public struct Frame: Codable, Equatable, Sendable {
         public var x: Double
@@ -144,9 +206,6 @@ public struct SettingsPlace: Codable, Equatable, Sendable {
     public var minimized: Bool
     public var savedAt: Date
 
-    /// Ten minutes: room for Sparkle's install and relaunch many times over.
-    public static let keptFor: TimeInterval = 600
-
     public init(section: String, frame: Frame?, inFront: Bool, minimized: Bool = false, savedAt: Date) {
         self.section = section
         self.frame = frame
@@ -154,26 +213,13 @@ public struct SettingsPlace: Codable, Equatable, Sendable {
         self.minimized = minimized
         self.savedAt = savedAt
     }
-
-    /// Whether it was written in the last `keptFor` — and not later than a
-    /// minute from now, which only a clock set back could have done.
-    public func isFresh(at now: Date) -> Bool {
-        let age = now.timeIntervalSince(savedAt)
-        return age > -60 && age < Self.keptFor
-    }
-
-    /// The place `store` holds, if it is fresh — and the file gone whatever it
-    /// held, fresh, stale or unreadable: it is for one launch.
-    public static func take(from store: JSONFileStore<SettingsPlace>, now: Date = Date()) -> SettingsPlace? {
-        let place = try? store.load()
-        try? FileManager.default.removeItem(at: store.url)
-        guard let place, place.isFresh(at: now) else { return nil }
-        return place
-    }
 }
 
 extension UDeckPaths {
     /// Where a restart into an update leaves the settings window's place
     /// (`SettingsPlace`), for the launch after it.
     public var settingsToReopenFile: URL { root.appendingPathComponent("settings-to-reopen.json") }
+
+    /// Where it leaves that the panel was out (`PanelPlace`).
+    public var panelToReopenFile: URL { root.appendingPathComponent("panel-to-reopen.json") }
 }

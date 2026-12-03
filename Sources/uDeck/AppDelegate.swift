@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // never checks for the operator who never opens it.
         self.updater = SparkleUpdater()
         // An update put in place by itself restarts uDeck: never while the
-        // panel is out, Settings is in use — open and forgotten is not in use —
+        // panel or Settings is in use — open and forgotten is not in use —
         // a Sign in, a plugin's install, update, removal or link, or a card
         // action is under way. The model is held, not watched: it does not hold
         // the updater. Settings, which does, is watched, and no window is no use.
@@ -221,6 +221,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         model.discoverPlugins()
         controller.start()
+        // uDeck restarted into an update with the panel out, nobody at the Mac:
+        // it is out again, as it was left.
+        if let place = model.takePanelPlace() {
+            controller.reopen(at: place)
+        }
         // Another uDeck started on the same home folder shows this one's panel.
         OnlyCopy.answer(UDeckPaths.fromEnvironment().root) { [weak controller] in controller?.open() }
         // The official catalogue is read a few seconds after the panel is
@@ -246,12 +251,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// A termination into an update with Settings on the screen leaves where it
     /// is for the launch after (`SettingsPlace`): open, or forgotten open, it
-    /// opens there again.
+    /// opens there again. So does one with the panel out (`PanelPlace`).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard updater?.mayTerminateForAnUpdate() != false else { return .terminateCancel }
         OnlyCopy.leave()
-        if updater?.restartingIntoAnUpdate == true, !Self.theSessionIsEnding, let place = settings?.place() {
-            model?.leaveSettingsPlace(place)
+        if updater?.restartingIntoAnUpdate == true, !Self.theSessionIsEnding {
+            if let place = settings?.place() { model?.leaveSettingsPlace(place) }
+            if let place = controller?.place { model?.leavePanelPlace(place) }
         }
         return .terminateNow
     }

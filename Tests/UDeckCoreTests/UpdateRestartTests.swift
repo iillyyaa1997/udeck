@@ -85,6 +85,29 @@ struct UpdateRestartTests {
         #expect(Set(RestartHold.allCases.map(\.reason)).count == RestartHold.allCases.count, "each says its own reason")
     }
 
+    // MARK: - The panel out
+
+    @Test("the panel out holds while somebody is at the Mac: left out by one who went away, 0.9.43 waited hours for it")
+    func thePanelLeftOut() {
+        #expect(PanelUse.inUse(out: true, sinceAnyInput: 0))
+        #expect(PanelUse.inUse(out: true, sinceAnyInput: 899), "a long answer being read")
+        #expect(PanelUse.inUse(out: true, sinceAnyInput: nil), "no idle time to be had: somebody may be there")
+        #expect(!PanelUse.inUse(out: true, sinceAnyInput: 900))
+        #expect(!PanelUse.inUse(out: false, sinceAnyInput: 0))
+    }
+
+    @Test("out and held, the panel comes back after the restart, as large as it was; a peek does not")
+    func thePanelComesBack() throws {
+        let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+        #expect(PanelPlace(.collapsed, savedAt: now) == nil)
+        #expect(PanelPlace(.peek, savedAt: now) == nil)
+        #expect(PanelPlace(.open, savedAt: now) == PanelPlace(fullscreen: false, savedAt: now))
+        let store = JSONFileStore<PanelPlace>(url: UDeckPaths(root: temp.url).panelToReopenFile)
+        try store.save(#require(PanelPlace(.fullscreen, savedAt: now)))
+        #expect(PanelPlace.take(from: store, now: now.addingTimeInterval(20))?.fullscreen == true)
+        #expect(PanelPlace.take(from: store, now: now) == nil, "for one launch")
+    }
+
     // MARK: - Where Settings was
 
     func store() -> JSONFileStore<SettingsPlace> {

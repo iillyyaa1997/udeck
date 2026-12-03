@@ -86,12 +86,15 @@ public final class DeckModel {
     public var earlierVersionsOpen: [String: String] = [:]
 
     /// What of uDeck's is under way that a restart into an update would cut
-    /// short, the first of them — the panel out, Settings in use (which the
+    /// short, the first of them — the panel out with somebody at the Mac
+    /// (`PanelUse`), Settings in use (which the
     /// application knows and says), a Sign in, a plugin being installed,
     /// updated, removed or linked, a card action — or nil: it may restart.
     public func restartHold(settingsInUse: Bool) -> RestartHold? {
-        RestartHold.first(
-            panelOut: panelIsVisible, settingsInUse: settingsInUse,
+        let idle = personIdle()
+        return RestartHold.first(
+            panelOut: PanelUse.inUse(out: panelIsVisible, sinceAnyInput: idle.isFinite && idle >= 0 ? idle : nil),
+            settingsInUse: settingsInUse,
             signIn: signIns.values.contains(where: \.isUnderWay),
             // Between two of **Update all**'s copies nothing runs, and the
             // next is about to.
@@ -121,6 +124,21 @@ public final class DeckModel {
     public func takeSettingsPlace() -> SettingsPlace? {
         SettingsPlace.take(from: JSONFileStore(url: paths.settingsToReopenFile))
     }
+
+    /// Leaves that the panel was out for the launch after a restart into an
+    /// update, and takes what one left (`PanelPlace`).
+    public func leavePanelPlace(_ place: PanelPlace) {
+        do {
+            try JSONFileStore<PanelPlace>(url: paths.panelToReopenFile).save(place)
+        } catch {
+            DeckLog.updates.error("the panel's place was not left for the restart: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    public func takePanelPlace() -> PanelPlace? {
+        PanelPlace.take(from: JSONFileStore(url: paths.panelToReopenFile))
+    }
+
     /// What the last operation on a plugin came to, when it did not succeed.
     public internal(set) var operationProblems: [String: OperationProblem] = [:]
     /// Earlier versions, as they were read.

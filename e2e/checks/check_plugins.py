@@ -8970,6 +8970,29 @@ def check_panel_tabs(machine, check_dir, lab):
     expect(abs(size[0] - second[0]) <= 2 and abs(size[1] - second[1]) <= 2, f"its size was not kept: {size}, not {second}")
 
 
+def check_panel_comes_back(machine, check_dir, lab):
+    """Restarted into an update with the panel left out, nobody at the Mac, uDeck leaves `panel-to-reopen.json`: the launch after opens the panel by itself and takes the file; the one after that does not."""
+    _look(machine, check_dir, lab, "back 0 open", True, {})
+
+    def is_open(step):
+        return any(w.identifier == "row.input.message" for w in ui.walk(machine, step, ui.PANEL))
+
+    def started(step):
+        app.quit_app(machine, f"ending uDeck: {step}")
+        if step == "the panel was out":
+            now = machine.ssh.run("date -u +%Y-%m-%dT%H:%M:%SZ", "the time").stdout.strip()
+            _write(machine, f"{UDECK_HOME}/panel-to-reopen.json", {"fullscreen": False, "savedAt": now}, "what a restart with the panel out leaves")
+        app.launch(machine)
+        machine.sleep(8)
+        machine.screenshot(check_dir, f"back {step}")
+        return is_open(step)
+
+    expect(started("the panel was out"), "uDeck restarted with the panel out did not open it again")
+    left = machine.ssh.run(f"ls {UDECK_HOME}/panel-to-reopen.json 2>/dev/null || true", "the file").stdout.strip()
+    expect(not left, f"{left} is still there: the next launch would open the panel too")
+    expect(not started("a start as any other"), "the panel opened at a start nobody asked it at")
+
+
 def check_panel_empty_space(machine, check_dir, lab):
     """A click on the open panel's empty space, right of its only card: the panel closes, as on a click past it, and a click on the card leaves it; with «Ничего не делает» chosen the same click leaves it open (Q274)."""
     _look(machine, check_dir, lab, "empty 0 open", True, {})

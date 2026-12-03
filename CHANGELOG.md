@@ -17,6 +17,9 @@ for what that promises.
 - Agents (installed separately): each chat has the text you typed in it, and
   another chat's field has none of it. A chat you sent nothing in yet is there
   again after a restart.
+- **An update does not wait for a panel left open**: with nobody at the Mac for
+  a quarter of an hour uDeck restarts into it, and opens the panel again as it
+  was left.
 - Agents (installed separately): sorted into groups, a chat that has turned to
   another project for a while stays with what it is for.
 

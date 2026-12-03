@@ -671,7 +671,7 @@ struct English: Vocabulary {
             "It is downloaded and its signature checked at once; Update then only restarts uDeck."
         case .updatesModeInstallByItself: "Download and install it by itself"
         case .updatesModeInstallByItselfHelp:
-            "uDeck restarts into the new version when the panel is away and nothing is under way; your plugins, windows and settings stay."
+            "uDeck restarts into the new version when nothing is under way and the panel is away, or you are; your plugins, windows and settings stay."
         case .updatesNotify: "Send a notification about a new version"
         case .updatesNotifyHelp: "One for each version. Clicking it opens this section."
         case .updatesNotifyDenied: "Notifications for uDeck are off in macOS."

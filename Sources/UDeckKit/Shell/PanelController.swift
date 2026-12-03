@@ -492,6 +492,16 @@ public final class PanelController {
         if state.phase == .collapsed { toggleFromKeyboard() } else { apply(.interacted) }
     }
 
+    /// What a restart into an update leaves of the panel: nothing unless it is
+    /// out and held.
+    public var place: PanelPlace? { PanelPlace(state.phase) }
+
+    /// The panel out again as it was before a restart into an update.
+    public func reopen(at place: PanelPlace) {
+        open()
+        if place.fullscreen, state.phase == .open { toggleFullscreen() }
+    }
+
     public func toggleFullscreen() {
         apply(.toggleFullscreen)
     }
