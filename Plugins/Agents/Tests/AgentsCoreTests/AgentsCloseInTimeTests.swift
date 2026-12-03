@@ -19,7 +19,7 @@ struct AgentsCloseInTimeTests {
         let started = ContinuousClock.now
         _ = await connection.close(grace: .milliseconds(500))
         let took = ContinuousClock.now - started
-        #expect(took < .seconds(3), "SIGTERM ends the fake at once: \(took)")
+        #expect(took < .seconds(15), "SIGTERM ends the fake at once, not after its 60 s: \(took)")
         #expect(!process.isRunning)
     }
 
@@ -30,7 +30,8 @@ struct AgentsCloseInTimeTests {
         let started = ContinuousClock.now
         let none = await sleeper.exit(within: .milliseconds(300))
         #expect(none == nil)
-        #expect(ContinuousClock.now - started < .seconds(2))
+        // Not until the work ends — 30 s, or never: a busy runner took 2.4 s (CI 47026663891).
+        #expect(ContinuousClock.now - started < .seconds(15))
         _ = await sleeper.terminate(grace: .seconds(1))
         let quick = try AgentProcess(executable: URL(fileURLWithPath: "/usr/bin/true"), arguments: [],
                                      environment: [:], directory: FileManager.default.temporaryDirectory)
@@ -45,7 +46,8 @@ struct AgentsCloseInTimeTests {
             return "never"
         }
         #expect(answer == nil)
-        #expect(ContinuousClock.now - started < .seconds(2))
+        // Not until the work ends — 30 s, or never: a busy runner took 2.4 s (CI 47026663891).
+        #expect(ContinuousClock.now - started < .seconds(15))
     }
 }
 
