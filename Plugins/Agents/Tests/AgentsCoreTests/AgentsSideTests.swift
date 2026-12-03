@@ -222,6 +222,9 @@ struct AgentsMilestoneNamesTests {
         let key = "claude:test"
         let now = Date()
         app.names.born(key, now.addingTimeInterval(-600))
+        // In a group the person chose (none): no placing by Haiku — that is below.
+        app.sessionGroups.place(key, in: nil)
+        app.sessionGroups.place("claude:mine", in: nil)
 
         #expect(app.namingReason(conversation, key: key, now: now) == .start, "first words only: named")
         session.name("Сборка падает", from: .model)
@@ -246,6 +249,19 @@ struct AgentsMilestoneNamesTests {
         app.names.entries[other]?.sound = nil
         #expect(app.namingReason(conversation, key: other, now: now) == .pass)
         #expect(app.isYoung(other, now: now) && !app.isYoung(other, now: now.addingTimeInterval(3601)))
+
+        // In no group of Haiku's or the person's (Q276 «1»): put in one by Haiku, a few tries — its name, letters
+        // and sound asked for no more.
+        let loose = "claude:loose"
+        app.names.born(loose, now.addingTimeInterval(-7200))
+        app.names.letters(loose, "Ло")
+        app.names.sound(loose, ChatSound.hashed(loose))
+        for _ in 0..<AgentsApp.namingTries { #expect(app.namingReason(conversation, key: loose, now: now) == .place) }
+        #expect(app.namingReason(conversation, key: loose, now: now) == nil, "not asked for ever")
+        app.sessionGroups.placeByHaiku("claude:placed", in: "Warren")
+        app.names.letters("claude:placed", "Пл")
+        app.names.sound("claude:placed", ChatSound.hashed("claude:placed"))
+        #expect(app.namingReason(conversation, key: "claude:placed", now: now) == nil, "placed already")
         #expect(!app.isYoung("claude:unknown", now: now), "no birth known: not young")
     }
 }

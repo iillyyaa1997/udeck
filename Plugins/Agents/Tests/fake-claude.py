@@ -392,6 +392,12 @@ SYSTEM_PROMPT = args[args.index("--system-prompt") + 1] if "--system-prompt" in 
 
 def name(text):
     russian = any("а" <= ch.lower() <= "я" for ch in text)
+    if "Put this chat in a group" in SYSTEM_PROMPT:
+        # Placing only (Q276 «1»): one line, the group by what the chat is about.
+        group = "Warren" if "Warren" in text else "Заметки"
+        out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": "Group: " + group,
+             "session_id": SESSION, "total_cost_usd": 0})
+        return
     if "three different names" in SYSTEM_PROMPT:
         # «Предложить имя» (Q247): three names, one per line, as Haiku gives them.
         out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1,
@@ -408,6 +414,9 @@ def name(text):
     # As Haiku answers since the side rail (Q246): the square's two letters on a line of their own; since the
     # chats' sounds (Q256), the sound's JSON — "[sound-bad]": one with uDeck's own timbre, which will not do.
     if words:
+        # Asked for a group in the same call (groups_haiku): the line after the name.
+        if "«Group: »" in SYSTEM_PROMPT:
+            words += "\nGroup: " + ("Warren" if "Warren" in text else "Заметки")
         words += "\nLetters: " + words[:2]
         timbre = "glass" if "[sound-bad]" in text else "kalimba"
         words += '\nSound: {"mode": "lydian", "root": "F4", "motif": [1, 3, 5], "timbre": "%s", "tempo": 120}' % timbre

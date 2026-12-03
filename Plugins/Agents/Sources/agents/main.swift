@@ -40,6 +40,12 @@ func run() async {
     // tests' apps, which would start a run of `claude` each.
     app.watchSignIns()
     app.render()
+    // Each open chat in a group by what it is about (Q276 «1»): once the
+    // chats are back, Haiku places the ones nobody has placed.
+    Task { @MainActor in
+        try? await Task.sleep(for: .seconds(30))
+        await app.placeTheUnplaced()
+    }
     // Stopped by uDeck's helper — SIGTERM, an update of uDeck — every session
     // is closed first: before, this process died at once and each `claude` it
     // ran lived on alone (11-27).

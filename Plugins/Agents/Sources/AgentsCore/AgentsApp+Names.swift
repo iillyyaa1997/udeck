@@ -86,13 +86,31 @@ extension AgentsApp {
     static func namingInstructions(groups: [String]) -> String {
         namingInstructions.replacingOccurrences(of: nameOnly, with: """
             The person keeps chats in groups\(groups.isEmpty ? "" : ": " + groups.joined(separator: ", ")). \
-            Put this one in a group too: one of those when one fits, else a new one of one or two words naming the \
-            project or area — a product, a repository, a device, a part of life — in the language the groups are in, \
-            or the person writes in when there are none. The message may say the places the session works in.
+            Put this one in a group too: \(groupRule) The message may say the places the session works in.
             Leave the group's name out of the chat's name: the list shows the group beside it.
             Reply with four lines: the name — no quotes, no full stop — then «Group: » with the group, then \
             «Letters: » with the two letters, then «Sound: » with the sound as JSON on one line. Nothing else.
             """)
+    }
+
+    /// How a chat's group is chosen (Q276 «1»: by what it is about — six
+    /// chats on six subjects had gathered in «Planning-workflow», the skill
+    /// their plans are kept by).
+    static let groupRule = """
+        one of those when one fits, else a new one of one or two words naming the project or area the work is \
+        about — a product, a repository, a device, a part of life — in the language the groups are in, or the person \
+        writes in when there are none. Never a tool, a skill, a way of working or a folder of notes the chat uses \
+        (planning-workflow, session-log, .claude, scripts): the group is what the work is for.
+        """
+
+    /// What Haiku is told to put a chat already named in a group, and no more:
+    /// its name, letters and sound stay as they are.
+    static func placingInstructions(groups: [String]) -> String {
+        """
+        You sort a person's chats with AI agents into groups. The person keeps chats in groups\
+        \(groups.isEmpty ? "" : ": " + groups.joined(separator: ", ")). Put this chat in a group: \(groupRule)
+        Reply with one line: «Group: » and the group. Nothing else.
+        """
     }
 
     /// The name and the group in an answer to `namingInstructions(groups:)`.
@@ -281,7 +299,33 @@ extension AgentsApp {
             namingTries["pass:" + key, default: 0] += 1
             return .pass
         }
+        // In no group of Haiku's or the person's (Q276 «1»): Haiku puts it in
+        // one by what it is about — once, a few tries — and nothing else.
+        if needsPlacing(conversation, key: key), namingTries["place:" + key, default: 0] < Self.namingTries {
+            namingTries["place:" + key, default: 0] += 1
+            return .place
+        }
         return nil
+    }
+
+    /// Whether Haiku is to put the chat in a group: a Claude chat, with
+    /// `groups_haiku` on, that neither Haiku nor the person has placed.
+    func needsPlacing(_ conversation: Conversation, key: String) -> Bool {
+        groupsHaikuEnabled && conversation.first.provider == .claude && sessionGroups.placed[key] == nil
+    }
+
+    /// Every open chat Haiku has yet to put in a group, one after another —
+    /// when Agents starts, its placements by older rules let go
+    /// (`SessionGroups.haikuRules`).
+    public func placeTheUnplaced() async {
+        if sessionGroups.forgetOldHaikuPlacements() { sessionGroups.save(home: home) }
+        for conversation in conversations {
+            guard let key = conversation.first.nameKey, needsPlacing(conversation, key: key),
+                  namingTries["place:" + key, default: 0] < Self.namingTries else { continue }
+            namingTries["place:" + key, default: 0] += 1
+            await makeUpName(conversation, key: key, reason: .place)?.value
+        }
+        render()
     }
 
     /// Tries at making a name up a session gets in a run: one that fails —
@@ -294,6 +338,7 @@ extension AgentsApp {
     /// again at a milestone; or, in the one pass, only its group and letters.
     @discardableResult
     func makeUpName(_ conversation: Conversation, key: String, reason: NamingReason = .start) -> Task<Void, Never>? {
+        if reason == .place { return placeInGroup(conversation, key: key) }
         let agent = conversation.first
         // One at a time: an answer while it is named is named after.
         guard nameChatsEnabled, !namingNow.contains(key) else { return nil }
@@ -317,6 +362,9 @@ extension AgentsApp {
             renames = agent.titleSource < .model
             let summary = conversation.claude?.contextTrack.compactions.last?.summary
             excerpt += summary.map { Self.nowExcerpt($0, agent.items) } ?? start
+        case .place:
+            // Taken by `placeInGroup` above.
+            return nil
         }
         // A name that stays is what its sound is chosen by.
         if !renames { excerpt = "The chat is called «\(agent.title)»: keep that name, and choose its sound by it.\n\n" + excerpt }
@@ -324,7 +372,7 @@ extension AgentsApp {
         // Haiku puts it in a group with the same call — not a session the
         // person placed, nor a Codex one, whose model names it.
         let grouping = groupsHaikuEnabled && agent.provider == .claude && sessionGroups.placed[key]?.by != .person
-            && (reason != .pass || group(of: conversation) == nil)
+            && (reason != .pass || sessionGroups.placed[key] == nil)
         var instructions = Self.namingInstructions
         if grouping {
             let tally = groupTally(conversation)
@@ -364,6 +412,37 @@ extension AgentsApp {
                 return
             }
             if case .codex(let session) = agent { await session.setName(name) }
+            render()
+        }
+    }
+
+    /// Haiku puts a chat in a group by what it is about (Q276 «1») — its
+    /// name, letters and sound left as they are; the chat's name, the places
+    /// it works in and how it began, or what it is about now, are what it
+    /// goes by.
+    func placeInGroup(_ conversation: Conversation, key: String) -> Task<Void, Never>? {
+        let agent = conversation.first
+        guard case .claude(let session) = agent, !namingNow.contains(key), let start = Self.excerpt(agent.items)
+        else { return nil }
+        var excerpt = "The chat is called «\(agent.title)». Folder: " + conversation.folder.lastPathComponent + "\n\n"
+        let tally = groupTally(conversation)
+        let places = tally.weights.sorted { $0.value > $1.value }.prefix(4).compactMap { tally.names[$0.key] }
+        if !places.isEmpty { excerpt += "Places it works in: " + places.joined(separator: ", ") + "\n\n" }
+        let summary = conversation.claude?.contextTrack.compactions.last?.summary
+        excerpt += summary.map { Self.nowExcerpt($0, agent.items) } ?? start
+        let instructions = Self.placingInstructions(groups: movableGroups().map(groupName))
+        namingNow.insert(key)
+        return Task {
+            defer { namingNow.remove(key) }
+            let answer = await nameByClaude(excerpt, account: session.account, instructions: instructions,
+                                            asksAgain: false)
+            guard let answer, let group = Self.named(answer).group else {
+                log.say("placed \(key): no group in the answer")
+                return
+            }
+            sessionGroups.placeByHaiku(key, in: group)
+            sessionGroups.save(home: home)
+            log.say("placed \(key) in «\(group)»")
             render()
         }
     }
@@ -670,12 +749,16 @@ enum NamingReason: Equatable {
     case start
     case milestone(String)
     case pass
+    /// Only put in a group, by Haiku (Q276 «1»): its name, letters and sound
+    /// stay.
+    case place
 
     var word: String {
         switch self {
         case .start: "start"
         case .milestone: "milestone"
         case .pass: "pass"
+        case .place: "place"
         }
     }
 }

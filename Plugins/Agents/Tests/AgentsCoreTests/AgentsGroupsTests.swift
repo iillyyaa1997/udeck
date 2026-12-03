@@ -31,20 +31,20 @@ struct AgentsGroupsTests {
                      })
     }
 
-    @Test("a file's place: a repository of its own, else the second folder down, hidden ones not counted")
+    @Test("a file's place: a repository of its own, else the second folder down, hidden ones and Claude's own folders not counted")
     func places() {
         #expect(place("/Users/me/work/.workspace-sources/someone/udeck/Sources/App.swift")
             == WorkPlace.Place(path: "/Users/me/work/.workspace-sources/someone/udeck", name: "udeck"))
         #expect(place("/Users/me/work/architecture/warren/specs/DESIGN.md")
             == WorkPlace.Place(path: "/Users/me/work/architecture/warren", name: "warren"))
-        #expect(place("/Users/me/work/.claude/skills/print-lab/SKILL.md")
-            == WorkPlace.Place(path: "/Users/me/work/.claude/skills/print-lab", name: "print-lab"))
-        #expect(place("/Users/me/.claude/skills/planning-workflow/plans/a.md")
-            == WorkPlace.Place(path: "/Users/me/.claude/skills/planning-workflow", name: "planning-workflow"))
+        // Claude's and Codex's own folders — skills, plans — say the tool, not the work (Q276 «1»): six chats on
+        // six subjects had gathered in «Planning-workflow».
+        #expect(place("/Users/me/work/.claude/skills/print-lab/SKILL.md") == nil)
+        #expect(place("/Users/me/.claude/skills/planning-workflow/plans/a.md") == nil)
+        #expect(place("/Users/me/.claude-pers/skills/x/SKILL.md") == nil)
+        #expect(place("/Users/me/.codex/sessions/a.jsonl") == nil)
         #expect(place("/Users/me/work/cypilot/config.toml")?.name == "cypilot")
-        // ~/.claude in git of its own: no group «.claude» — the skill inside it.
-        #expect(place("/Users/me/.claude/skills/print-lab/SKILL.md")
-            == WorkPlace.Place(path: "/Users/me/.claude/skills/print-lab", name: "print-lab"))
+        #expect(place("/Users/me/.claude/skills/print-lab/SKILL.md") == nil, "~/.claude kept in git: still Claude's own")
         #expect(place("/Users/me/work/CLAUDE.md") == nil, "a file at the top says nothing")
         #expect(place("/tmp/x/y.txt") == nil)
         #expect(place("/Users/me/.claude/projects/-Users-me-work/memory/a.md") == nil, "Claude's own records")
@@ -58,7 +58,7 @@ struct AgentsGroupsTests {
     func kept() {
         var groups = SessionGroups()
         groups.placeByHaiku("claude:1", in: "Умный дом")
-        #expect(groups.placed["claude:1"] == .init(group: "умный дом", by: .haiku))
+        #expect(groups.placed["claude:1"] == .init(group: "умный дом", by: .haiku, rules: SessionGroups.haikuRules))
         groups.place("claude:1", in: "warren", name: "Warren")
         groups.placeByHaiku("claude:1", in: "Умный дом")
         #expect(groups.placed["claude:1"] == .init(group: "warren", by: .person), "Haiku does not move what the person put")
@@ -78,6 +78,17 @@ struct AgentsGroupsTests {
         #expect(ordered.order == ["c", "a", "b"], "dragged before the one it was dropped on")
         ordered.move("a", before: "nowhere", shown: ["c", "a", "b"])
         #expect(ordered.order == ["c", "b", "a"], "a group not shown: last")
+
+        // Haiku's placements by older rules let go once, to be made again (Q276 «1»); the person's and the new stay.
+        var old = SessionGroups()
+        old.placed["claude:old"] = .init(group: "planning-workflow", by: .haiku)
+        old.placed["claude:mine"] = .init(group: "session-log", by: .person)
+        old.placeByHaiku("claude:new", in: "Warren")
+        let forgot = old.forgetOldHaikuPlacements()
+        #expect(forgot)
+        #expect(old.placed["claude:old"] == nil && old.placed["claude:mine"]?.by == .person && old.placed["claude:new"] != nil)
+        let again = old.forgetOldHaikuPlacements()
+        #expect(!again, "nothing more to let go")
     }
 
     @Test("Haiku's answer: the name, then the group")
@@ -88,6 +99,12 @@ struct AgentsGroupsTests {
         let instructions = AgentsApp.namingInstructions(groups: ["Warren", "uDeck"])
         #expect(instructions.contains("groups: Warren, uDeck") && instructions.contains("«Group: »"))
         #expect(!instructions.contains(AgentsApp.nameOnly))
+        #expect(instructions.contains("Never a tool, a skill"), "the group is what the work is for (Q276 «1»)")
+        // Placing only: the groups, the rule, one line back — no name, letters or sound asked for.
+        let placing = AgentsApp.placingInstructions(groups: ["Warren", "uDeck"])
+        #expect(placing.contains("groups: Warren, uDeck") && placing.contains("Never a tool, a skill"))
+        #expect(placing.contains("Reply with one line: «Group: »") && !placing.contains("Letters") && !placing.contains("Sound"))
+        #expect(AgentsApp.named("Group: Warren").group == "Warren")
     }
 
     @Test("the menu: sessions under their groups' headings, dragged and moved, coloured, dissolved, renamed")

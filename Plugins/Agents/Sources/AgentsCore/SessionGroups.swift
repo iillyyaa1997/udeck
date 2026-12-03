@@ -41,12 +41,23 @@ public struct SessionGroups: Codable, Equatable, Sendable {
         /// The group's key; nil — in none, as the person chose.
         public var group: String?
         public var by: By
+        /// The rules Haiku placed it by (`SessionGroups.haikuRules`); none:
+        /// the first ones, by the folders it worked in.
+        public var rules: Int?
 
-        public init(group: String?, by: By) {
+        public init(group: String?, by: By, rules: Int? = nil) {
             self.group = group
             self.by = by
+            self.rules = rules
         }
     }
+
+    /// The rules Haiku places sessions by. 2 (12-03, the operator's Q276 «1»):
+    /// by what the work is about — a project, an area — never by the tool,
+    /// the skill or the folder of notes it uses: six chats on six subjects
+    /// had gathered in «Planning-workflow», the folder their plans are in.
+    /// A placement by older rules is made again, once.
+    public static let haikuRules = 2
 
     /// By key (`key(_:)` of the name first found).
     public var groups: [String: Group] = [:]
@@ -141,7 +152,16 @@ public struct SessionGroups: Codable, Equatable, Sendable {
         let key = key(named: name)
         guard !isDissolved(key) else { return }
         if groups[key] == nil { groups[key] = Group(name: name) }
-        placed[session] = Placement(group: key, by: .haiku)
+        placed[session] = Placement(group: key, by: .haiku, rules: Self.haikuRules)
+    }
+
+    /// Haiku's placements by older rules let go, to be made again by the
+    /// rules of now; the person's stay. Whether any went.
+    @discardableResult
+    public mutating func forgetOldHaikuPlacements() -> Bool {
+        let old = placed.filter { $0.value.by == .haiku && ($0.value.rules ?? 1) < Self.haikuRules }.keys
+        for session in old { placed[session] = nil }
+        return !old.isEmpty
     }
 
     /// Dissolved: its sessions are in no group of it any more, and it does
@@ -174,13 +194,20 @@ public enum WorkPlace {
     ///   (`.workspace-sources/<owner>/<repo>`, a clone beside it) — that
     ///   repository;
     /// - else, under the session's repository (or folder) or the home
-    ///   folder, the second folder down from there — `architecture/warren`,
-    ///   `.claude/skills/print-lab` — leading hidden folders not counted; a
-    ///   file one folder down, that folder.
+    ///   folder, the second folder down from there — `architecture/warren` —
+    ///   leading hidden folders not counted; a file one folder down, that
+    ///   folder;
+    /// - none in Claude's or Codex's own folders (`.claude*`, `.codex`).
     public static func of(_ path: String, folder: String, home: String,
                           isDirectory: (String) -> Bool, gitRoot: (String) -> String?) -> Place?
     {
         let path = (path as NSString).standardizingPath
+        // Claude's and Codex's own folders — skills, plans, memory — say what
+        // tool the work uses, not what it is about (Q276 «1»: «папки планов и
+        // скилов не в счёт»), wherever they are.
+        guard !path.split(separator: "/").contains(where: { $0.hasPrefix(".claude") || $0 == ".codex" }) else {
+            return nil
+        }
         let folder = (folder as NSString).standardizingPath
         let home = (home as NSString).standardizingPath
         let inHome = path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil

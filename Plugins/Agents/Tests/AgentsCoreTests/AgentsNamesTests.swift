@@ -231,6 +231,39 @@ struct AgentsNamesTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("chats nobody placed, or Haiku by older rules, are put in a group by what they are about — name, letters and sound kept (Q276)")
+    func placedByWhatItIsAbout() async throws {
+        let (app, home) = try await app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        try await until("idle") { conversation.current.state == .idle }
+        try await turn("Разбираю сборку Warren [name-me]", in: conversation, app)
+        try await until("the name") { conversation.title == "Осмотр папки с заметками" }
+        let key = try #require(conversation.first.nameKey)
+        // Named with its group in the same call.
+        try await until("placed when named") { app.sessionGroups.placed[key]?.group == "warren" }
+        try await until("its letters and sound") { app.names.entries[key]?.code != nil && app.names.entries[key]?.sound != nil }
+        try await until("named") { !app.namingNow.contains(key) }
+        let letters = app.names.entries[key]?.code
+        let sound = app.names.entries[key]?.sound
+
+        // As on the operator's Mac before: Haiku's place by the folder its plans are in.
+        app.sessionGroups.placed[key] = .init(group: "planning-workflow", by: .haiku)
+        app.sessionGroups.groups["planning-workflow"] = .init(name: "Planning-workflow")
+        await app.placeTheUnplaced()
+        #expect(app.sessionGroups.placed[key] == .init(group: "warren", by: .haiku, rules: SessionGroups.haikuRules))
+        #expect(conversation.title == "Осмотр папки с заметками" && conversation.first.titleSource == .model)
+        #expect(app.names.entries[key]?.code == letters && app.names.entries[key]?.sound == sound, "only its group")
+        #expect(SessionGroups.load(home: home).placed[key]?.group == "warren", "kept on disk")
+
+        // The person's place is never Haiku's to change.
+        app.sessionGroups.place(key, in: "planning-workflow", name: "Planning-workflow")
+        await app.placeTheUnplaced()
+        #expect(app.sessionGroups.placed[key] == .init(group: "planning-workflow", by: .person))
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a name that will not do is asked for once more: Claude and Codex")
     func askedAgain() async throws {
         let (app, home) = try await app()

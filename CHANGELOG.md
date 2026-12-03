@@ -19,6 +19,11 @@ for what that promises.
 - A question's «Разрешать всегда» and «Отклонить» are readable on a dark
   panel when the Mac is light: they take the panel's appearance, not the
   system's.
+- Agents (installed separately): chats are grouped by what they are about —
+  Haiku puts each chat nobody placed in a group by its project or area, never
+  by the tool, the skill or the plan folder it uses, and places again, once,
+  the ones it placed by such folders before; a chat's name, letters and sound
+  stay as they are.
 
 ## [0.9.40] — 2026-12-01
 
