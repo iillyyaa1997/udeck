@@ -18,20 +18,18 @@ public enum GridRows {
         return max(nominal * smallest, height)
     }
 
-    /// Whether `window` is drawn down to the bottom of the panel, however tall
-    /// that was dragged: nothing is under it, and by the theme's rows it goes
-    /// most of the way down a panel nobody dragged, `usual` points tall. A
-    /// chat grows with the panel then — its ten rows ended where the eleventh
-    /// began, and a panel dragged lower was empty under them — while a clock
-    /// of three stays one. A card the person made shorter stays so
+    /// Whether `window`, showing a conversation, is drawn down to the bottom of
+    /// the panel, however tall that was dragged: nothing is under it, and it is
+    /// not one of the few rows of a compact card. A chat takes all the room
+    /// there is — its ten rows ended where the eleventh began, and a panel
+    /// dragged lower was empty under them; what else is on a board, a clock, a
+    /// table, has its rows. A card the person made shorter stays so
     /// (`GridWindow.isShort`).
-    public static func reachesBottom(_ window: GridWindow, among windows: [GridWindow],
-                                     nominal: CGFloat, spacing: CGFloat, usual: CGFloat) -> Bool {
-        guard usual > 0, window.isShort != true, !window.place.isAway else { return false }
+    public static func reachesBottom(_ window: GridWindow, among windows: [GridWindow]) -> Bool {
+        guard window.height >= 4, window.isShort != true, !window.place.isAway else { return false }
         let end = window.row + window.height
-        guard !windows.contains(where: {
+        return !windows.contains {
             $0.id != window.id && $0.row >= end && $0.columnRange.overlaps(window.columnRange)
-        }) else { return false }
-        return CGFloat(end) * (nominal + spacing) >= usual * 0.7
+        }
     }
 }

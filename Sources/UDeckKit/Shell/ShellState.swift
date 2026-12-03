@@ -53,11 +53,6 @@ public final class ShellState {
     /// they have a row of their own.
     public internal(set) var band: PanelBand?
 
-    /// How tall the open panel is on this screen until it is dragged: a card
-    /// that goes most of the way down it is drawn down to the panel's bottom
-    /// (`GridRows.reachesBottom`).
-    public internal(set) var usualHeight: CGFloat = 0
-
     /// Whether the panel's top edge is currently the screen's top edge.
     ///
     /// True for the hover states on a notchless screen, false under a real

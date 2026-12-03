@@ -38,6 +38,9 @@ struct DeckWindowView: View {
 
     private var manifest: PluginManifest? { model.displayManifest(withID: window.pluginID) }
     private var presentation: CardPresentation { model.presentation(for: window) }
+    private var showsConversation: Bool {
+        presentation.card?.rows.contains { if case .feed = $0 { true } else { false } } == true
+    }
 
     var body: some View {
         // The window is its cell's size, whatever it holds: laid out over a
@@ -54,6 +57,9 @@ struct DeckWindowView: View {
             .overlay(alignment: .bottomTrailing) { if !isPlaced { resizeGrip } }
             .opacity(isMoving ? 0.85 : 1)
             .onHover { isHovering = $0 }
+            .onChange(of: showsConversation, initial: true) { _, shows in
+                if shows { model.conversations.insert(window.id) }
+            }
             // A click on the card is the card's, never the panel's empty space.
             .contentShape(Rectangle())
             .onTapGesture { shell.onInteract() }

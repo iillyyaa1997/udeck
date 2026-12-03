@@ -137,8 +137,7 @@ struct DeckGridView: View {
 
     /// Whether a window goes down to the panel's bottom, whatever its rows.
     private func reachesBottom(_ window: GridWindow) -> Bool {
-        GridRows.reachesBottom(window, among: windows, nominal: theme.gridRowHeight, spacing: theme.gridSpacing,
-                               usual: shell.usualHeight)
+        model.conversations.contains(window.id) && GridRows.reachesBottom(window, among: windows)
     }
 
     /// How tall a window is drawn: its rows — or down to the panel's bottom,

@@ -43,29 +43,27 @@ struct GridRowsTests {
         #expect(height * 12 + 14 * 11 <= 520.001)
     }
 
-    /// The operator's panel: 14" of a laptop, cozy rows; a panel nobody dragged is some 550 points tall.
     private func reachesBottom(_ window: GridWindow, among windows: [GridWindow]? = nil) -> Bool {
-        GridRows.reachesBottom(window, among: windows ?? [window], nominal: 54, spacing: 14, usual: 550)
+        GridRows.reachesBottom(window, among: windows ?? [window])
     }
 
     private func card(column: Int = 0, row: Int = 0, width: Int = 12, height: Int) -> GridWindow {
         GridWindow(pluginID: PluginIdentifier(rawValue: "sample")!, column: column, row: row, width: width, height: height)
     }
 
-    @Test("a chat grows with the panel: dragged lower, the panel was empty under its ten rows; a clock of three stays one")
+    @Test("a chat grows with the panel: dragged lower, the panel was empty under its ten rows; a compact one stays small")
     func growsWithThePanel() {
         #expect(reachesBottom(card(height: 10)))
+        #expect(reachesBottom(card(height: 4)))
         #expect(!reachesBottom(card(height: 3)))
     }
 
-    @Test("a card with another under it ends at its rows, the lower one goes down to the bottom; beside it nothing changes")
+    @Test("a chat with another card under it ends at its rows; one beside it changes nothing")
     func onlyTheLowest() {
         let upper = card(width: 8, height: 7), under = card(column: 4, row: 7, width: 4, height: 3)
-        let beside = card(column: 8, width: 4, height: 2)
+        let beside = card(column: 8, width: 4, height: 12)
         #expect(!reachesBottom(upper, among: [upper, under]))
-        #expect(reachesBottom(under, among: [upper, under]))
         #expect(reachesBottom(upper, among: [upper, beside]))
-        #expect(!reachesBottom(beside, among: [upper, beside]))
     }
 
     @Test("a card made shorter than the panel stays as short, until it is dragged down to the bottom again; moved, it stays what it was")

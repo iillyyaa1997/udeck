@@ -401,6 +401,10 @@ public final class DeckModel {
     /// beside a widened list — a title line made shorter, not pushed past
     /// the edge.
     public internal(set) var sideLeft: [UUID: Int] = [:]
+    /// The cards that have shown a conversation — a feed — since uDeck started:
+    /// they go down to the panel's bottom (`GridRows.reachesBottom`), and stay
+    /// there while such a card shows a page of its own for a while.
+    public internal(set) var conversations: Set<UUID> = []
     /// The rows each card on the board takes where that is more than its own:
     /// it goes down to the panel's bottom (`cardShows`).
     var shownRows: [UUID: Int] = [:]

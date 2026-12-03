@@ -1228,7 +1228,6 @@ public final class PanelController {
         // inside them.
         shell.topOverhang = geometry.topOverhang
         shell.band = geometry.topBand(for: workspacePhase)
-        shell.usualHeight = geometry.defaultOpenSize.height
         shell.screenHasNotch = geometry.screen.hasNotch
         shell.weldedToTopEdge = plan.weldedToTopEdge
 
