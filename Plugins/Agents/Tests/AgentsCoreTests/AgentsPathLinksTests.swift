@@ -42,6 +42,27 @@ struct AgentsPathLinksTests {
             == "Журнал: [\(absolute)](\(base)notes.md).")
     }
 
+    @Test("the .html files an answer speaks of are its pages: each once, only what exists, none from fenced code or a site")
+    func pages() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let root = URL(fileURLWithPath: folder.standardizedFileURL.path).path
+        for name in ["report.html", "Отчёт за день.htm", "fenced.html"] {
+            try "<title>x</title>".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("folder.html"), withIntermediateDirectories: true)
+        let text = """
+            Готово: report.html, он же `report.html:12`, ещё [за день](Отчёт%20за%20день.htm#top), folder.html, gone.html,
+            notes.md и [сайт](https://example.com/a.html)
+            ```
+            [x](fenced.html)
+            ```
+            """
+        let linked = PathLinks.linkNow(text, folder: folder)
+        #expect(PathLinks.pagesNow(linked, folder: folder) == [root + "/report.html", root + "/Отчёт за день.htm"])
+        #expect(PathLinks.pages("без страниц", folder: folder).isEmpty)
+    }
+
     @Test("a click: the editor at the line, ⌘ Finder, ⌥ Quick Look, a folder in Finder")
     func open() throws {
         let folder = try folder()

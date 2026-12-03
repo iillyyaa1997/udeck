@@ -758,6 +758,11 @@ enum AgentsCard {
             var entry: [String: JSONValue] = ["id": .string(id.uuidString), "role": "assistant", "text": .string(shown),
                                               "streaming": .bool(streaming)]
             if let label { entry["label"] = .string(label) }
+            // The pages it speaks of, as cards under it (the uDeck after 0.9.41).
+            if !streaming, let folder {
+                let pages = PathLinks.pages(shown, folder: folder)
+                if !pages.isEmpty { entry["pages"] = .array(pages.map { .string($0) }) }
+            }
             return .object(entry)
         case .tool(let id, let name, let summary, let result):
             var entry: [String: JSONValue] = ["id": .string("tool-" + id), "role": "tool", "name": .string(name),

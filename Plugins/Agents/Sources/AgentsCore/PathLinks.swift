@@ -11,6 +11,7 @@ import Foundation
 @MainActor
 enum PathLinks {
     private static var made: [String: String] = [:]
+    private static var pagesMade: [String: [String]] = [:]
 
     /// The answer with its paths as `file:` links, `#L<line>` for a line.
     static func link(_ text: String, folder: URL) -> String {
@@ -20,6 +21,39 @@ enum PathLinks {
         if made.count > 400 { made.removeAll() }
         made[key] = linked
         return linked
+    }
+
+    /// The web pages on this Mac an answer speaks of — its links to `.html`
+    /// files that exist, each once — drawn as cards under it (Q270 «1»).
+    /// `linked`: the answer as `link` made it.
+    static func pages(_ linked: String, folder: URL) -> [String] {
+        guard linked.range(of: ".htm", options: .caseInsensitive) != nil else { return [] }
+        let key = folder.path + "\u{1}" + linked
+        if let done = pagesMade[key] { return done }
+        let found = pagesNow(linked, folder: folder)
+        if pagesMade.count > 400 { pagesMade.removeAll() }
+        pagesMade[key] = found
+        return found
+    }
+
+    nonisolated static func pagesNow(_ linked: String, folder: URL) -> [String] {
+        var found: [String] = []
+        var fenced = false
+        for line in linked.components(separatedBy: "\n") {
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") { fenced.toggle() }
+            guard !fenced else { continue }
+            for part in line.components(separatedBy: "](").dropFirst() {
+                let target = String(part.prefix { $0 != ")" && $0 != "#" && $0 != "?" })
+                let url = target.hasPrefix("file:") ? URL(string: target)
+                    : fileURL(target.removingPercentEncoding ?? target, folder: folder).flatMap(URL.init(string:))
+                guard let url, ["html", "htm"].contains(url.pathExtension.lowercased()) else { continue }
+                var isFolder: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), !isFolder.boolValue,
+                      !found.contains(url.path) else { continue }
+                found.append(url.path)
+            }
+        }
+        return found
     }
 
     nonisolated static func linkNow(_ text: String, folder: URL) -> String {
