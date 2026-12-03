@@ -135,6 +135,7 @@ public struct DeckRootView: View {
 
         .environment(\.deckTheme, theme)
         .environment(\.strings, model.strings)
+        .onChange(of: model.panelTab) { shell.onTabShown() }
     }
 
     /// Which of the island's eight situations is on screen.
@@ -181,14 +182,16 @@ public struct DeckRootView: View {
             }
             .overlay(alignment: .top) {
                 if shell.phase == .peek {
+                    // The panel reaches above the menu bar so that it stays
+                    // welded to its island. The content must not: the first
+                    // line of a card in the menu-bar row would be unreadable
+                    // against the wallpaper behind it. Of the open panel, only
+                    // the tabs and its buttons are up there (`PanelBand`).
                     PeekView(theme: theme, summary: summary, model: model, shell: shell)
+                        .padding(.top, shell.topOverhang)
                         .transition(.opacity)
                 }
             }
-        // The panel reaches above the menu bar so that it stays welded to its
-        // island. The content must not: the first line of a card in the
-        // menu-bar row would be unreadable against the wallpaper behind it.
-        .padding(.top, shell.phase == .collapsed ? 0 : shell.topOverhang)
         // Sequenced behind the frame rather than tied to it: the content starts
         // once the panel has visibly begun to move, and leaves faster than it
         // arrives. Which of the two it is, the controller decides — it is the
@@ -257,13 +260,10 @@ public struct DeckRootView: View {
         shell.phase == .open || shell.phase == .fullscreen
     }
 
-    /// The workspace's own size: the open panel's, less the strip it leaves
-    /// under the menu bar; nil before the controller has said, when it takes
-    /// the panel's.
+    /// The workspace's own size, the open panel's; nil before the controller
+    /// has said, when it takes the panel's.
     private var workspaceFrame: CGSize? {
-        guard shell.workspaceSize != .zero else { return nil }
-        return CGSize(width: shell.workspaceSize.width,
-                      height: max(0, shell.workspaceSize.height - shell.topOverhang))
+        shell.workspaceSize == .zero ? nil : shell.workspaceSize
     }
 
     /// Which of the three layouts is showing.

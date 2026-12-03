@@ -80,3 +80,37 @@ public struct PanelSize: Codable, Equatable, Sendable {
 
     public var cgSize: CGSize { CGSize(width: width, height: height) }
 }
+
+/// The open panel's sizes as dragged, each tab's own on each screen (Q280: «каждая вкладка должны иметь свои размеры»).
+///
+/// Kept as 0.9.42 kept them, under a screen's id; that release had one size
+/// for every tab of a screen, and it is what a tab without its own still has —
+/// until one is put back to the screen's own size: then the others are given
+/// it and it goes.
+public enum TabPanelSizes {
+    public static func key(screen: String, tab: String) -> String { screen + "/" + tab }
+
+    /// The size `tab` was given on `screen`; nil is what the screen makes of it.
+    public static func size(in sizes: [String: PanelSize]?, screen: String, tab: String?) -> PanelSize? {
+        tab.flatMap { sizes?[key(screen: screen, tab: $0)] } ?? sizes?[screen]
+    }
+
+    /// `sizes` with `tab`'s on `screen` set — nil: the screen's own again — and
+    /// without those of tabs that are no longer among `tabs`.
+    public static func setting(_ size: PanelSize?, screen: String, tab: String, tabs: [String],
+                               in sizes: [String: PanelSize]?) -> [String: PanelSize]? {
+        var sizes = sizes ?? [:]
+        if size == nil, let everyTabs = sizes.removeValue(forKey: screen) {
+            for other in tabs where sizes[key(screen: screen, tab: other)] == nil {
+                sizes[key(screen: screen, tab: other)] = everyTabs
+            }
+        }
+        sizes[key(screen: screen, tab: tab)] = size
+        let known = Set(tabs + [tab])
+        sizes = sizes.filter { kept in
+            guard let slash = kept.key.lastIndex(of: "/") else { return true }
+            return known.contains(String(kept.key[kept.key.index(after: slash)...]))
+        }
+        return sizes.isEmpty ? nil : sizes
+    }
+}

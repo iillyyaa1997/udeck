@@ -8,50 +8,127 @@ struct WorkspaceView: View {
     var model: DeckModel
     var theme: DeckTheme
 
-
-    /// A field that appears without focus is a field the operator has to click
-    /// a second time, and the second click is easy to mistake for the first not
-    /// having worked.
-    @FocusState private var renameFieldFocused: Bool
     /// **+ Plugin**'s list, open under it.
     @State private var addPluginOpen = false
+    /// How wide the tabs are side by side.
+    @State private var tabsWidth: CGFloat = 0
 
     var body: some View {
-        VStack(spacing: theme.rowSpacing) {
-            tabBar
-            content
+        VStack(spacing: 0) {
+            if let band = shell.band {
+                bandBar(band)
+            } else {
+                Color.clear.frame(height: shell.topOverhang)
+            }
+            VStack(spacing: theme.rowSpacing) {
+                if shell.band == nil { tabBar }
+                content
+            }
+            .padding(.top, shell.band == nil ? theme.panelPadding : theme.rowSpacing)
+            .padding([.horizontal, .bottom], theme.panelPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .overlay(alignment: .topTrailing) { addPluginList }
-        .padding(theme.panelPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // MARK: - Tabs
 
+    /// The tabs beside the notch, on its left, and the panel's buttons at the
+    /// right edge (Q280 «3»). Both keep their place from the middle when a
+    /// tab's own size makes the panel wider or narrower, so that the pointer
+    /// stays on the tab it pressed. On a screen without a notch the tabs are
+    /// in the middle.
+    private func bandBar(_ band: PanelBand) -> some View {
+        let width = shell.workspaceSize.width
+        return HStack(spacing: band.gap > 0 ? band.gap : theme.panelPadding) {
+            if band.gap > 0 {
+                tabsThatFit(in: band.side(of: width, inset: theme.panelPadding))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                tabsThatFit(in: width - 2 * (theme.panelPadding + Self.leastControls)).layoutPriority(1)
+            }
+            controlsThatFit.frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, theme.panelPadding)
+        .padding(.top, band.hidden)
+        .frame(height: band.height)
+    }
+
+    /// What the panel's fewest buttons take, with room around them.
+    private static let leastControls: CGFloat = 100
+    /// What ＋ takes, with the space before it.
+    private static let addTabWidth: CGFloat = 32
+
+    /// The tabs side by side or, more than there is room for, scrolled — the
+    /// one shown in sight, the last one fading out; ＋ always there. One view
+    /// either way: a name being typed keeps its field.
+    private func tabsThatFit(in room: CGFloat) -> some View {
+        let room = max(0, room - Self.addTabWidth)
+        return HStack(spacing: 5) {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) {
+                    tabs.fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
+                }
+                .scrollIndicators(.never)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .frame(width: min(tabsWidth, room))
+                .mask {
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, tabsWidth > room ? .clear : .black], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                }
+                .onAppear { scroll.scrollTo(model.panelTab) }
+                .onChange(of: model.panelTab) { scroll.scrollTo(model.panelTab) }
+            }
+            addTab
+        }
+    }
+
+    private var controlsThatFit: some View {
+        ViewThatFits(in: .horizontal) {
+            controls(.all)
+            controls(.short)
+            controls(.least)
+        }
+    }
+
     private var tabBar: some View {
         HStack(spacing: 5) {
+            tabs
+            addTab
+            Spacer(minLength: 8)
+            controls(.all)
+        }
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 5) {
             ForEach(model.layout.tabs) { tab in
-                tabButton(tab)
+                tabButton(tab).id(tab.id.uuidString)
             }
             // A card shown as a whole tab has a tab of its own, after the board's.
             ForEach(model.layout.windowsAway.filter { $0.place == .tab }) { window in
-                placedTabButton(window)
+                placedTabButton(window).id(window.id.uuidString)
             }
-
-            Button {
-                shell.onInteract()
-                let id = model.addTab(named: "New tab")
-                shell.tabRename = ShellState.TabRename(tabID: id, text: "New tab")
-            } label: {
-                Text("+").font(theme.monoFont).foregroundStyle(theme.dim)
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-            }
-            .buttonStyle(.plain)
-            .help(strings(.tabAdd))
-
-            Spacer(minLength: 8)
-            controls
         }
+    }
+
+    private var addTab: some View {
+        Button {
+            shell.onInteract()
+            let id = model.addTab(named: "New tab")
+            shell.tabRename = ShellState.TabRename(tabID: id, text: "New tab")
+        } label: {
+            Text("+").font(theme.monoFont).foregroundStyle(theme.dim)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
+        .help(strings(.tabAdd))
+        .accessibilityIdentifier("panel.tab.add")
     }
 
     @ViewBuilder
@@ -59,27 +136,21 @@ struct WorkspaceView: View {
         let isSelected = tab.id == model.layout.selectedTabID && model.tabShown == nil
 
         if shell.tabRename?.tabID == tab.id {
-            TextField(strings(.tabName), text: Binding(
+            // Losing the keyboard commits rather than discards. Clicking away
+            // from a half-typed name used to throw it away silently — the only
+            // way to keep it was to notice that Return was required.
+            TabNameField(text: Binding(
                 get: { shell.tabRename?.text ?? tab.name },
                 set: { shell.tabRename = ShellState.TabRename(tabID: tab.id, text: $0) }
-            ))
-                .textFieldStyle(.plain)
-                .font(theme.bodyFont)
-                .foregroundStyle(theme.text)
+            ), font: .systemFont(ofSize: theme.textSize), color: NSColor(theme.text)) {
+                if shell.tabRename?.tabID == tab.id { commitRename(tab.id) }
+            }
                 .frame(width: 110)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 9).fill(theme.recess))
-                .focused($renameFieldFocused)
-                .onAppear { renameFieldFocused = true }
-                // Losing focus commits rather than discards. Clicking away from
-                // a half-typed name used to throw it away silently — the only
-                // way to keep it was to notice that Return was required.
-                .onChange(of: renameFieldFocused) { _, focused in
-                    if !focused, shell.tabRename?.tabID == tab.id { commitRename(tab.id) }
-                }
-                .onSubmit { commitRename(tab.id) }
-                .onExitCommand { shell.tabRename = nil }
+                .accessibilityLabel(strings(.tabName))
         } else {
             Button {
                 shell.onInteract()
@@ -102,6 +173,7 @@ struct WorkspaceView: View {
             }
             .buttonStyle(.plain)
             .help(isSelected ? strings(.tabClickAgainToRename) : strings(.tabShowThis))
+            .accessibilityIdentifier("panel.tab.\(tab.id.uuidString)")
             .contextMenu {
                 Button(strings(.tabRename)) {
                     shell.tabRename = ShellState.TabRename(tabID: tab.id, text: tab.name)
@@ -153,18 +225,25 @@ struct WorkspaceView: View {
     /// The panel's own buttons. Density is not one of them: it is set in
     /// Settings → Look, and a button that only stepped through it was taken
     /// off the panel (the operator, 2026-10-05). Each carries an identifier,
-    /// so the lab reads which are there.
-    private var controls: some View {
+    /// so the lab reads which are there. Beside the notch of a narrow panel
+    /// fewer fit: what a key or the menu bar does too goes first.
+    private enum Controls { case all, short, least }
+
+    private func controls(_ shown: Controls) -> some View {
         HStack(spacing: 5) {
-            addPlugin
-            iconButton("arrow.clockwise", help: strings(.controlRefresh), identifier: "panel.refresh") {
-                model.refreshAll(reason: .manual)
+            addPlugin(short: shown != .all)
+            if shown != .least {
+                iconButton("arrow.clockwise", help: strings(.controlRefresh), identifier: "panel.refresh") {
+                    model.refreshAll(reason: .manual)
+                }
             }
             iconButton("gearshape", help: strings(.controlSettings), identifier: "panel.settings") {
                 shell.onOpenSettings()
             }
-            iconButton("chevron.up", help: strings(.controlSendAway), identifier: "panel.sendAway") {
-                shell.onCollapse()
+            if shown != .least {
+                iconButton("chevron.up", help: strings(.controlSendAway), identifier: "panel.sendAway") {
+                    shell.onCollapse()
+                }
             }
             iconButton(
                 shell.phase == .fullscreen
@@ -207,13 +286,13 @@ struct WorkspaceView: View {
     }
 
     @ViewBuilder
-    private var addPlugin: some View {
+    private func addPlugin(short: Bool) -> some View {
         if model.layout.selectedTab != nil, !usablePlugins.isEmpty {
             Button {
                 shell.onInteract()
                 addPluginOpen.toggle()
             } label: {
-                Text(strings(.controlAddPlugin)).font(theme.chipFont)
+                Text(short ? "+" : strings(.controlAddPlugin)).font(theme.chipFont)
                     .foregroundStyle(addPluginOpen ? theme.text : theme.muted)
                     .padding(.horizontal, 8)
                     .frame(height: 22)
@@ -251,8 +330,8 @@ struct WorkspaceView: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(theme.windowFill))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.line))
             .shadow(radius: 8)
-            .padding(.top, 30)
-            .padding(.trailing, 120)
+            .padding(.top, shell.band?.height ?? shell.topOverhang + theme.panelPadding + 30)
+            .padding(.trailing, theme.panelPadding + 120)
             .onExitCommand { addPluginOpen = false }
         }
     }

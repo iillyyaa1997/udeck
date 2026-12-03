@@ -244,6 +244,7 @@ public final class PanelController {
         shell.onCollapse = { [weak self] in self?.close() }
         shell.onResize = { [weak self] handle, translation, ended in self?.resize(handle, by: translation, ended: ended) }
         shell.onResetSize = { [weak self] in self?.resetOpenSize() }
+        shell.onTabShown = { [weak self] in self?.tabShown() }
         shell.onPeekMeasured = { [weak self] height in
             guard let self, abs(height - peekNeeds) > 1 else { return }
             peekNeeds = height
@@ -558,7 +559,8 @@ public final class PanelController {
     }
 
     private func geometry(for screen: ScreenSnapshot) -> PanelGeometry {
-        let chosen = liveOpenSize?.screen == screen.keptID ? liveOpenSize?.size : settings.openPanelSizes?[screen.keptID]
+        let chosen = liveOpenSize?.screen == screen.keptID ? liveOpenSize?.size
+            : TabPanelSizes.size(in: settings.openPanelSizes, screen: screen.keptID, tab: tab())
         var geometry = PanelGeometry(screen: screen, tuning: settings.gesture, metrics: settings.panel, openSize: chosen)
         geometry.ears = notchEars()
         geometry.peekNeeds = peekNeeds
@@ -570,9 +572,11 @@ public final class PanelController {
     /// How tall what the peek shows is, as it was last measured.
     private var peekNeeds: CGFloat = 0
 
-    /// Told when a size is chosen for a screen by dragging, or nil when a
-    /// double click puts it back: the settings keep it (Q271 «1»).
+    /// Told when a size is chosen for the tab shown on a screen by dragging,
+    /// or nil when a double click puts it back: the settings keep it (Q271 «1»).
     public var onOpenSizeChosen: ((String, PanelSize?) -> Void)?
+    /// The tab shown, whose size the open panel takes (Q280).
+    public var tab: () -> String? = { nil }
 
     /// The size while a handle is dragged, for the screen it is on: the
     /// panel follows it before the settings have it.
@@ -610,6 +614,28 @@ public final class PanelController {
         DeckLog.panel.notice("panel size on \(geometry.screen.id, privacy: .public) back to the screen's")
         onOpenSizeChosen?(geometry.screen.keptID, nil)
         applyPhase(animated: true)
+    }
+
+    /// Another tab is shown while the panel is open: it takes that tab's size,
+    /// its top and its middle where they were. A panel that is away takes it
+    /// when it opens.
+    private func tabShown() {
+        guard state.phase == .open, resizeStart == nil, let geometry else { return }
+        let now = shownFrame
+        let next = geometry.frame(for: .open)
+        guard abs(now.width - next.width) >= 1 || abs(now.height - next.height) >= 1 else { return }
+        // A narrower panel may leave the pointer outside: it stays until the
+        // pointer has been on it again.
+        if !geometry.containsPointer(NSEvent.mouseLocation, in: geometry.keepAliveRegion(for: .open)) {
+            pointerHasBeenOnThePanel = false
+        }
+        applyPhase(animated: true, leaving: now)
+    }
+
+    /// Where the panel is drawn on the screen now, its window being the panel or the stage it moves on.
+    private var shownFrame: CGRect {
+        let rect = shell.panelRect
+        return CGRect(x: panel.frame.minX + rect.minX, y: panel.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
     }
 
     // MARK: - Pointer
@@ -1168,7 +1194,7 @@ public final class PanelController {
         }
     }
 
-    private func applyPhase(animated: Bool) {
+    private func applyPhase(animated: Bool, leaving: CGRect? = nil) {
         guard let geometry else { return }
 
         // Every other screen keeps its own island, so that opening the panel
@@ -1188,12 +1214,14 @@ public final class PanelController {
             currentWindowFrame: panel.frame,
             geometry: geometry,
             metrics: settings.panel,
-            animated: animated
+            animated: animated,
+            leaving: leaving
         )
 
         // Facts about the screen, pushed to the views rather than guessed at
         // inside them.
         shell.topOverhang = geometry.topOverhang
+        shell.band = geometry.topBand(for: workspacePhase)
         shell.screenHasNotch = geometry.screen.hasNotch
         shell.weldedToTopEdge = plan.weldedToTopEdge
 

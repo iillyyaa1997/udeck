@@ -60,13 +60,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PageWindows.shared.panel(isOut: phase.isVisible)
         }
         controller.notchEars = { [weak model] in model?.notchEars ?? 0 }
-        // The open panel's size, dragged on a screen: kept for that screen.
+        // The open panel's size, dragged on a screen: kept for that screen and
+        // the tab shown (Q280).
+        controller.tab = { [weak model] in model?.panelTab }
         controller.onOpenSizeChosen = { [weak model] screen, size in
-            guard let model else { return }
+            guard let model, let tab = model.panelTab else { return }
             var settings = model.settings
-            var sizes = settings.openPanelSizes ?? [:]
-            sizes[screen] = size
-            settings.openPanelSizes = sizes.isEmpty ? nil : sizes
+            settings.openPanelSizes = TabPanelSizes.setting(size, screen: screen, tab: tab, tabs: model.panelTabs,
+                                                            in: settings.openPanelSizes)
             model.update(settings: settings)
         }
         model.onPluginsChanged = { [weak self] in

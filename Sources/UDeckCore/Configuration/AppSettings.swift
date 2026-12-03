@@ -67,8 +67,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// a notch; nil until chosen, which is yes.
     public var islandGlowsWhenWaiting: Bool?
 
-    /// The open panel's size as the person dragged it, by screen (`ScreenSnapshot.keptID`):
-    /// each screen its own, none until dragged there (Q271 «1»).
+    /// The open panel's size as the person dragged it, by screen (`ScreenSnapshot.keptID`)
+    /// and tab: each its own, none until dragged there (Q271 «1», Q280; `TabPanelSizes`).
     public var openPanelSizes: [String: PanelSize]?
 
     /// Default lifetime applied to a card whose producer did not declare a

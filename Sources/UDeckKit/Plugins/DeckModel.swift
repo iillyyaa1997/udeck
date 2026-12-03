@@ -404,6 +404,13 @@ public final class DeckModel {
     /// The window whose card the panel shows as a whole tab now, chosen in
     /// its tab bar (`WindowPlace.tab`); nil while a tab of the board is shown.
     public internal(set) var tabShown: UUID?
+    /// What the panel shows — a tab of the board, or a card shown as a whole
+    /// one: the panel's size for it is kept under this (Q280).
+    public var panelTab: String? { (tabShown ?? layout.selectedTab?.id)?.uuidString }
+    /// All that the panel may show.
+    public var panelTabs: [String] {
+        (layout.tabs.map(\.id) + layout.windowsAway.filter { $0.place == .tab }.map(\.id)).map(\.uuidString)
+    }
     /// The width of one column on the board as it was last drawn: what a
     /// window shown elsewhere is measured in.
     var gridColumnWidth: CGFloat = 150

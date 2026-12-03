@@ -95,15 +95,18 @@ public struct PanelTransition: Equatable, Sendable {
     ///     settled panel between transitions and the stage during one.
     ///   - animated: false for a placement rather than a transition (a screen
     ///     change, a first show), where there is nothing to watch.
+    ///   - leaving: where the panel is on the screen when it changes its size
+    ///     and not its phase — another tab's (Q280). The stage then holds both.
     public static func plan(
         from: PanelPhase,
         to: PanelPhase,
         currentWindowFrame: CGRect,
         geometry: PanelGeometry,
         metrics: PanelMetrics,
-        animated: Bool
+        animated: Bool,
+        leaving: CGRect? = nil
     ) -> PanelTransition {
-        let stage = geometry.windowFrame(for: to)
+        let stage = leaving.map { geometry.windowFrame(for: to).union($0) } ?? geometry.windowFrame(for: to)
         let arriving = to != .collapsed
         let windowIsMoving = currentWindowFrame != stage
 
@@ -129,9 +132,10 @@ public struct PanelTransition: Equatable, Sendable {
             // outgoing phase would have picked for itself — those two are the
             // same for every hover state and are not for fullscreen.
             restatedPanelRect: animated && windowIsMoving
-                ? geometry.panelRect(for: from, inWindow: stage)
+                ? leaving.map { CGRect(x: $0.minX - stage.minX, y: stage.maxY - $0.maxY, width: $0.width, height: $0.height) }
+                    ?? geometry.panelRect(for: from, inWindow: stage)
                 : nil,
-            panelRect: geometry.panelRectInWindow(for: to),
+            panelRect: geometry.panelRect(for: to, inWindow: stage),
             settledWindowFrame: geometry.settledWindowFrame(for: to),
             motion: motion,
             contentMotion: animated

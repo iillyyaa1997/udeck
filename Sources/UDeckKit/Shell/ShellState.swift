@@ -48,6 +48,11 @@ public final class ShellState {
     /// controller hands it over rather than the view working it out.
     public internal(set) var topOverhang: CGFloat = 0
 
+    /// The band above the content, where the tabs and the panel's buttons
+    /// stand beside the notch (Q280 «3»); nil where it is too low for them and
+    /// they have a row of their own.
+    public internal(set) var band: PanelBand?
+
     /// Whether the panel's top edge is currently the screen's top edge.
     ///
     /// True for the hover states on a notchless screen, false under a real
@@ -129,6 +134,8 @@ public final class ShellState {
     public var onResetSize: () -> Void = {}
     /// The size while a handle is dragged, said by the handles; nil otherwise.
     public internal(set) var resizing: CGSize?
+    /// Another tab is shown: the panel takes that tab's own size (Q280).
+    public var onTabShown: () -> Void = {}
 
     public init() {}
 }
