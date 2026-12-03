@@ -486,6 +486,12 @@ public final class PanelController {
         apply(.interacted)
     }
 
+    /// The panel out and held, whatever it was: uDeck was started again by
+    /// somebody who wants to see it, the pointer wherever it is.
+    public func open() {
+        if state.phase == .collapsed { toggleFromKeyboard() } else { apply(.interacted) }
+    }
+
     public func toggleFullscreen() {
         apply(.toggleFullscreen)
     }

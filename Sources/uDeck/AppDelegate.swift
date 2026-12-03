@@ -222,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.discoverPlugins()
         controller.start()
         // Another uDeck started on the same home folder shows this one's panel.
-        OnlyCopy.answer(UDeckPaths.fromEnvironment().root) { [weak controller] in controller?.reveal() }
+        OnlyCopy.answer(UDeckPaths.fromEnvironment().root) { [weak controller] in controller?.open() }
         // The official catalogue is read a few seconds after the panel is
         // ready — on the very first launch too, before anything is pressed —
         // unless it was read in the last day, and once a day after that.
