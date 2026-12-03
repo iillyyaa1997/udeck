@@ -257,7 +257,7 @@ struct CardBodyView: View {
                 .environment(\.feedLinkActions, FeedLinkActions(
                     open: { url, keys in send(.link(url: url.absoluteString, keys: keys)) },
                     put: fieldKey.map { key in
-                        { path in Drafts.shared.texts[key] = FeedLinkMenu.put(path, after: Drafts.shared.texts[key] ?? "") }
+                        { path in Drafts.shared.change(key) { $0.text = FeedLinkMenu.put(path, after: $0.text) } }
                     },
                     openPage: { url in
                         shell.onInteract()
@@ -268,7 +268,7 @@ struct CardBodyView: View {
             AskRowView(ask: ask, theme: theme, send: send)
         case .input(let input):
             InputRowView(input: input, theme: theme, send: send,
-                         draftKey: (windowID?.uuidString ?? "") + "/" + pluginID.rawValue,
+                         plugin: pluginID.rawValue, window: windowID?.uuidString ?? "",
                          openSettings: { [pluginID, shell] group in shell.onOpenPluginSettings(pluginID, group) })
         case .bar(let bar):
             BarRowView(bar: bar, theme: theme, send: send) { rows in
@@ -307,7 +307,7 @@ struct CardBodyView: View {
         let input = card.rows.lazy.compactMap { row -> InputRow? in
             if case .input(let input) = row { input } else { nil }
         }.first
-        return input.map { (windowID?.uuidString ?? "") + "/" + pluginID.rawValue + "/" + $0.id }
+        return input.map { FieldDrafts.key($0, plugin: pluginID.rawValue, window: windowID?.uuidString ?? "") }
     }
 
     /// What the person did on a resident plugin's row, told to the plugin —

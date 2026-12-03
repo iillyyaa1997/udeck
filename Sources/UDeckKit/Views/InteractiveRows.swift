@@ -911,19 +911,20 @@ struct InputRowView: View {
     private var sendFill: Color { look?.accentColor(theme.ink, theme: theme) ?? Color.accentColor }
     private var fieldFill: Color { look?.field?.color(theme.ink) ?? theme.backing }
     let send: (ResidentEvent) -> Void
-    /// Whose field this is — the card's window and the row — for `Drafts`.
-    var draftKey: String = ""
+    /// Whose field this is, for `Drafts`: the card's plugin and its window.
+    var plugin: String = ""
+    var window: String = ""
     /// The plugin's own settings, on a group: a picker's panel's link.
     var openSettings: ((String) -> Void)? = nil
     @Environment(\.strings) private var strings
 
     /// What is typed here, kept outside the view (`Drafts`).
     private var draft: String {
-        get { Drafts.shared.texts[key] ?? "" }
-        nonmutating set { Drafts.shared.texts[key] = newValue.isEmpty ? nil : newValue }
+        get { Drafts.shared[key].text }
+        nonmutating set { Drafts.shared.change(key) { $0.text = newValue } }
     }
 
-    private var key: String { draftKey + "/" + input.id }
+    private var key: String { FieldDrafts.key(input, plugin: plugin, window: window) }
 
     private var draftBinding: Binding<String> {
         Binding(get: { draft }, set: { draft = $0 })
@@ -931,8 +932,8 @@ struct InputRowView: View {
 
     /// The files going with the message, kept outside the view as the text is.
     private var files: [URL] {
-        get { Drafts.shared.files[key] ?? [] }
-        nonmutating set { Drafts.shared.files[key] = newValue.isEmpty ? nil : newValue }
+        get { Drafts.shared[key].files }
+        nonmutating set { Drafts.shared.change(key) { $0.files = newValue } }
     }
 
     private var takesFiles: Bool { input.files == true && input.enabled != false }
@@ -1011,14 +1012,25 @@ struct InputRowView: View {
         }
         .onAppear(perform: applyFill)
         .onChange(of: input.fill) { _, _ in applyFill() }
+        .onChange(of: key) { old, new in
+            // The plugin was updated and says whose the text is: the one's shown.
+            if input.draft != nil, old == FieldDrafts.key(InputRow(id: input.id), plugin: plugin, window: window) {
+                Drafts.shared.move(old, to: new)
+            }
+            // Another conversation's field: nothing of the last one's stays.
+            suggesting.close()
+            history = FieldHistory()
+            justSent = nil
+            applyFill()
+        }
         .onChange(of: input.history) { _, _ in justSent = nil }
     }
 
     /// The plugin's text put into the field (`InputRow.fill`), once per fill:
     /// after what is typed already, on a line of its own.
     private func applyFill() {
-        guard let fill = input.fill, Drafts.shared.filled[key] != fill.id else { return }
-        Drafts.shared.filled[key] = fill.id
+        guard let fill = input.fill, Drafts.shared[key].filled != fill.id else { return }
+        Drafts.shared.change(key) { $0.filled = fill.id }
         let text = fill.text.trimmingCharacters(in: .newlines)
         guard !text.isEmpty else { return }
         draft = draft.isEmpty ? text : draft + "\n" + text
@@ -1108,7 +1120,7 @@ struct InputRowView: View {
         MessageEditor(text: draftBinding, placeholder: input.placeholder ?? "",
                       font: .systemFont(ofSize: theme.textSize), textColor: NSColor(theme.text),
                       placeholderColor: NSColor(theme.muted), enabled: input.enabled != false, maxLines: lines,
-                      identifier: "row.input.\(input.id)", onSubmit: submit,
+                      identifier: "row.input.\(input.id)", owner: key, onSubmit: submit,
                       onEscape: input.stop.map { stop in { send(.press(id: stop)) } },
                       onPasteFiles: pasteFiles,
                       onCaret: suggest == nil ? nil : { text, caret in typed(text, caret: caret) },
@@ -1958,21 +1970,6 @@ struct MenuPanel: View {
         }
         .font(.system(size: 13))
     }
-}
-
-/// What is typed into cards' fields, kept outside the views that show them:
-/// the panel's content goes when the panel collapses, and the text did with
-/// it — an application switched to, the cursor leaving a held panel — so the
-/// panel came back whole with its field empty.
-@MainActor @Observable
-final class Drafts {
-    static let shared = Drafts()
-    var texts: [String: String] = [:]
-    /// The files going with each field's message (`InputRow.files`).
-    var files: [String: [URL]] = [:]
-    /// The fill each field had last (`InputRow.fill`), by its id: not put
-    /// there again.
-    var filled: [String: String] = [:]
 }
 
 /// What a paste brings for a field that takes files: the files copied in the

@@ -20,6 +20,9 @@ struct MessageEditor: NSViewRepresentable {
     var enabled: Bool
     var maxLines: Int
     var identifier: String
+    /// Whose the text is: another's has none of the last one's words, nor
+    /// undoes them.
+    var owner: String = ""
     var onSubmit: () -> Void
     var onEscape: (() -> Void)?
     /// A paste the row takes as files: true when it did.
@@ -78,6 +81,16 @@ struct MessageEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        let last = context.coordinator.parent.owner
+        if last != owner, let view = scroll.documentView as? EditorTextView {
+            // A word an input method composes is the last one's, whose field
+            // it still is until `parent` is set.
+            if view.hasMarkedText() {
+                view.inputContext?.discardMarkedText()
+                view.unmarkText()
+            }
+            context.coordinator.undo = UndoManager()
+        }
         context.coordinator.parent = self
         guard let view = scroll.documentView as? EditorTextView else { return }
         if let handle, handle.view !== view { handle.view = view }
@@ -133,11 +146,15 @@ struct MessageEditor: NSViewRepresentable {
         return CGSize(width: width, height: min(used, line * CGFloat(max(1, maxLines))).rounded(.up))
     }
 
+    @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: MessageEditor
         weak var view: EditorTextView?
+        var undo = UndoManager()
 
         init(_ parent: MessageEditor) { self.parent = parent }
+
+        func undoManager(for view: NSTextView) -> UndoManager? { undo }
 
         func textDidChange(_ notification: Notification) {
             guard let view else { return }
