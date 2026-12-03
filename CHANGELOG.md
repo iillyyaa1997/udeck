@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.43] — 2026-12-03
 
 - **Each tab has a panel size of its own**: drag the open panel to what a tab
   needs and that tab keeps it, on that display; another tab's is as you left
@@ -36,6 +36,8 @@ for what that promises.
 - **A click on the open panel's empty space closes it**, as a click past it
   does: where it has neither a card nor a button, the space between cards
   aside. Settings → Opening has it do nothing instead.
+- On a very busy Mac uDeck's plugins are no longer started again for being slow
+  to answer.
 - A badge's details are readable on a dark panel when the Mac is light.
 - Agents (installed separately): as a chat's context fills, its model may
   write a summary and offer to go on in a new chat. A strip over the field

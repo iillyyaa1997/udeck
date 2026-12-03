@@ -244,10 +244,10 @@ public struct FeedEntry: Codable, Equatable, Sendable {
     /// uDeck's, or in the browser.
     public var pages: [String]?
     /// On the feed's first entry, with or without `before`: earlier ones are
-    /// there to be asked for, nobody knows how many (the release after 0.9.42).
+    /// there to be asked for, nobody knows how many (0.9.43).
     public var more: Bool?
     /// On the feed's last entry: how many newer ones are held back below it —
-    /// the person reads further up (the release after 0.9.42).
+    /// the person reads further up (0.9.43).
     public var after: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
@@ -331,8 +331,8 @@ public struct InputRow: Codable, Equatable, Sendable {
     /// the field, opened by typing a tab's trigger, by the field's «/» button,
     /// by ⌘/ or from the field's menu. Picking one puts its `text` in.
     public var suggest: InputSuggest?
-    /// What was sent from the field before, newest first (the release after
-    /// 0.9.42): ↑ in an empty field brings it back, as a terminal does.
+    /// What was sent from the field before, newest first (0.9.43): ↑ in an
+    /// empty field brings it back, as a terminal does.
     public var history: [String]?
 
     enum CodingKeys: String, CodingKey, CaseIterable {

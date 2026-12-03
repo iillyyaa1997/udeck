@@ -375,7 +375,7 @@ What uDeck writes:
   entry: keep the entries you send starting where they start, adding new ones
   after them without dropping any above, or what is read moves under the
   eyes; `bottom` — back at the newest: send the newest alone again. Told once
-  for each place they reach, and only of the person's scrolling. The next uDeck
+  for each place they reach, and only of the person's scrolling. uDeck 0.9.43
   adds `last`, the last entry drawn, and with it draws a feed whose newer
   entries are held back too (an entry's `after`): `bottom` with a `last` that is
   not your newest asks for what comes after it, and `bottom` without `last`
@@ -601,7 +601,7 @@ knows nothing of what they are for.
   the card until the person sends from the field, and a uDeck that restarts
   meanwhile puts it back. A uDeck before it ignores it — say
   `"minUDeck": "0.9.19"` when the text must not be lost.
-  `history` (the next uDeck) — texts sent from the field before, newest first,
+  `history` (uDeck 0.9.43 and later) — texts sent from the field before, newest first,
   50 at most: ↑ in an empty field brings back the last one, again the one
   before it, ↓ the later ones and at the end the empty field. Give the one
   shown's own when one field serves several conversations.
@@ -789,7 +789,7 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   not be sent whole: give the first entry you send `before` — how many earlier
   ones you hold back (uDeck 0.9.37 and later) — and the feed says so at its
   top and asks for them with the `feed` event when it is scrolled there. With
-  `more: true` there (the next uDeck), earlier ones are to be had though you do
+  `more: true` there (uDeck 0.9.43 and later), earlier ones are to be had though you do
   not know how many; `after` on the last entry you send says how many newer ones
   you hold back while the person reads further up. Past
   its limit of 300 entries uDeck keeps the newest and counts the ones it left

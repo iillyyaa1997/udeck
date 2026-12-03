@@ -144,7 +144,7 @@ struct BarRowTests {
             return
         }
         #expect(kept.history?.count == 50 && kept.history?.first == "0")
-        #expect(ContractFeatures.release(of: .rowField(row: "input", field: "history")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "input", field: "history")) == .released(SemanticVersion(major: 0, minor: 9, patch: 43)))
     }
 
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")

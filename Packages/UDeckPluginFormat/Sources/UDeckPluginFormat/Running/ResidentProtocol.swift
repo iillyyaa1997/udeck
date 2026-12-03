@@ -247,7 +247,7 @@ public enum ResidentEvent: Equatable, Sendable {
     /// entry drawn, says `before` that some come before it: send them — away
     /// from its newest entry — keep what is drawn where it is, adding new
     /// entries after it without dropping any — or back to the newest.
-    /// `last`, the last entry drawn (the release after 0.9.42), says this uDeck
+    /// `last`, the last entry drawn (0.9.43), says this uDeck
     /// draws a feed whose newer entries are held back (`FeedEntry.after`): at
     /// the `bottom` of such a one it asks for what comes after `last`, and
     /// without `last` for the newest.
