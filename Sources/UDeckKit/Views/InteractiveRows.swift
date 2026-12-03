@@ -67,35 +67,18 @@ struct FeedRowView: View {
     /// always, and what was read above was pulled away from under the eyes
     /// (the operator, 11-28: «чат сдвигается постоянно»).
     @State private var following = true
-    /// Where it is scrolled to now, and whether the person is scrolling it
-    /// (macOS 15 and later; before, it follows always and says nothing).
-    @State private var position: ResidentEvent.FeedEdge = .bottom
-    @State private var scrolling = false
-    /// How far the newest entry is below what is shown, and where the person
-    /// has scrolled to: following stops only on a scroll *up* by the person —
-    /// an answer growing under the eyes is no scroll (the operator, 11-30:
-    /// «если вниз опуститься, то автоматически продолжит следить»).
-    @State private var belowEnd: CGFloat = 0
-    @State private var offset: CGFloat = 0
-    /// How tall what it holds is, and the room it is shown in: to tell, and
-    /// to mend, a feed drawn empty with entries to show.
-    @State private var contentHeight: CGFloat = 0
-    @State private var visibleHeight: CGFloat = 0
+    /// Where it is scrolled to, how tall it is and what was last said of it:
+    /// in an object, not as the view's state (`FeedScrollState`).
+    @State private var scroll = FeedScrollState()
+    /// The first entry drawn (`FeedWindow`); none before any was.
+    @State private var start: String?
     /// What the plugin was last told, and the first entry earlier ones were
     /// asked for.
     @State private var told: ResidentEvent.FeedEdge = .bottom
     @State private var asked: String?
-    /// Past the end of what it holds: looked at once each time it gets there.
-    /// And the feed — its first and last entries — last said in the log to
-    /// have grown much shorter at once.
-    @State private var pastSeen = false
-    @State private var shorterSaid: Ends?
     @Environment(\.strings) private var strings
 
-    private struct Ends: Equatable {
-        let first: String?
-        let last: String?
-    }
+    private typealias Ends = FeedScrollState.Ends
 
     var body: some View {
         let items = FeedLayout.items(entries)
@@ -111,18 +94,23 @@ struct FeedRowView: View {
             .onChange(of: entries.last.map { $0.id + String($0.text.count) + String($0.detail?.count ?? 0) }) {
                 if following { proxy.scrollTo("feed-end", anchor: .bottom) }
             }
+            // More shown above what is read: it stays where it was.
+            .onChange(of: start) { old, _ in
+                if following {
+                    proxy.scrollTo("feed-end", anchor: .bottom)
+                } else if let old, let index = FeedWindow.index(of: old, in: items) {
+                    proxy.scrollTo(items[index].id, anchor: .top)
+                }
+            }
             .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id)) { old, new in
                 changed(old: old, new: new, items: items, proxy)
             }
-            .onChange(of: position) { _, now in if scrolling { moved(to: now) } }
-            .onChange(of: scrolling) { _, now in if !now { moved(to: position); lookPastTheEnd(proxy) } }
-            .onChange(of: offset) { old, now in scrolled(from: old, to: now); lookPastTheEnd(proxy) }
-            // Much shorter at once — how a feed gets past its end — said in the
-            // log; past its end after it, looked at as at any time.
-            .onChange(of: contentHeight) { old, now in measured(from: old, to: now); lookPastTheEnd(proxy) }
             // Again once the lazy stack has been laid out: on appearing alone
             // it measured entries not drawn yet and stopped half-way.
-            .onAppear { appeared(proxy) }
+            .onAppear {
+                start = FeedWindow.start(items, now: start, following: following)
+                appeared(proxy)
+            }
     }
 
     /// The entries in their scroll view, as drawn: kept out of `body`, whose
@@ -137,8 +125,13 @@ struct FeedRowView: View {
         // landed half-way, the lazy stack not laid out yet. Only where it
         // starts: a short conversation stays at the top, not pushed down.
         .modifier(StartsAtTheBottom())
-        .modifier(FeedScrollWatch(position: $position, scrolling: $scrolling, belowEnd: $belowEnd, offset: $offset,
-                                  contentHeight: $contentHeight, visibleHeight: $visibleHeight))
+        .modifier(FeedScrollWatch(
+            changed: { changed(to: $0, proxy) },
+            scrolling: { now in
+                guard scroll.scrolling != now else { return }
+                scroll.scrolling = now
+                if !now { moved(to: scroll.geometry.edge); lookPastTheEnd(proxy) }
+            }))
         .background(RoundedRectangle(cornerRadius: 10).fill(underneath))
         // Reading above the newest: a way back down to it, following again.
         .overlay(alignment: .bottomTrailing) {
@@ -153,18 +146,25 @@ struct FeedRowView: View {
     }
 
     private func stack(_ items: [FeedLayout.Item]) -> some View {
-        LazyVStack(alignment: .leading, spacing: 8) {
-            if let first = entries.first, let count = first.before, count > 0 {
-                HStack(spacing: 6) {
-                    if asked == first.id { ProgressView().controlSize(.mini) }
-                    Text(strings(.feedEarlier(count: count)))
+        let first = FeedWindow.first(items, start: start, following: following)
+        let hidden = items[..<first].reduce(entries.first?.before ?? 0) { $0 + $1.entries.count }
+        // Not lazy: `FeedWindow` says why, and what is drawn of it.
+        return VStack(alignment: .leading, spacing: 8) {
+            if hidden > 0 {
+                Button { moved(to: .top) } label: {
+                    HStack(spacing: 6) {
+                        if first == 0, asked == entries.first?.id { ProgressView().controlSize(.mini) }
+                        Text(strings(.feedEarlier(count: hidden)))
+                    }
+                    .font(theme.smallFont)
+                    .foregroundStyle(theme.dim)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
-                .font(theme.smallFont)
-                .foregroundStyle(theme.dim)
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain)
                 .id("feed-start")
             }
-            ForEach(items) { item in
+            ForEach(items[first...]) { item in
                 switch item {
                 case .entry(let entry):
                     FeedEntryView(entry: entry, theme: drawn).id(item.id)
@@ -191,10 +191,21 @@ struct FeedRowView: View {
             following = true
             toTheEnd(proxy)
         } else if let first = old.first, first != new.first, !following,
-                  entries.dropFirst().contains(where: { $0.id == first }),
-                  let item = items.first(where: { $0.entries.contains { $0.id == first } }) {
-            proxy.scrollTo(item.id, anchor: .top)
+                  entries.dropFirst().contains(where: { $0.id == first }) {
+            showEarlier()
         }
+        start = FeedWindow.start(items, now: start, following: following)
+    }
+
+    /// More of the feed drawn above what is (`FeedWindow`); false with all of
+    /// it drawn.
+    @discardableResult
+    private func showEarlier() -> Bool {
+        let items = FeedLayout.items(entries)
+        let first = FeedWindow.first(items, start: start, following: following)
+        guard first > 0 else { return false }
+        start = FeedWindow.earlier(items, than: first)
+        return true
     }
 
     /// The person's own message came last: down to it, and to the answer as
@@ -204,15 +215,38 @@ struct FeedRowView: View {
         new.last != old.last && entries.last?.role == .user
     }
 
-    /// Scrolled by the person: up — following stops; down near the end — it
-    /// follows again.
-    private func scrolled(from old: CGFloat, to now: CGFloat) {
-        guard scrolling else { return }
-        if now < old - 2 {
-            following = false
-        } else if belowEnd <= FeedScrollWatch.follows {
-            following = true
+    /// It is scrolled, or tall, otherwise than it was.
+    private func changed(to now: FeedGeometry, _ proxy: ScrollViewProxy) {
+        let old = scroll.geometry
+        guard old != now else { return }
+        scroll.geometry = now
+        if old.edge != now.edge, scroll.scrolling { moved(to: now.edge) }
+        if old.offset != now.offset { scrolled(from: old.offset, to: now.offset) }
+        // Much shorter at once — how a feed gets past its end — said in the
+        // log; past its end after it, looked at as at any time.
+        if old.contentHeight != now.contentHeight { measured(from: old.contentHeight, to: now.contentHeight) }
+        lookPastTheEnd(proxy)
+        // Less drawn than shows, in a tall card: more of it.
+        if now.contentHeight > 0, now.contentHeight < now.visibleHeight + 40 {
+            DispatchQueue.main.async { showEarlier() }
         }
+    }
+
+    /// Scrolled by the person: up — following stops; down near the end — it
+    /// follows again. An answer growing under the eyes is no scroll (the
+    /// operator, 11-30: «если вниз опуститься, то автоматически продолжит
+    /// следить»).
+    private func scrolled(from old: CGFloat, to now: CGFloat) {
+        guard scroll.scrolling else { return }
+        if now < old - 2 {
+            follow(false)
+        } else if scroll.geometry.belowEnd <= FeedScrollWatch.follows {
+            follow(true)
+        }
+    }
+
+    private func follow(_ now: Bool) {
+        if following != now { following = now }
     }
 
     private func appeared(_ proxy: ScrollViewProxy) {
@@ -225,7 +259,7 @@ struct FeedRowView: View {
     /// seen after a notification (11-30) — started again at its newest entry.
     private func checkDrawn(_ proxy: ScrollViewProxy, _ why: String) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            let empty = !entries.isEmpty && (contentHeight < 4 || isPastTheEnd)
+            let empty = !entries.isEmpty && (scroll.geometry.contentHeight < 4 || isPastTheEnd)
             let line = "\(why): \(measures)"
             if empty {
                 DeckLog.feed.error("feed drawn empty — \(line, privacy: .public); starting it again at its newest entry")
@@ -244,10 +278,10 @@ struct FeedRowView: View {
     /// a black feed, half an hour after Agents was started again; five lab
     /// runs of shorter feeds and plugins started again did not show it.
     private func measured(from old: CGFloat, to now: CGFloat) {
-        guard !scrolling, FeedScroll.grewMuchShorter(from: old, to: now, visibleHeight: visibleHeight) else { return }
+        guard !scroll.scrolling, FeedScroll.grewMuchShorter(from: old, to: now, visibleHeight: scroll.geometry.visibleHeight) else { return }
         let ends = Ends(first: entries.first?.id, last: entries.last?.id)
-        guard shorterSaid != ends else { return }
-        shorterSaid = ends
+        guard scroll.shorterSaid != ends else { return }
+        scroll.shorterSaid = ends
         DeckLog.feed.notice("feed grew shorter from \(Int(old)) pt: \(measures, privacy: .public)")
     }
 
@@ -258,14 +292,14 @@ struct FeedRowView: View {
     /// is — nothing pulled away from under the eyes (the operator, 11-28).
     private func lookPastTheEnd(_ proxy: ScrollViewProxy) {
         guard isPastTheEnd else {
-            if pastSeen { pastSeen = false }
+            scroll.pastSeen = false
             return
         }
-        guard !scrolling, !pastSeen else { return }
-        pastSeen = true
+        guard !scroll.scrolling, !scroll.pastSeen else { return }
+        scroll.pastSeen = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            guard isPastTheEnd, !scrolling else {
-                pastSeen = false
+            guard isPastTheEnd, !scroll.scrolling else {
+                scroll.pastSeen = false
                 return
             }
             guard following else {
@@ -281,13 +315,14 @@ struct FeedRowView: View {
     }
 
     private var isPastTheEnd: Bool {
-        FeedScroll.isPastTheEnd(offset: offset, contentHeight: contentHeight, visibleHeight: visibleHeight)
+        FeedScroll.isPastTheEnd(offset: scroll.geometry.offset, contentHeight: scroll.geometry.contentHeight,
+                                visibleHeight: scroll.geometry.visibleHeight)
     }
 
     /// What it shows, for the log.
     private var measures: String {
-        FeedScroll.measures(entries: entries.count, contentHeight: contentHeight, offset: offset,
-                            visibleHeight: visibleHeight, following: following)
+        FeedScroll.measures(entries: entries.count, contentHeight: scroll.geometry.contentHeight, offset: scroll.geometry.offset,
+                            visibleHeight: scroll.geometry.visibleHeight, following: following)
     }
 
     /// Another feed: from its newest entry, following it.
@@ -295,7 +330,8 @@ struct FeedRowView: View {
         checkDrawn(proxy, "another feed")
         generation += 1
         following = true
-        position = .bottom
+        start = nil
+        scroll.geometry.edge = .bottom
         if told != .bottom { told = .bottom }
         asked = nil
         toTheEnd(proxy)
@@ -313,7 +349,9 @@ struct FeedRowView: View {
     private func moved(to now: ResidentEvent.FeedEdge) {
         // Left at the bottom, or near it: following again. An answer that
         // grew while the person scrolled down does not count against it.
-        if now == .bottom || belowEnd <= FeedScrollWatch.follows { following = true }
+        if now == .bottom || scroll.geometry.belowEnd <= FeedScrollWatch.follows { follow(true) }
+        // The rest of what the plugin sent first, then what it holds back.
+        if now == .top, showEarlier() { return }
         if now == .top, let first = entries.first, (first.before ?? 0) > 0, asked != first.id {
             asked = first.id
             told = .top
@@ -326,15 +364,42 @@ struct FeedRowView: View {
     }
 }
 
-/// Where a feed is scrolled to, and whether the person is scrolling it
+/// Where a feed is scrolled to and how tall it is, in whole points.
+struct FeedGeometry: Equatable {
+    var edge: ResidentEvent.FeedEdge = .bottom
+    /// How far the newest entry is below what is shown.
+    var belowEnd: CGFloat = 0
+    var offset: CGFloat = 0
+    /// How tall what it holds is, and the room it is shown in: to tell, and
+    /// to mend, a feed drawn empty with entries to show.
+    var contentHeight: CGFloat = 0
+    var visibleHeight: CGFloat = 0
+}
+
+/// What a feed knows of its scrolling (macOS 15 and later; before, it
+/// follows always and says nothing). An object, not the view's state: what is
+/// measured redraws nothing.
+@MainActor final class FeedScrollState {
+    struct Ends: Equatable {
+        let first: String?
+        let last: String?
+    }
+
+    var geometry = FeedGeometry()
+    /// The person is scrolling it.
+    var scrolling = false
+    /// Past the end of what it holds: looked at once each time it gets there.
+    var pastSeen = false
+    /// The feed — its first and last entries — last said in the log to have
+    /// grown much shorter at once.
+    var shorterSaid: Ends?
+}
+
+/// Tells where a feed is scrolled to, and whether the person is scrolling it
 /// (macOS 15 and later).
 private struct FeedScrollWatch: ViewModifier {
-    @Binding var position: ResidentEvent.FeedEdge
-    @Binding var scrolling: Bool
-    @Binding var belowEnd: CGFloat
-    @Binding var offset: CGFloat
-    @Binding var contentHeight: CGFloat
-    @Binding var visibleHeight: CGFloat
+    let changed: (FeedGeometry) -> Void
+    let scrolling: (Bool) -> Void
     /// How near an edge counts as at it.
     static let near: CGFloat = 24
     /// How near the end the person may stop and still have it follow.
@@ -343,32 +408,17 @@ private struct FeedScrollWatch: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15, *) {
             content
-                .onScrollGeometryChange(for: ResidentEvent.FeedEdge.self) { geometry in
+                .onScrollGeometryChange(for: FeedGeometry.self) { geometry in
                     let visible = geometry.visibleRect
-                    if geometry.contentSize.height - visible.maxY <= Self.near { return .bottom }
-                    if visible.minY <= Self.near { return .top }
-                    return .middle
+                    let below = geometry.contentSize.height - visible.maxY
+                    return FeedGeometry(edge: below <= Self.near ? .bottom : visible.minY <= Self.near ? .top : .middle,
+                                        belowEnd: max(0, below).rounded(), offset: geometry.contentOffset.y.rounded(),
+                                        contentHeight: geometry.contentSize.height.rounded(), visibleHeight: visible.height.rounded())
                 } action: { _, now in
-                    position = now
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    max(0, geometry.contentSize.height - geometry.visibleRect.maxY)
-                } action: { _, now in
-                    belowEnd = now
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y
-                } action: { _, now in
-                    offset = now
-                }
-                .onScrollGeometryChange(for: CGSize.self) { geometry in
-                    CGSize(width: geometry.visibleRect.height, height: geometry.contentSize.height)
-                } action: { _, now in
-                    visibleHeight = now.width
-                    contentHeight = now.height
+                    changed(now)
                 }
                 .onScrollPhaseChange { _, phase in
-                    scrolling = phase == .interacting || phase == .decelerating || phase == .tracking
+                    scrolling(phase == .interacting || phase == .decelerating || phase == .tracking)
                 }
         } else {
             content
