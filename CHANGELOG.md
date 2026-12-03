@@ -41,6 +41,10 @@ for what that promises.
   stay as they are. An update of Agents no longer starts chats again when
   their account's own folder is signed out and another carries them: they go
   on, their background tasks with them.
+- Agents (installed separately): the work is said in one place — the dot by a
+  chat's name is blue while it works, orange while it waits for you and green
+  when it is done, and the line above the field says what it does and for how
+  long, once. A chat paused at a limit says there when it goes on.
 
 ## [0.9.40] — 2026-12-01
 
