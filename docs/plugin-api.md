@@ -762,7 +762,11 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   the text alone. An `assistant` entry's `pages` (the next uDeck) — absolute
   paths of `.html` files, six at most — are drawn under it as cards: the page's
   picture, title and path, made from the file with nothing fetched; a click
-  opens it in a window of uDeck's. An `assistant` entry's text is
+  opens it in a window of uDeck's. There the page has its scripts and the
+  network, as in a browser, and reads its own folder only: nothing hidden in
+  it, and as scripts and styles `.js`, `.mjs` and `.css` files alone. What is
+  left open, knowingly: a key written in such a `.js` beside the page can be
+  read by it and sent. An `assistant` entry's text is
   markdown: paragraphs, `-` and `1.` lists, `#` headings, fenced code, and
   inline emphasis, code and links. uDeck 0.9.27 and later draw more of it:
   lists nested by their indent, heading levels, fenced code with its language

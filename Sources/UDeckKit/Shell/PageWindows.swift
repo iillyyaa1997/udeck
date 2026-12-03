@@ -57,22 +57,44 @@ public final class PageWindows: NSObject, NSWindowDelegate {
         }
         window.level = level
         pages.append((window, page))
+        inTheDock = true
         DockPresence.hold(Self.dockHolder)
         window.orderFrontRegardless()
     }
 
     private static var abovePanel: NSWindow.Level { NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1) }
 
-    /// The panel went away: the pages opened over it are ordinary windows.
-    public func panelClosed() {
+    private var panelIsOut = false
+    private var inTheDock = false
+
+    /// The panel came out or went away: the pages opened over it are ordinary
+    /// windows then.
+    public func panel(isOut: Bool) {
+        panelIsOut = isOut
+        guard !isOut else { return }
         for (window, _) in pages where window.level != .normal { window.level = .normal }
+        letTheDockGo()
+    }
+
+    /// With no page open, uDeck is in the Dock for them no more.
+    private func letTheDockGo() {
+        guard pages.isEmpty, inTheDock else { return }
+        inTheDock = false
+        DockPresence.release(Self.dockHolder)
     }
 
     public func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
         pages.first { $0.window === closing }?.page.stop()
         pages.removeAll { $0.window === closing }
-        if pages.isEmpty { DockPresence.release(Self.dockHolder) }
+        // Out of the Dock uDeck gives way to another application, and the panel
+        // goes with it: while it is out uDeck stays, and the panel has the
+        // keyboard again.
+        guard !panelIsOut else {
+            NSApp.windows.first { $0 is DeckPanel }?.makeKey()
+            return
+        }
+        letTheDockGo()
     }
 
     /// In the browser, whatever opens `.html` files otherwise — an editor.
@@ -97,20 +119,41 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     @ObservationIgnored private var watch: Timer?
     @ObservationIgnored private var titleWatch: NSKeyValueObservation?
     @ObservationIgnored private var seen: Date?
+    /// The folder it reads its pictures, scripts and styles from.
+    @ObservationIgnored private var reads: URL?
+    @ObservationIgnored private var stopped = false
 
     init(url: URL) {
         self.url = url
         super.init()
         view.navigationDelegate = self
         view.uiDelegate = self
+        view.configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         view.setAccessibilityIdentifier("page.web")
         titleWatch = view.observe(\.title) { [weak self] view, _ in
             MainActor.assumeIsolated { self?.title = view.title ?? "" }
         }
-        load()
-        guard url.isFileURL else { return }
-        // Looked at rather than watched: an editor saves by putting another
-        // file in its place, which ends a watch on the old one.
+        guard url.isFileURL else {
+            load()
+            return
+        }
+        Task {
+            // Its folder is read only once what it may not load there is told
+            // (`LocalPage.rules`); failing that, the page alone.
+            let folder = url.deletingLastPathComponent()
+            if let rules = await LocalPages.rules("page", LocalPage.rules(folder: folder)) {
+                view.configuration.userContentController.add(rules)
+                reads = folder
+            }
+            guard !stopped else { return }
+            load()
+            keepUp()
+        }
+    }
+
+    /// Looked at rather than watched: an editor saves by putting another file
+    /// in its place, which ends a watch on the old one.
+    private func keepUp() {
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.look() }
         }
@@ -121,7 +164,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     func load() {
         seen = LocalPages.modified(url)
         if url.isFileURL {
-            view.loadFileURL(url, allowingReadAccessTo: LocalPages.readable(url))
+            view.loadFileURL(url, allowingReadAccessTo: reads ?? url)
         } else {
             view.load(URLRequest(url: url))
         }
@@ -138,6 +181,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func stop() {
+        stopped = true
         watch?.invalidate()
         watch = nil
         view.stopLoading()

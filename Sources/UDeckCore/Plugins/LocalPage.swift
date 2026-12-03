@@ -15,19 +15,26 @@ public enum LocalPage {
         return shown + " · " + format.localizedString(for: min(modified, now.addingTimeInterval(-1)), relativeTo: now)
     }
 
-    /// The folder a page may read from: its own, or as far above it as its
-    /// own links go (`../style.css`) — never the home folder or above it.
-    public static func readable(from path: String, html: String, home: String) -> String {
-        var folder = (path as NSString).deletingLastPathComponent
-        var up = 0
-        while up < 8, html.contains("=\"" + String(repeating: "../", count: up + 1))
-            || html.contains("='" + String(repeating: "../", count: up + 1)) { up += 1 }
-        for _ in 0..<up {
-            let above = (folder as NSString).deletingLastPathComponent
-            guard above.hasPrefix(home + "/") else { break }
-            folder = above
+    /// What a page in its live window may not load from its own folder — the
+    /// only one it reads: a content rule list. The page has scripts and the
+    /// network, and a model wrote it, maybe with somebody else's words in it.
+    /// WebKit gives it no file's text, but runs any file as a script and
+    /// applies it as a style, and `token = "…"` of a `.toml` or an `.env` is a
+    /// script that works (lab 47082165642: both came out of such a page). So
+    /// scripts and styles are `.js`, `.mjs` and `.css` files, and nothing hidden
+    /// is loaded at all.
+    public static func rules(folder: URL) -> String {
+        func rule(_ filter: String, _ action: String, types: String = "") -> String {
+            let escaped = filter.replacingOccurrences(of: "\\", with: "\\\\")
+            return #"{"trigger":{"url-filter":"\#(escaped)"\#(types)},"action":{"type":"\#(action)"}}"#
         }
-        return folder
+        // The folder's own path may have hidden parts; what is in it may not.
+        let inside = "^" + folder.absoluteString.map { $0.isLetter || $0.isNumber || "/:%_-".contains($0) ? String($0) : "\\" + String($0) }
+            .joined()
+        let web = ["js", "mjs", "css"].flatMap { ["^file:[^?#]*\\.\($0)$", "^file:[^?#]*\\.\($0)[?#]"] }
+        let hidden = ["\\.", "%2e"].flatMap { [inside + $0, inside + ".*/" + $0] }
+        return "[" + ([rule("^file:", "block", types: #","resource-type":["script","style-sheet"]"#)]
+            + web.map { rule($0, "ignore-previous-rules") } + hidden.map { rule($0, "block") }).joined(separator: ",") + "]"
     }
 
     /// Where a page's window opens on `screen`, beside what it was opened

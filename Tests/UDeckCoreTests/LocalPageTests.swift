@@ -20,13 +20,37 @@ struct LocalPageTests {
         #expect(LocalPage.line(path: "/Users/meow/a.html", home: "/Users/me", modified: nil, now: now, language: .english) == "/Users/meow/a.html")
     }
 
-    @Test("what it reads: its own folder, above it as far as its links go, never the home folder")
-    func readable() {
-        func readable(_ html: String) -> String { LocalPage.readable(from: "/Users/me/a/b/c.html", html: html, home: "/Users/me") }
-        #expect(readable("<img src=\"x.png\">") == "/Users/me/a/b")
-        #expect(readable("<link href=\"../x.css\">") == "/Users/me/a")
-        #expect(readable("<link href='../../../x.css'>") == "/Users/me/a")
-        #expect(LocalPage.readable(from: "/tmp/p/c.html", html: "<img src=\"../x.png\">", home: "/Users/me") == "/tmp/p")
+    @Test("what it may not load of its own folder: anything hidden, a script or a style that is no such file")
+    func rules() throws {
+        struct Rule: Decodable {
+            struct Trigger: Decodable {
+                let filter: String
+                let types: [String]?
+                enum CodingKeys: String, CodingKey { case filter = "url-filter", types = "resource-type" }
+            }
+            struct Action: Decodable { let type: String }
+            let trigger: Trigger
+            let action: Action
+        }
+        let folder = URL(fileURLWithPath: "/Users/me/.claude/my plans (1)", isDirectory: true)
+        let rules = try JSONDecoder().decode([Rule].self, from: Data(LocalPage.rules(folder: folder).utf8))
+        /// As WebKit reads them: the last that matches counts.
+        func loads(_ name: String, as type: String) -> Bool {
+            let url = folder.absoluteString + name
+            var blocked = false
+            for rule in rules where rule.trigger.types?.contains(type) ?? true {
+                guard url.range(of: rule.trigger.filter, options: [.regularExpression, .caseInsensitive]) != nil else { continue }
+                blocked = rule.action.type == "block"
+            }
+            return !blocked
+        }
+        #expect(loads("report.html", as: "document"), "the page itself, in a hidden folder of its own")
+        #expect(loads("chart.js", as: "script") && loads("lib/chart.mjs?v=2", as: "script") && loads("look.css", as: "style-sheet"))
+        #expect(loads("picture.png", as: "image"))
+        for name in ["keys.toml", ".env", "keys.toml?x.js", "keys.toml#x.js", ".secrets/keys.js", "lib/.secrets/keys.js", "%2Esecrets/keys.js"] {
+            #expect(!loads(name, as: "script"), "\(name)")
+        }
+        #expect(!loads("notes.txt", as: "style-sheet") && !loads(".secrets/photo.png", as: "image"))
     }
 
     @Test("its window: right of the panel, left of it, or over it with no room on either side — all on the screen")

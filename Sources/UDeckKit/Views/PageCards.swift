@@ -144,12 +144,6 @@ final class LocalPages {
         return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    /// The folder the page may read its pictures and styles from.
-    static func readable(_ url: URL) -> URL {
-        let html = (try? Data(contentsOf: url, options: .mappedIfSafe)).map { String(decoding: $0.prefix(400_000), as: UTF8.self) } ?? ""
-        return URL(fileURLWithPath: LocalPage.readable(from: url.path, html: html, home: NSHomeDirectory()), isDirectory: true)
-    }
-
     func picture(of url: URL) async -> Picture {
         let key = url.path + "|" + String(Self.modified(url)?.timeIntervalSince1970 ?? 0)
         if let done = made[key] { return done }
@@ -180,19 +174,26 @@ final class LocalPages {
         return Picture(title: view.title ?? "", image: image)
     }
 
-    private static var rules: WKContentRuleList?
-
     /// Every load but a file's, blocked.
     private static func offline() async -> WKContentRuleList? {
-        if let rules { return rules }
         let blocks = ["^https?://", "^wss?://", "^ftp://"].map { #"{"trigger":{"url-filter":"\#($0)"},"action":{"type":"block"}}"# }
+        return await rules("offline", "[" + blocks.joined(separator: ",") + "]")
+    }
+
+    private static var compiled: [String: (text: String, list: WKContentRuleList)] = [:]
+
+    /// `text` as WebKit's own rules, kept.
+    static func rules(_ name: String, _ text: String) async -> WKContentRuleList? {
+        if let known = compiled[name], known.text == text { return known.list }
         do {
-            rules = try await WKContentRuleListStore.default()
-                .compileContentRuleList(forIdentifier: "offline", encodedContentRuleList: "[" + blocks.joined(separator: ",") + "]")
+            guard let list = try await WKContentRuleListStore.default()
+                .compileContentRuleList(forIdentifier: name, encodedContentRuleList: text) else { return nil }
+            compiled[name] = (text, list)
+            return list
         } catch {
-            DeckLog.panel.error("pages: no rules to draw them offline with: \(error.localizedDescription, privacy: .public)")
+            DeckLog.panel.error("pages: the rules «\(name, privacy: .public)» do not compile: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
-        return rules
     }
 }
 
@@ -205,7 +206,7 @@ private final class PageLoad: NSObject, WKNavigationDelegate {
         view.navigationDelegate = self
         await withCheckedContinuation { continuation in
             waiting = continuation
-            view.loadFileURL(url, allowingReadAccessTo: LocalPages.readable(url))
+            view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.arrived() }
         }
     }

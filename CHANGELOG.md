@@ -23,7 +23,8 @@ for what that promises.
   speaks of is drawn under it — its picture, title, path and when it changed,
   made from the file with nothing fetched. A click opens it in a window of
   uDeck's beside the panel, drawn again as the file changes; ⌘ and «In the
-  Browser» open the browser. A site opens in such a window from its link's
+  Browser» open the browser. The page reads its own folder only, and there
+  nothing hidden. A site opens in such a window from its link's
   menu. For plugins: a feed entry's `pages`.
 - **The field's first line is whole again**: since 0.9.40 a message field
   whose text fits it showed only the bottom of its first line, seemed not

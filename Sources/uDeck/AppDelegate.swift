@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         controller.onPhaseChange = { [weak model] phase in
             model?.panelIsVisible = phase.isVisible
-            if !phase.isVisible { PageWindows.shared.panelClosed() }
+            PageWindows.shared.panel(isOut: phase.isVisible)
         }
         // The open panel's size, dragged on a screen: kept for that screen.
         controller.onOpenSizeChosen = { [weak model] screen, size in
