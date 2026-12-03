@@ -597,9 +597,10 @@ knows nothing of what they are for.
   `fill` (uDeck 0.9.19 and later) — `{ "id": "unsent-1", "text": "…" }` — puts
   text into the field once: after what is typed there already, on a line of
   its own, for the person to edit and send. A fill the field has had is not
-  put there again, so a new fill takes a new `id`; keep it on the card until the
-  person sends from the field: a uDeck up to 0.9.44 that restarts meanwhile puts
-  it back, and one after it has the text still. A uDeck before it ignores it — say
+  put there again, so a new fill takes a new `id` — after a restart too; keep it on
+  the card until the person sends from the field: a uDeck up to 0.9.44 that
+  restarts meanwhile puts it back, and one after it has the text still. A uDeck
+  before it ignores it — say
   `"minUDeck": "0.9.19"` when the text must not be lost.
   `history` (uDeck 0.9.43 and later) — texts sent from the field before, newest first,
   50 at most: ↑ in an empty field brings back the last one, again the one
