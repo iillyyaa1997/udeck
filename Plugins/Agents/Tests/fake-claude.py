@@ -621,6 +621,10 @@ def play(text, pictures):
             "и меню по правому клику должно найти её там же, где её нарисовала лента, — после переносов, "
             "которые лента делает сама по ширине карточки, вот она: notes.md:2 — и дальше текст ещё идёт.")
         return take_waiting()
+    if "[page]" in text:
+        # A page in the project: a card under the answer (Q270 «1»).
+        say("Готово, отчёт — в `report.html`:")
+        return take_waiting()
     if "[touch " in text:
         # Files changed (11-29, session groups): «[touch /a/b.swift /c/d.md]» — an Edit of each.
         for index, path in enumerate(text.split("[touch ", 1)[1].split("]", 1)[0].split()):

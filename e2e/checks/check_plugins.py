@@ -8491,6 +8491,76 @@ def check_agents_field_after_send(machine, check_dir, lab):
 
 
 
+# Says each connection made to it, and answers none of what it is asked for.
+PAGE_LISTENER = """
+import http.server, pathlib
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        with open(pathlib.Path.home() / "page-asked.txt", "a") as f: f.write(self.path + "\\n")
+        self.send_error(404)
+class S(http.server.ThreadingHTTPServer):
+    def get_request(self):
+        with open(pathlib.Path.home() / "page-asked.txt", "a") as f: f.write("connected\\n")
+        return super().get_request()
+S(("127.0.0.1", 8799), H).serve_forever()
+"""
+
+PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>%(title)s</title>
+<link rel="preconnect" href="http://127.0.0.1:8799"><link rel="stylesheet" href="http://127.0.0.1:8799/far.css">
+<style>body{font:20px system-ui;margin:0;color:#1c2a44;background:#f4f6f9}header{background:#1c2a44;height:60px}main{padding:30px}
+.r{display:flex;gap:20px}.r div{flex:1;padding:24px;border-radius:10px;background:#d8e4ff;font-size:28px}</style></head>
+<body><header></header><main><h1>%(title)s</h1><p>2 декабря · 7 изменений</p><div class="r"><div>4 нового</div>
+<div style="background:#ffe0c2">2 исправлено</div><div style="background:#d6f0dc">995 тестов</div></div>
+<img src="http://127.0.0.1:8799/far.png"></main></body></html>"""
+
+
+def check_agents_page(machine, check_dir, lab):
+    """An answer that speaks of an `.html` file: its card under the answer, made with nothing asked of the network; «Open» — the page live in a window of uDeck's, drawn again when the file changes (Q270 «1»)."""
+    _look(machine, check_dir, lab, "page 0 first answer", True, {})
+    report = "~/Workspace/udeck/report.html"
+
+    def write(title):
+        page = base64.b64encode((PAGE % {"title": title}).encode()).decode()
+        machine.ssh.run(f"printf %s {page} | base64 -D > {report}.new && mv {report}.new {report}", f"writing the page «{title}»")
+
+    def asked():
+        return machine.ssh.run("cat ~/page-asked.txt", "what the page asked the network for").stdout.split()
+
+    listener = base64.b64encode(PAGE_LISTENER.encode()).decode()
+    machine.ssh.run(f": > ~/page-asked.txt; printf %s {listener} | base64 -D > ~/page-listener.py;"
+                    " nohup python3 ~/page-listener.py >/dev/null 2>&1 </dev/null &", "a server for the page to ask")
+    write("Отчёт о релизе 0.9.41")
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "[page] make a report", "asking for a page")
+    ui.press_return(machine, "sending it")
+    machine.sleep(10)
+    machine.screenshot(check_dir, "page 1 the card")
+    found = ui.walk(machine, "the card", ui.PANEL)
+    card = [w for w in found if ".page.0" in w.identifier]
+    expect(bool(card), "no card under the answer for report.html")
+    texts = [w.title or w.value or w.description for w in found]
+    expect(any("Отчёт о релизе 0.9.41" in text for text in texts), f"the card does not say the page's title: {texts[-30:]}")
+    expect(asked() == [], f"the card's picture asked the network: {asked()}")
+    button = next(w for w in card if w.identifier.endswith(".open"))
+    machine.click(*_middle(button.frame), "«Открыть»")
+    machine.sleep(4)
+    machine.screenshot(check_dir, "page 2 its window")
+    ui.wait_for(machine, "page.title", "the page's window", "report.html", seconds=10)
+    # The same page in a window asks, as in a browser: the server hears.
+    expect("/far.png" in asked(), f"the server heard nothing from the page's window: {asked()}")
+    write("Отчёт о релизе 0.9.42")
+    machine.sleep(3)
+    machine.screenshot(check_dir, "page 3 after the file changed")
+    texts = ui.static_texts(machine, "the window after the file changed", "report.html")
+    expect(any("0.9.42" in text for text in texts), f"the window is not drawn again when its file changes: {texts}")
+    expect(bool(ui.walk(machine, "the panel beside it", ui.PANEL)), "the panel is gone once the page opened")
+    close = ui.wait_for(machine, "page.close", "✕", "report.html", seconds=5)
+    machine.click(*close.middle, "✕")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "page 4 closed")
+
+
 def _handle_frame(machine, name, step):
     found = ui.walk(machine, step, ui.PANEL)
     handle = next((w for w in found if w.identifier == f"panel.resize.{name}" and w.frame), None)
