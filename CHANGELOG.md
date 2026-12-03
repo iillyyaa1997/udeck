@@ -8,6 +8,24 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **The notch says who waits for you**: its ears show the two letters of the
+  chat that has waited longest, and how many wait. Point at the notch, or at
+  an ear, for its question with the buttons — the peek is now tall enough for
+  them.
+- **↑ in an empty field brings back what you sent**, ↑ again the one before,
+  ↓ forward to the empty field — each chat its own. In a text of several
+  lines the arrows move the caret. For plugins: an input's `history`.
+- **A click on the open panel's empty space closes it**, as a click past it
+  does: where it has neither a card nor a button, the space between cards
+  aside. Settings → Opening has it do nothing instead.
+- A badge's details are readable on a dark panel when the Mac is light.
+- Agents (installed separately): as a chat's context fills, its model may
+  write a summary and offer to go on in a new chat. A strip over the field
+  says so, with the summary to read first; you decide. From 60% of the
+  context and once in ten turns, unless set otherwise.
+
 ## [0.9.42] — 2026-12-03
 
 - **The open panel's size is yours**: with the pointer on it, a strip shows at
