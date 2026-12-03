@@ -10,10 +10,12 @@ import UDeckPluginFormatFixtures
 @Suite("Running a producer")
 struct ProcessRunnerTests {
     /// A plugin of the test's own, in `temp/plugins/<id>`: `script` is all it runs.
-    static func plugin(_ temp: TemporaryDirectory, _ id: String, script: String) -> URL {
+    /// `timeout`: 2 seconds where the test is of it, longer where a busy Mac
+    /// starting the script late would be taken for one.
+    static func plugin(_ temp: TemporaryDirectory, _ id: String, script: String, timeout: Int = 2) -> URL {
         temp.writePlugin(folder: id, manifest: """
             { "id": "\(id)", "name": "\(id)", "version": "1.0.0", "api": 1, "kind": "poll",
-              "run": ["./run.sh"], "interval": 5, "timeout": 2 }
+              "run": ["./run.sh"], "interval": \(max(5, timeout * 2)), "timeout": \(timeout) }
             """, script: (name: "run.sh", body: "#!/bin/sh\n" + script + "\n", executable: true))
     }
 
@@ -47,7 +49,7 @@ struct ProcessRunnerTests {
         runner.standardErrorTail = 1000
         // One write of 1,500 bytes of each, so that however soon the producer
         // is stopped, every byte was sent.
-        let flood = Self.plugin(temp, "flood", script: #"printf '{"rows": []}'; /usr/bin/perl -e 'syswrite(STDERR, "a" x 500 . "e" x 1000) == 1500 or exit 1'"#)
+        let flood = Self.plugin(temp, "flood", script: #"printf '{"rows": []}'; /usr/bin/perl -e 'syswrite(STDERR, "a" x 500 . "e" x 1000) == 1500 or exit 1'"#, timeout: 60)
         let flooded = try await PluginTrial.run(flood, options: PluginTrial.Options(environment: [:], runner: runner))
         #expect(flooded.result.termination == .exited(code: 0), "standard error is no output the limit stops a run for")
         #expect(flooded.result.standardOutput == Data(#"{"rows": []}"#.utf8))
@@ -56,7 +58,7 @@ struct ProcessRunnerTests {
         #expect(flooded.result.standardErrorDropped == 500)
 
         // And standard output's own tail, when it is what goes past.
-        let spill = Self.plugin(temp, "spill", script: #"/usr/bin/perl -e 'syswrite(STDOUT, "o" x 1500) == 1500 or exit 1'"#)
+        let spill = Self.plugin(temp, "spill", script: #"/usr/bin/perl -e 'syswrite(STDOUT, "o" x 1500) == 1500 or exit 1'"#, timeout: 60)
         let spilt = try await PluginTrial.run(spill, options: PluginTrial.Options(environment: [:], runner: runner))
         #expect(spilt.result.standardOutput == Data(repeating: UInt8(ascii: "o"), count: 1000))
         #expect(spilt.result.standardOutputDropped == 500)

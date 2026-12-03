@@ -317,6 +317,13 @@ struct PollExecutionTests {
         sleep 1
         """, executable: true))
 
+        // The whole process's CPU is what is measured, the other tests' too:
+        // once they are done, or as quiet as it gets in two minutes.
+        for _ in 0 ..< 400 {
+            let spent = Self.hostCPUSeconds()
+            try? await Task.sleep(for: .milliseconds(300))
+            if Self.hostCPUSeconds() - spent < 0.03 { break }
+        }
         let before = Self.hostCPUSeconds()
         let outcome = await executor.poll(
             plugin: discovery.load(temp.url.appendingPathComponent("plugins/quiet")),

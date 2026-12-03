@@ -861,7 +861,7 @@ struct RunPluginTests {
                        script: String) -> URL {
         temp.writePlugin(folder: id, manifest: """
             { "id": "\(id)", "name": "\(id)", "version": "1.0.0", "api": 1, "kind": "poll",
-              "run": ["./run.sh"], "interval": 5, "timeout": \(timeout)\(extra) }
+              "run": ["./run.sh"], "interval": \(max(5, (Int(timeout) ?? 0) * 2)), "timeout": \(timeout)\(extra) }
             """, script: (name: "run.sh", body: "#!/bin/sh\n" + script + "\n", executable: true))
     }
 
@@ -919,7 +919,7 @@ struct RunPluginTests {
     func homeIsTheAccounts() async throws {
         let temp = TemporaryDirectory()
         defer { withExtendedLifetime(temp) {} }
-        let folder = Self.plugin(temp, "home", script: #"printf '{"rows": [{"text": "%s"}]}' "$HOME""#)
+        let folder = Self.plugin(temp, "home", timeout: "60", script: #"printf '{"rows": [{"text": "%s"}]}' "$HOME""#)
         let account = temp.url.appendingPathComponent("someone", isDirectory: true).path
         let fixed = temp.url.appendingPathComponent("fixed", isDirectory: true).path
         let cases: [([String: String], UserHomes, String)] = [
