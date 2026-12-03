@@ -8733,6 +8733,66 @@ def check_panel_resize(machine, check_dir, lab):
             print("resize log:", line.split("] ", 1)[-1][:200])
 
 
+def check_panel_tabs(machine, check_dir, lab):
+    """Q280 «3»: the tabs stand in the band over the cards, beside the notch; each has a panel size of its own — one dragged, another's is as it was; another tab pressed, the panel takes its size and the tab stays under the pointer; kept when uDeck is started again."""
+    _look(machine, check_dir, lab, "tabs 0 open", True, {})
+
+    def seen(step):
+        found = [w for w in ui.walk(machine, step, ui.PANEL) if w.frame]
+        tabs = sorted((w for w in found if w.identifier.startswith("panel.tab.") and w.identifier != "panel.tab.add"), key=lambda w: w.frame[0])
+        edge = {name: next(w.frame for w in found if w.identifier == f"panel.resize.{name}") for name in ("bottom", "left", "right")}
+        size = round(edge["right"][0] + edge["right"][2] - edge["left"][0]), round(edge["bottom"][1] + edge["bottom"][3])
+        print(f"tabs {step}: size {size}, tabs {[(w.title or w.description, [round(n) for n in w.frame]) for w in tabs]}")
+        return tabs, edge, size
+
+    tabs, edge, first = seen("one tab")
+    expect(len(tabs) == 1, f"{len(tabs)} tabs, not one")
+    expect(tabs[0].frame[1] + tabs[0].frame[3] <= 36, f"the tab is not in the band over the cards: {tabs[0].frame}")
+    add = next(w for w in ui.walk(machine, "+", ui.PANEL) if w.identifier == "panel.tab.add")
+    machine.click(*_middle(add.frame), "+, a new tab")
+    ui.wait_for(machine, "panel.tab.name", "the new tab's name", ui.PANEL, seconds=5)
+    machine.sleep(0.5)
+    ui.type_text(machine, "Notes", "naming the tab")
+    ui.press_return(machine, "keeping the name")
+    machine.sleep(1)
+    tabs, edge, size = seen("the new tab")
+    expect(len(tabs) == 2 and size == first, f"a new tab: {len(tabs)} tabs, the panel {size}, not {first}")
+    names = [tab["name"] for tab in json.loads(machine.ssh.run(f"cat {LAYOUT}", "the tabs' names").stdout)["tabs"]]
+    expect("Notes" in names, f"the name typed into the new tab was not kept: {names}")
+    machine.screenshot(check_dir, "tabs 1 the new one")
+    x, y = _middle(edge["right"])
+    machine.drag(x, y, x - 120, y, "the right edge 120 points in")
+    machine.sleep(1)
+    x, y = _middle(_handle_frame(machine, "bottom", "before the bottom"))
+    machine.drag(x, y, x, y - 160, "the bottom 160 points up")
+    machine.sleep(1.5)
+    tabs, edge, second = seen("the new tab made small")
+    machine.screenshot(check_dir, "tabs 2 made small")
+    expect(abs(first[0] - second[0] - 240) <= 4 and abs(first[1] - second[1] - 160) <= 4, f"{first} dragged to {second}")
+
+    for at, name, want in ((0, "the first tab", first), (1, "the second", second), (0, "the first again", first)):
+        where = _middle(tabs[at].frame)
+        machine.click(*where, name)
+        machine.sleep(1.5)
+        tabs, edge, size = seen(name)
+        machine.screenshot(check_dir, f"tabs 3 {name}")
+        expect(abs(size[0] - want[0]) <= 2 and abs(size[1] - want[1]) <= 2, f"{name}: the panel is {size}, not its own {want}")
+        x, y, width, height = tabs[at].frame
+        expect(x <= where[0] <= x + width and y <= where[1] <= y + height, f"{name} went from under the pointer: {where}, {tabs[at].frame}")
+
+    app.quit_app(machine, "ending uDeck")
+    app.launch(machine)
+    machine.sleep(5)
+    _open_the_panel(machine, "opening the panel again")
+    machine.sleep(3)
+    tabs, edge, size = seen("after a start")
+    expect(abs(size[0] - first[0]) <= 2, f"after a start: {size}, not {first}")
+    machine.click(*_middle(tabs[1].frame), "the second tab after a start")
+    machine.sleep(1.5)
+    tabs, edge, size = seen("the second after a start")
+    expect(abs(size[0] - second[0]) <= 2 and abs(size[1] - second[1]) <= 2, f"its size was not kept: {size}, not {second}")
+
+
 def check_panel_empty_space(machine, check_dir, lab):
     """A click on the open panel's empty space, right of its only card: the panel closes, as on a click past it, and a click on the card leaves it; with «Ничего не делает» chosen the same click leaves it open (Q274)."""
     _look(machine, check_dir, lab, "empty 0 open", True, {})

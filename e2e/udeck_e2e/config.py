@@ -459,12 +459,12 @@ IN_THE_MARGIN = (SCREEN_WIDTH // 2, 802)
 
 # The first tab of a held panel — "Now", the one tab a fresh uDeck has — which the
 # check of a choice in one of uDeck's own menus right-clicks for its context menu.
-# Read off screenshots of a held panel in the guest (.build/e2e/kept/
-# 20260927-165246Z, probe.margin-1, 02-the-panel-held-open.png): the tab's label
-# 35 pixels in from the open panel's left edge at x 730 and 24 below the 30-point
-# menu bar. Right-clicked there on 2026-09-27, it opened the tab's menu 5 times of
-# 5 (.build/e2e/kept/20260927-193950Z and -194310Z, probe.tab-menu-*).
-THE_FIRST_TAB = (765, 54)
+# The tabs are in the band the panel has over its content, in its middle on a
+# screen without a notch: read off a held panel on a runner, the one tab and ＋
+# after it are as far from the middle on both sides, the tab's label 16 points
+# left of it and half the menu bar down (run 47110286020,
+# 02-the-panel-held-open.png). Until 0.9.43 it was at the panel's left edge.
+THE_FIRST_TAB = (1264, 15)
 
 # And the first item of that menu, "Rename". macOS opens a context menu with its
 # top-left corner at the pointer, and on the screenshot of it the menu spans
@@ -472,7 +472,7 @@ THE_FIRST_TAB = (765, 54)
 # y 58…74 (.build/e2e/kept/20260927-194310Z, probe.tab-menu-2, 03-the-tab-s-menu.png).
 # Clicked here, it was chosen 3 times of 3: the next screenshot has the tab's name
 # selected in a field, and uDeck's menu let go on that very click each time.
-RENAME_IN_THE_TABS_MENU = (805, 68)
+RENAME_IN_THE_TABS_MENU = (1304, 29)
 
 # The application a check brings forward before the panel is shown, when what it
 # asks is which application the panel leaves in front once it is gone: any
@@ -897,7 +897,7 @@ def places(width: int, height: int, menu_bar: int = MENU_BAR, visible_bottom: in
     panel_bottom = round(menu_bar + content)
     half_strip = ANCHOR_WIDTH / 2 + STRIP_SIDE_MARGIN
     strip = (math.ceil(middle - half_strip), math.ceil(middle + half_strip) - 1)
-    tab = (open_left + 35, menu_bar + 24)
+    tab = (round(middle) - 16, menu_bar // 2)
     # Left of what keeps the open panel alive and below it at once, and clear of
     # the Dock: the guest's 1100 where there is room for it.
     past = (min(200, round(open_left - KEEP_ALIVE_INSET) - 100), min(1100, bottom - 100))

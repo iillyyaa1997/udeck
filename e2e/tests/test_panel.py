@@ -1314,7 +1314,7 @@ def test_on_a_runners_screen_every_place_keeps_its_reason():
     x, y = places["OUT_OF_THE_WAY"]
     assert x > right and y > panel_bottom
     x, y = places["THE_FIRST_TAB"]
-    assert left < x < right and menu_bar < y < panel_bottom
+    assert left < x < right and 0 < y < menu_bar, "in the band over the panel's content"
     first, last = places["STRIP_COLUMNS"]
     assert first + last == width - 1 + (1 if width % 2 else 0) or abs((first + last) / 2 - width / 2) <= 1
     assert places["WOBBLE_START_X"] < first
