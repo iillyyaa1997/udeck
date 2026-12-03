@@ -786,6 +786,7 @@ struct Russian: Vocabulary {
         case .sideBoardOpen: "Все на доске"
         case .sideBoardClose: "Закрыть доску"
         case .sideBoardMore(let count): "Ещё \(count)"
+        case .feedEarlierMore: "Выше есть ещё"
         case .feedEarlier(let count):
             switch count % 10 {
             case 1 where count % 100 != 11: "Выше ещё \(count) запись"

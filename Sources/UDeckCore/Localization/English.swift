@@ -743,6 +743,7 @@ struct English: Vocabulary {
         case .cardKindNotDrawn(let kind): "\"\(kind)\" is not drawn by this version of uDeck"
         case .feedActions(let count): count == 1 ? "1 action" : "\(count) actions"
         case .feedActionRunning: "running"
+        case .feedEarlierMore: "Earlier entries above"
         case .feedEarlier(let count): count == 1 ? "1 more entry above" : "\(count) more entries above"
         case .feedToNewest: "To the newest — and follow it"
         case .feedLinkOpenInEditor: "Open in the Editor"

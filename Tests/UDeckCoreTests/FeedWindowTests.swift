@@ -10,26 +10,50 @@ struct FeedWindowTests {
 
     @Test("at first the newest; entries come below it, none let go until there are many")
     func following() {
-        var items = feed(0..<100)
-        #expect(FeedWindow.first(items, start: nil, following: true) == 86)
-        let start = FeedWindow.start(items, now: nil, following: true)
-        #expect(start == "86")
-        items = feed(0..<128)
-        #expect(FeedWindow.start(items, now: start, following: true) == "86", "42 drawn")
-        items = feed(0..<129)
-        #expect(FeedWindow.start(items, now: start, following: true) == "115", "the newest again")
-        #expect(FeedWindow.start(items, now: start, following: false) == "86", "read above: nothing taken away")
-        #expect(FeedWindow.first(feed(0..<5), start: nil, following: true) == 0)
-        #expect(FeedWindow.start([], now: nil, following: true) == nil)
+        var window = FeedWindow()
+        #expect(window.range(in: feed(0..<100), following: true) == 86..<100)
+        window.settle(in: feed(0..<100), following: true)
+        window.settle(in: feed(0..<128), following: true)
+        #expect(window.range(in: feed(0..<128), following: true) == 86..<128, "42 drawn")
+        window.settle(in: feed(0..<129), following: true)
+        #expect(window.range(in: feed(0..<129), following: true) == 115..<129, "the newest again")
+        #expect(FeedWindow().range(in: feed(0..<5), following: true) == 0..<5)
+        window.settle(in: [], following: true)
+        #expect(window == FeedWindow())
     }
 
-    @Test("more above, up to the first; an entry gone from the feed")
-    func earlier() {
-        let items = feed(0..<20)
-        #expect(FeedWindow.earlier(items, than: 18) == "4")
-        #expect(FeedWindow.earlier(items, than: 4) == "0")
-        #expect(FeedWindow.first(items, start: "gone", following: false) == 0, "the person reads up there")
-        #expect(FeedWindow.first(items, start: "gone", following: true) == 6)
+    @Test("read above: more at the top, those far below let go; down again the same way; never more than 42")
+    func reading() {
+        let items = feed(0..<100)
+        var window = FeedWindow()
+        window.settle(in: items, following: false)
+        var seen = [window.range(in: items, following: false)]
+        while window.earlier(in: items, following: false) { seen.append(window.range(in: items, following: false)) }
+        #expect(seen.prefix(4) == [86..<100, 72..<100, 58..<100, 44..<86])
+        #expect(seen.last == 0..<42 && seen.allSatisfy { $0.count <= 42 })
+        while window.later(in: items) {
+            let now = window.range(in: items, following: false)
+            #expect(now.count <= 42 && now.lowerBound >= (seen.last?.lowerBound ?? 0))
+            seen.append(now)
+        }
+        #expect(seen.last == 58..<100 && window.end == nil)
+    }
+
+    @Test("read above while entries come: what is drawn stays, the new ones wait below")
+    func coming() {
+        var window = FeedWindow()
+        window.settle(in: feed(0..<100), following: false)
+        window.settle(in: feed(0..<140), following: false)
+        #expect(window.range(in: feed(0..<140), following: false) == 86..<128)
+        #expect(window.range(in: feed(0..<400), following: false) == 86..<128)
+    }
+
+    @Test("a page came above, or the plugin let some go: the same entries drawn")
+    func pages() {
+        var window = FeedWindow()
+        window.settle(in: feed(100..<200), following: false)
+        #expect(window.range(in: feed(40..<200), following: false) == 146..<160)
+        #expect(window.range(in: feed(190..<300), following: false).upperBound == 110)
     }
 
     @Test("an operation that became one of a folded run is still where it was")

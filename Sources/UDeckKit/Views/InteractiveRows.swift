@@ -70,10 +70,10 @@ struct FeedRowView: View {
     /// Where it is scrolled to, how tall it is and what was last said of it:
     /// in an object, not as the view's state (`FeedScrollState`).
     @State private var scroll = FeedScrollState()
-    /// The first entry drawn (`FeedWindow`); none before any was.
-    @State private var start: String?
-    /// What the plugin was last told, and the first entry earlier ones were
-    /// asked for.
+    /// What of the entries is drawn.
+    @State private var window = FeedWindow()
+    /// What the plugin was last told, and the end — its first entry, or its
+    /// last — more were asked for at.
     @State private var told: ResidentEvent.FeedEdge = .bottom
     @State private var asked: String?
     @Environment(\.strings) private var strings
@@ -94,21 +94,22 @@ struct FeedRowView: View {
             .onChange(of: entries.last.map { $0.id + String($0.text.count) + String($0.detail?.count ?? 0) }) {
                 if following { proxy.scrollTo("feed-end", anchor: .bottom) }
             }
-            // More shown above what is read: it stays where it was.
-            .onChange(of: start) { old, _ in
+            // More drawn at an end, less at the other: what is read stays where it was.
+            .onChange(of: window) {
                 if following {
                     proxy.scrollTo("feed-end", anchor: .bottom)
-                } else if let old, let index = FeedWindow.index(of: old, in: items) {
-                    proxy.scrollTo(items[index].id, anchor: .top)
+                } else if let held = scroll.held {
+                    proxy.scrollTo(held.item, anchor: held.anchor)
                 }
+                scroll.held = nil
             }
-            .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id)) { old, new in
+            .onChange(of: Ends(first: entries.first?.id, last: entries.last?.id, newest: newestSent)) { old, new in
                 changed(old: old, new: new, items: items, proxy)
             }
             // Again once the lazy stack has been laid out: on appearing alone
             // it measured entries not drawn yet and stopped half-way.
             .onAppear {
-                start = FeedWindow.start(items, now: start, following: following)
+                window.settle(in: items, following: following)
                 appeared(proxy)
             }
     }
@@ -137,6 +138,13 @@ struct FeedRowView: View {
         .overlay(alignment: .bottomTrailing) {
             ToNewestButton(shown: !following, theme: theme) {
                 following = true
+                window = FeedWindow()
+                // Held back by the plugin, they are asked of it.
+                if !newestSent {
+                    told = .bottom
+                    asked = nil
+                    send?(.feed(at: .bottom, first: nil))
+                }
                 toTheEnd(proxy)
             }
         }
@@ -146,15 +154,17 @@ struct FeedRowView: View {
     }
 
     private func stack(_ items: [FeedLayout.Item]) -> some View {
-        let first = FeedWindow.first(items, start: start, following: following)
+        let drawnItems = window.range(in: items, following: following)
+        let first = drawnItems.lowerBound
         let hidden = items[..<first].reduce(entries.first?.before ?? 0) { $0 + $1.entries.count }
+        let more = entries.first?.more == true
         // Not lazy: `FeedWindow` says why, and what is drawn of it.
         return VStack(alignment: .leading, spacing: 8) {
-            if hidden > 0 {
+            if hidden > 0 || more {
                 Button { moved(to: .top) } label: {
                     HStack(spacing: 6) {
                         if first == 0, asked == entries.first?.id { ProgressView().controlSize(.mini) }
-                        Text(strings(.feedEarlier(count: hidden)))
+                        Text(strings(more ? .feedEarlierMore : .feedEarlier(count: hidden)))
                     }
                     .font(theme.smallFont)
                     .foregroundStyle(theme.dim)
@@ -164,7 +174,7 @@ struct FeedRowView: View {
                 .buttonStyle(.plain)
                 .id("feed-start")
             }
-            ForEach(items[first...]) { item in
+            ForEach(items[drawnItems]) { item in
                 switch item {
                 case .entry(let entry):
                     FeedEntryView(entry: entry, theme: drawn).id(item.id)
@@ -181,30 +191,45 @@ struct FeedRowView: View {
         .padding(.horizontal, 10)
     }
 
-    /// Its first or last entry is another: another feed — from its newest;
-    /// the person's own message — down to it, following; earlier entries
-    /// above what is read — it stays where it was.
+    /// Whether the newest entry is among those the plugin sent, and drawn.
+    private var newestSent: Bool { (entries.last?.after ?? 0) == 0 }
+    private var newestDrawn: Bool { newestSent && window.end == nil }
+
+    /// Its first or last entry is another: another feed — neither end of the
+    /// old one is in it — from its newest; the person's own message — down to
+    /// it, following; more at an end asked for — drawn there.
     private func changed(old: Ends, new: Ends, items: [FeedLayout.Item], _ proxy: ScrollViewProxy) {
-        if let last = old.last, !entries.contains(where: { $0.id == last }) {
+        let kept = { (id: String?) in id.map { id in entries.contains { $0.id == id } } ?? true }
+        if !kept(old.last), !kept(old.first) {
             begin(proxy)
         } else if sentByThePerson(old: old, new: new) {
             following = true
             toTheEnd(proxy)
-        } else if let first = old.first, first != new.first, !following,
-                  entries.dropFirst().contains(where: { $0.id == first }) {
-            showEarlier()
+        } else if !following, let asked {
+            if asked == old.first, old.first != new.first { showEarlier() }
+            if asked == old.last, old.last != new.last { showLater() }
         }
-        start = FeedWindow.start(items, now: start, following: following)
+        window.settle(in: items, following: following)
     }
 
-    /// More of the feed drawn above what is (`FeedWindow`); false with all of
-    /// it drawn.
+    /// More of the feed drawn above what is (`FeedWindow`); false with nothing
+    /// above it.
     @discardableResult
     private func showEarlier() -> Bool {
         let items = FeedLayout.items(entries)
-        let first = FeedWindow.first(items, start: start, following: following)
-        guard first > 0 else { return false }
-        start = FeedWindow.earlier(items, than: first)
+        let drawn = window.range(in: items, following: following)
+        guard window.earlier(in: items, following: following) else { return false }
+        scroll.held = (items[drawn.lowerBound].id, .top)
+        return true
+    }
+
+    /// The same below it.
+    @discardableResult
+    private func showLater() -> Bool {
+        let items = FeedLayout.items(entries)
+        let drawn = window.range(in: items, following: false)
+        guard !drawn.isEmpty, window.later(in: items) else { return false }
+        scroll.held = (items[drawn.upperBound - 1].id, .bottom)
         return true
     }
 
@@ -212,7 +237,7 @@ struct FeedRowView: View {
     /// it comes (the operator, 11-30: «после отправки сообщения, чат
     /// спустился вниз, и следовал»).
     private func sentByThePerson(old: Ends, new: Ends) -> Bool {
-        new.last != old.last && entries.last?.role == .user
+        old.newest && new.newest && new.last != old.last && entries.last?.role == .user
     }
 
     /// It is scrolled, or tall, otherwise than it was.
@@ -240,7 +265,7 @@ struct FeedRowView: View {
         guard scroll.scrolling else { return }
         if now < old - 2 {
             follow(false)
-        } else if scroll.geometry.belowEnd <= FeedScrollWatch.follows {
+        } else if newestDrawn, scroll.geometry.belowEnd <= FeedScrollWatch.follows {
             follow(true)
         }
     }
@@ -330,7 +355,7 @@ struct FeedRowView: View {
         checkDrawn(proxy, "another feed")
         generation += 1
         following = true
-        start = nil
+        window = FeedWindow()
         scroll.geometry.edge = .bottom
         if told != .bottom { told = .bottom }
         asked = nil
@@ -344,23 +369,32 @@ struct FeedRowView: View {
     }
 
     /// The person scrolled it to `now`: it follows the newest again only
-    /// there, and the plugin is told — at the top, once for each first
-    /// entry, so that it sends what comes before.
+    /// there, and the plugin is told — at an end of what it sent, once for
+    /// each, so that it sends what is past it.
     private func moved(to now: ResidentEvent.FeedEdge) {
         // Left at the bottom, or near it: following again. An answer that
         // grew while the person scrolled down does not count against it.
-        if now == .bottom || scroll.geometry.belowEnd <= FeedScrollWatch.follows { follow(true) }
+        if newestDrawn, now == .bottom || scroll.geometry.belowEnd <= FeedScrollWatch.follows { follow(true) }
         // The rest of what the plugin sent first, then what it holds back.
         if now == .top, showEarlier() { return }
-        if now == .top, let first = entries.first, (first.before ?? 0) > 0, asked != first.id {
-            asked = first.id
-            told = .top
-            send?(.feed(at: .top, first: first.id))
+        if now == .top, let first = entries.first, (first.before ?? 0) > 0 || first.more == true {
+            ask(at: .top, for: first.id)
+            return
+        }
+        if now == .bottom, !newestDrawn {
+            if !showLater(), let last = entries.last { ask(at: .bottom, for: last.id) }
             return
         }
         guard now != told else { return }
         told = now
-        send?(.feed(at: now, first: entries.first?.id))
+        send?(.feed(at: now, first: entries.first?.id, last: entries.last?.id))
+    }
+
+    private func ask(at edge: ResidentEvent.FeedEdge, for entry: String) {
+        guard asked != entry else { return }
+        asked = entry
+        told = edge
+        send?(.feed(at: edge, first: entries.first?.id, last: entries.last?.id))
     }
 }
 
@@ -383,11 +417,15 @@ struct FeedGeometry: Equatable {
     struct Ends: Equatable {
         let first: String?
         let last: String?
+        /// The newest entry is the last one sent.
+        var newest = true
     }
 
     var geometry = FeedGeometry()
     /// The person is scrolling it.
     var scrolling = false
+    /// What to keep in place as more is drawn at an end: an item, and which end.
+    var held: (item: String, anchor: UnitPoint)?
     /// Past the end of what it holds: looked at once each time it gets there.
     var pastSeen = false
     /// The feed — its first and last entries — last said in the log to have

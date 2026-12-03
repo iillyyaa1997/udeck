@@ -871,6 +871,8 @@ public enum Phrase: Sendable, Equatable {
     case feedActionRunning
     /// The line at a feed's top while earlier entries are held back (0.9.37).
     case feedEarlier(count: Int)
+    /// The same when nobody knows how many.
+    case feedEarlierMore
     /// The button back to the newest entry, said on hover.
     case feedToNewest
     /// A link's menu in a feed, on a right-click (Q205 «1», Q207 «1»): a
