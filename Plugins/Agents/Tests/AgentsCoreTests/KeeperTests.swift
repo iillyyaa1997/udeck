@@ -176,8 +176,9 @@ struct KeeperTests {
         try await until("claude gone") { !Keeper.alive(claudePid) }
     }
 
-    @Test("a chat kept through Agents' restart is not started again when the sign-ins come: it runs from the folder that holds already")
-    func keptWhereItRuns() async throws {
+    @Test("a chat kept through Agents' restart is not started again when the sign-ins come: it runs from the folder that holds already",
+          arguments: [true, false])
+    func keptWhereItRuns(keeperSaysWhere: Bool) async throws {
         try #require(FileManager.default.isExecutableFile(atPath: agents.path), "build the agents product first")
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
@@ -219,7 +220,16 @@ struct KeeperTests {
         }
         let id = try #require(first.sessionID)
         let claudePid = try #require(first.kept?.processIdentifier)
+        let record = try #require(Keeper.live(sessionID: id, home: home))
+        #expect(record.config?.hasSuffix(".claude-twin") == true, "the keeper says where its claude runs from")
         await before.closeAll()
+        if !keeperSaysWhere {
+            // As the keepers on the operator's Mac on 12-03: they wrote no folder.
+            let file = Keeper.recordFile(Keeper.folder(home: home), record.id)
+            var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            json["config"] = nil
+            try JSONSerialization.data(withJSONObject: json).write(to: file)
+        }
         let line = #"{"type":"user","entrypoint":"sdk-cli","cwd":"\#(folder.path)","sessionId":"\#(id)","message":{"role":"user","content":"hello"}}"#
         try Data((line + "\n").utf8).write(to: main.appendingPathComponent("projects/work/\(id).jsonl"))
 
@@ -233,7 +243,7 @@ struct KeeperTests {
         try await Task.sleep(for: .seconds(2))
         #expect(Keeper.alive(claudePid), "its claude goes on, its background tasks with it")
         #expect(second.kept?.processIdentifier == claudePid)
-        #expect(second.account.configDir?.lastPathComponent == ".claude-twin", "said as it is")
+        #expect(!keeperSaysWhere || second.account.configDir?.lastPathComponent == ".claude-twin", "said as it is")
         await second.close(grace: .seconds(3))
     }
 }
