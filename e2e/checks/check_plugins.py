@@ -8811,6 +8811,24 @@ def check_panel_resize(machine, check_dir, lab):
     print("resize back:", back)
     if abs(back[1] - bottom[1]) > 3:
         raise CheckFailed(f"the double click left the bottom at {back[1]}, not {bottom[1]}")
+
+    def card_dragged(dx, dy, step):
+        """The card's corner, under its field's, dragged: the card as the layout keeps it, and the field over the panel's bottom."""
+        field = next(w.frame for w in ui.walk(machine, step, ui.PANEL) if w.identifier == "row.input.message" and w.frame)
+        x, y = int(field[0] + field[2] + 4), int(field[1] + field[3] + 4)
+        machine.drag(x, y, x + dx, y + dy, step)
+        machine.sleep(1.5)
+        machine.screenshot(check_dir, f"resize 5 {step}")
+        window = json.loads(machine.ssh.run(f"cat {LAYOUT}", step).stdout)["tabs"][0]["windows"][0]
+        over = under_the_field(step)
+        print(f"resize {step}: {window['width']}×{window['height']}, short {window.get('isShort')}, the field {over} over the bottom")
+        return window, over
+
+    window, over = card_dragged(-150, 0, "the card narrower")
+    expect(window["width"] < 8 and window["height"] == 8 and abs(over - under) <= 3,
+           f"made narrower, the card has {window['height']} rows, not its 8, its field {over} over the bottom, not {under}")
+    window, over = card_dragged(0, -130, "the card shorter")
+    expect(window.get("isShort") is True and over > under + 60, f"made shorter, the card is {window}, its field {over} over the panel's bottom")
     said = machine.ssh.run(
         "/usr/bin/log show --last 10m --style compact --predicate "
         "'process == \"uDeck\" AND eventMessage CONTAINS \"panel size\" OR eventMessage CONTAINS \"panel resized\"' | tail -n 8 || true",

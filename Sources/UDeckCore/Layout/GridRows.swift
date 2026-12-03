@@ -32,4 +32,23 @@ public enum GridRows {
             $0.id != window.id && $0.row >= end && $0.columnRange.overlaps(window.columnRange)
         }
     }
+
+    /// What dragging a card's corner by `moved` rows makes of its height.
+    ///
+    /// - Parameters:
+    ///   - room: the rows from its top down to the panel's bottom; 0 when
+    ///     another card is under it.
+    ///   - reaching: whether it is drawn down there (`reachesBottom`), as
+    ///     `room` rows, whatever its own.
+    /// - Returns: its rows, and whether it ends over the panel's bottom — both
+    ///   as they were when only its width was dragged, or when it was dragged
+    ///   further down than the panel goes: as many rows as are shown, written
+    ///   down, would shrink every card of the tab on a lower panel.
+    public static func dragged(_ window: GridWindow, by moved: Int, room: Int, reaching: Bool,
+                               within limits: ClosedRange<Int>) -> (rows: Int, isShort: Bool) {
+        if moved == 0 || (reaching && moved > 0) { return (window.height, window.isShort == true) }
+        let shown = reaching ? max(window.height, room) : window.height
+        let rows = min(max(shown + moved, limits.lowerBound), max(shown, limits.upperBound))
+        return (rows, rows < room)
+    }
 }

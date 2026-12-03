@@ -80,6 +80,25 @@ struct GridRowsTests {
         #expect(reachesBottom(window()))
     }
 
+    @Test("its corner dragged: by the width alone, or below the panel, its rows stay its own; up, it is as short as it was made; down to the bottom, short no more")
+    func cornerDragged() {
+        let chat = card(height: 10)
+        func dragged(_ window: GridWindow, by moved: Int, room: Int = 16, reaching: Bool = true) -> [Int] {
+            let height = GridRows.dragged(window, by: moved, room: room, reaching: reaching, within: 2...12)
+            return [height.rows, height.isShort ? 1 : 0]
+        }
+        #expect(dragged(chat, by: 0) == [10, 0], "sixteen rows are shown, ten are its own: written down, sixteen would shrink the whole tab on a lower panel")
+        #expect(dragged(chat, by: 3) == [10, 0])
+        #expect(dragged(chat, by: -2) == [14, 1])
+        #expect(dragged(chat, by: -40) == [2, 1])
+        var short = card(height: 7)
+        short.isShort = true
+        #expect(dragged(short, by: 0, reaching: false) == [7, 1], "only wider: as short as before")
+        #expect(dragged(short, by: 2, reaching: false) == [9, 1])
+        #expect(dragged(short, by: 5, room: 12, reaching: false) == [12, 0], "down to the bottom again")
+        #expect(dragged(chat, by: -1, room: 0, reaching: false) == [9, 0], "with a card under it there is no bottom to end over")
+    }
+
     @Test("a layout of before says nothing of it, and is written as it was")
     func oldLayout() throws {
         let old = try JSONEncoder().encode(card(height: 10))

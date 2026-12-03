@@ -116,6 +116,10 @@ extension DeckModel {
         // A place that has gone since: nothing is left to draw it in.
         if place.view != nil, !views.contains(where: { $0.id == named }) { return }
         let target = views.first { $0.id == named }
+        if card.rows.contains(where: { if case .feed = $0 { true } else { false } }) {
+            let shown = Set(target.map { [$0.id] } ?? views.map(\.id))
+            if !shown.isSubset(of: conversations) { conversations.formUnion(shown) }
+        }
         if let target, target.id != views.first?.id {
             var snapshot = placeCards[target.id] ?? PluginSnapshot(pluginID: id)
             snapshot.record(card: card, at: Date())

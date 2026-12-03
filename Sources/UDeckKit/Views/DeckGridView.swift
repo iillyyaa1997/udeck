@@ -35,6 +35,8 @@ struct DeckGridView: View {
         var isResizing: Bool
         /// Resized to end over the panel's bottom, with nothing under it.
         var isShort = false
+        /// Drawn down to the panel's bottom still: only its width is dragged.
+        var reachesBottom = false
     }
 
     var body: some View {
@@ -141,18 +143,22 @@ struct DeckGridView: View {
     }
 
     /// How tall a window is drawn: its rows — or down to the panel's bottom,
-    /// unless it is being moved or resized itself.
+    /// unless it is being moved, or made taller or shorter, itself.
     private func height(of window: GridWindow, _ metrics: GridMetrics) -> CGFloat {
         let own = metrics.height(cells: draftApplied(to: window).height)
-        guard draft?.id != window.id, reachesBottom(window) else { return own }
-        return max(own, metrics.available - metrics.y(row: window.row))
+        let reaches = draft?.id == window.id ? draft?.reachesBottom == true : reachesBottom(window)
+        return reaches ? max(own, metrics.available - metrics.y(row: window.row)) : own
+    }
+
+    /// The rows from a window's top down to the panel's bottom.
+    private func room(_ window: GridWindow, _ metrics: GridMetrics) -> Int {
+        metrics.rows(forHeight: metrics.available - metrics.y(row: window.row) + metrics.spacing)
     }
 
     /// The rows a window at rest takes: its own, or as many as there are down
     /// to the panel's bottom.
     private func rowsShown(_ window: GridWindow, _ metrics: GridMetrics) -> Int {
-        guard reachesBottom(window) else { return window.height }
-        return max(window.height, metrics.rows(forHeight: metrics.available - metrics.y(row: window.row) + metrics.spacing))
+        reachesBottom(window) ? max(window.height, room(window, metrics)) : window.height
     }
 
     /// What a window is called where its cell says it went elsewhere.
@@ -216,16 +222,15 @@ struct DeckGridView: View {
                 window.width + metrics.columns(forWidth: translation.width),
                 min: max(1, hints.minimumWidth), max: columns - window.column
             )
-            let shown = rowsShown(window, metrics)
-            let height = clamp(
-                shown + metrics.rows(forHeight: translation.height),
-                min: max(1, hints.minimumHeight), max: max(shown, DeckLayout.maximumWindowHeight)
-            )
-            let bottom = metrics.y(row: window.row) + metrics.height(cells: height)
+            let reaches = reachesBottom(window)
             let under = windows.contains { $0.id != window.id && $0.row >= window.row + window.height && $0.columnRange.overlaps(window.columnRange) }
+            let height = GridRows.dragged(
+                window, by: metrics.rows(forHeight: translation.height), room: under ? 0 : room(window, metrics), reaching: reaches,
+                within: max(1, hints.minimumHeight)...max(hints.minimumHeight, DeckLayout.maximumWindowHeight)
+            )
             draft = Draft(id: window.id, column: window.column, row: window.row,
-                          width: width, height: height, isResizing: true,
-                          isShort: !under && bottom + metrics.rowHeight / 2 < metrics.available)
+                          width: width, height: height.rows, isResizing: true, isShort: height.isShort,
+                          reachesBottom: reaches && height.rows == window.height && height.isShort == (window.isShort == true))
         } else {
             let column = clamp(
                 window.column + metrics.columns(forWidth: translation.width),
