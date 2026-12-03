@@ -20,6 +20,10 @@ final class UDeckMCPListener: @unchecked Sendable {
     }
 
     func start() throws {
+        // On a Mac Agents never ran on, its folder is not there yet: the socket
+        // could not be bound, and the chats had no server of uDeck's — no
+        // status line, no tools — until Agents was started again (lab 47034690018).
+        try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         unlink(path)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw Keeper.Failure("socket: \(errno)") }

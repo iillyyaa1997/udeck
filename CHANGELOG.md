@@ -45,6 +45,8 @@ for what that promises.
   chat's name is blue while it works, orange while it waits for you and green
   when it is done, and the line above the field says what it does and for how
   long, once. A chat paused at a limit says there when it goes on.
+  On a Mac it never ran on, its first chats have uDeck's tools and their
+  status line at once, not after Agents is started again.
 
 ## [0.9.40] — 2026-12-01
 

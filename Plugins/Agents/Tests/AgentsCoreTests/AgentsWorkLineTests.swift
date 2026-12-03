@@ -80,11 +80,13 @@ struct AgentsWorkLineTests {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         // Short: a socket's path has 104 bytes.
         let home = URL(fileURLWithPath: "/tmp/ws-" + UUID().uuidString.prefix(8), isDirectory: true)
-        try FileManager.default.createDirectory(at: home.appendingPathComponent(".udeck/agents"), withIntermediateDirectories: true)
+        // As on a Mac Agents never ran on: no `.udeck/agents` yet.
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let app = AgentsApp(home: home) { _ in }
         app.keeperExecutable = agents
         app.startMCP()
+        #expect(app.mcpListener != nil, "it listens on its first start too")
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":10},"language":"ru"}"#)
         await app.newConversation(in: home, provider: .claude)
         let conversation = try #require(app.conversations.first)
