@@ -55,6 +55,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// operator chooses, which is `HeldPanelLeave.standard`.
     public var heldPanelLeave: HeldPanelLeave?
 
+    /// What a click on the open panel's empty space does; nil until chosen,
+    /// which is `EmptySpaceClick.standard`.
+    public var emptySpaceClick: EmptySpaceClick?
+
     /// How the island says something waits on a screen with a notch; nil
     /// until chosen, which is `NotchAttention.standard`.
     public var notchAttention: NotchAttention?
@@ -196,6 +200,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         resolvedIsDark: Bool = false,
         collapseOnAppSwitch: Bool = true,
         heldPanelLeave: HeldPanelLeave? = nil,
+        emptySpaceClick: EmptySpaceClick? = nil,
         notchAttention: NotchAttention? = nil,
         islandGlowsWhenWaiting: Bool? = nil,
         openPanelSizes: [String: PanelSize]? = nil,
@@ -220,6 +225,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.resolvedIsDark = resolvedIsDark
         self.collapseOnAppSwitch = collapseOnAppSwitch
         self.heldPanelLeave = heldPanelLeave
+        self.emptySpaceClick = emptySpaceClick
         self.notchAttention = notchAttention
         self.islandGlowsWhenWaiting = islandGlowsWhenWaiting
         self.openPanelSizes = openPanelSizes
@@ -422,6 +428,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         // Read as a string: a choice a later uDeck adds reads here as none.
         heldPanelLeave = (try? c.decodeIfPresent(String.self, forKey: .heldPanelLeave)).flatMap { $0 }
             .flatMap(HeldPanelLeave.init(rawValue:))
+        emptySpaceClick = (try? c.decodeIfPresent(String.self, forKey: .emptySpaceClick)).flatMap { $0 }
+            .flatMap(EmptySpaceClick.init(rawValue:))
         notchAttention = (try? c.decodeIfPresent(String.self, forKey: .notchAttention)).flatMap { $0 }
             .flatMap(NotchAttention.init(rawValue:))
         islandGlowsWhenWaiting = (try? c.decodeIfPresent(Bool.self, forKey: .islandGlowsWhenWaiting)) ?? nil

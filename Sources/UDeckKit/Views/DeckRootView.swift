@@ -197,9 +197,10 @@ public struct DeckRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Any click anywhere in the panel promotes a peek into a held panel.
         // Registering it here rather than on each control means nothing can be
-        // added later that forgets to.
+        // added later that forgets to. What reaches it with the panel held is
+        // a click on nothing: a card takes its own.
         .contentShape(Rectangle())
-        .onTapGesture { shell.onInteract() }
+        .onTapGesture { shell.onEmptySpace() }
     }
 
     /// The panel's surface.

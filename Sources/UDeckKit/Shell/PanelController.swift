@@ -99,6 +99,9 @@ public final class PanelController {
     private var keyMonitor: Any?
     private var outsideClickMonitor: Any?
     private var insideClickMonitor: Any?
+    /// What the panel was as the button last went down on it: a peek's click
+    /// opens it there, and is no click on the open panel once let go.
+    private var phasePressedIn: PanelPhase?
     private var exitTimer: Timer?
 
     /// When the panel last came out of `collapsed`, on the uptime clock.
@@ -233,6 +236,7 @@ public final class PanelController {
         panel.contentView = hosting
 
         shell.onInteract = { [weak self] in self?.noteInteraction() }
+        shell.onEmptySpace = { [weak self] in self?.clickedEmptySpace() }
         shell.onToggleFullscreen = { [weak self] in self?.toggleFullscreen() }
         shell.onCollapse = { [weak self] in self?.close() }
         shell.onResize = { [weak self] handle, translation, ended in self?.resize(handle, by: translation, ended: ended) }
@@ -319,6 +323,7 @@ public final class PanelController {
             let carried = MainThreadKeyEvent(event)
             MainActor.assumeIsolated {
                 self?.noteClickHeard(wentDown: wentDown)
+                self?.phasePressedIn = self?.state.phase
                 self?.promoteOnAClick(carried.event)
             }
             return event
@@ -505,6 +510,16 @@ public final class PanelController {
     /// turns a glance into a working panel.
     public func noteInteraction() {
         apply(.interacted)
+    }
+
+    /// A click on the panel where it has neither a card nor a button: past the
+    /// cards, as a click past the panel — or nothing, as the operator chose.
+    /// One that put away an open menu, or beside a name being typed, is theirs.
+    private func clickedEmptySpace() {
+        guard state.phase == .open, phasePressedIn == .open, (settings.emptySpaceClick ?? .standard) == .closes, shell.tabRename == nil,
+              !PopoverPresence.holds(at: ProcessInfo.processInfo.systemUptime), !SuggestionsPresence.isOpen
+        else { return noteInteraction() }
+        close()
     }
 
     /// A click on a peek is the first interaction, wherever on the panel it

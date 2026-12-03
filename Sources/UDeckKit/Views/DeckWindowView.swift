@@ -54,6 +54,9 @@ struct DeckWindowView: View {
             .overlay(alignment: .bottomTrailing) { if !isPlaced { resizeGrip } }
             .opacity(isMoving ? 0.85 : 1)
             .onHover { isHovering = $0 }
+            // A click on the card is the card's, never the panel's empty space.
+            .contentShape(Rectangle())
+            .onTapGesture { shell.onInteract() }
             .contextMenu {
                 Button(strings(.cardRefreshNow)) { model.refresh(window.pluginID) }
                 PlaceMenuItems(model: model, window: window)

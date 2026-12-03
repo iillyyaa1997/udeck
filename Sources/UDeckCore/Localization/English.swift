@@ -81,6 +81,12 @@ struct English: Vocabulary {
             case .backAsAPeek: "Put it away; it comes back as a peek"
             case .stays: "Keep it open"
             }
+        case .openingEmptyClick: "Click on the panel's empty space"
+        case .openingEmptyClickChoice(let click):
+            switch click {
+            case .closes: "Closes the panel"
+            case .nothing: "Does nothing"
+            }
         case .openingFullscreen: "Open over fullscreen applications"
         case .openingKeepPolling: "Keep running plugins while the panel is away"
         case .openingPermissions:

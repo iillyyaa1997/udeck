@@ -85,6 +85,12 @@ struct Russian: Vocabulary {
             case .backAsAPeek: "Убирать, наведением — подглядывание"
             case .stays: "Не убирать"
             }
+        case .openingEmptyClick: "Клик по пустому месту панели"
+        case .openingEmptyClickChoice(let click):
+            switch click {
+            case .closes: "Закрывает панель"
+            case .nothing: "Ничего не делает"
+            }
         case .openingFullscreen: "Открывать поверх полноэкранных приложений"
         case .openingKeepPolling: "Продолжать выполнять плагины, пока панель убрана"
         case .openingPermissions:

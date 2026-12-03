@@ -87,6 +87,9 @@ public enum Phrase: Sendable, Equatable {
     case lookIslandPreviewNotch
     case lookIslandPreviewNoNotch
     case openingHeldLeaveChoice(HeldPanelLeave)
+    /// What a click on the open panel's empty space does (`EmptySpaceClick`).
+    case openingEmptyClick
+    case openingEmptyClickChoice(EmptySpaceClick)
     case openingFullscreen
     case openingKeepPolling
     case openingPermissions

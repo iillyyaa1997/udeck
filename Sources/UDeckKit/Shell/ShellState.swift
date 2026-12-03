@@ -111,6 +111,8 @@ public final class ShellState {
     /// The operator did something in the panel. This is what turns a glance
     /// into a working panel, after which the cursor leaving no longer closes it.
     public var onInteract: () -> Void = {}
+    /// A click where the panel has neither a card nor a button (`EmptySpaceClick`).
+    public var onEmptySpace: () -> Void = {}
     public var onToggleFullscreen: () -> Void = {}
     public var onCollapse: () -> Void = {}
     public var onOpenSettings: () -> Void = {}

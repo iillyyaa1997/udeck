@@ -54,6 +54,8 @@ struct DeckGridView: View {
                             AwaySlot(model: model, theme: theme, window: window, title: title(of: window),
                                      onInteract: { shell.onInteract() })
                                 .frame(width: metrics.width(cells: placed.width), height: metrics.height(cells: placed.height))
+                                .contentShape(Rectangle())
+                                .onTapGesture { shell.onInteract() }
                                 .offset(x: metrics.x(column: placed.column), y: metrics.y(row: placed.row))
                         } else {
                         DeckWindowView(
@@ -98,6 +100,9 @@ struct DeckGridView: View {
                 .onContinuousHover(coordinateSpace: .named(DeckGridView.dragSpace)) { phase in
                     if case .active(let point) = phase { pointer = point }
                 }
+                .onTapGesture(coordinateSpace: .named(DeckGridView.dragSpace)) { point in
+                    EmptySpaceClick.isBetween(cards(metrics), point) ? shell.onInteract() : shell.onEmptySpace()
+                }
                 .contextMenu { addHere(metrics) }
                 // The space a drag is measured in, and the reason it is named.
                 //
@@ -116,6 +121,12 @@ struct DeckGridView: View {
             .onAppear { model.boardColumnWidth(metrics.columnWidth) }
             .onChange(of: metrics.columnWidth) { _, width in model.boardColumnWidth(width) }
         }
+    }
+
+    /// Where the tab's cards are, in the grid's space.
+    private func cards(_ metrics: GridMetrics) -> [CGRect] {
+        windows.map { CGRect(x: metrics.x(column: $0.column), y: metrics.y(row: $0.row),
+                             width: metrics.width(cells: $0.width), height: metrics.height(cells: $0.height)) }
     }
 
     /// What a window is called where its cell says it went elsewhere.

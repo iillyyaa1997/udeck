@@ -82,6 +82,27 @@ public enum HeldPanelLeave: String, Codable, CaseIterable, Sendable {
     public static let standard = HeldPanelLeave.backAsItWas
 }
 
+/// What a click on the open panel's empty space does — where there is neither
+/// a card nor a button: the operator's choice, in Settings → Opening (Q274:
+/// «1 но сделай режимами чтобы любой мог настроить»).
+public enum EmptySpaceClick: String, Codable, CaseIterable, Sendable {
+    /// The panel closes, as on a click past it.
+    case closes
+    case nothing
+
+    /// What uDeck does when nobody chose.
+    public static let standard = EmptySpaceClick.closes
+
+    /// Whether `point` is between `cards`: one on each side of it, or above
+    /// and below — a click there meant a card, and is never past them.
+    public static func isBetween(_ cards: [CGRect], _ point: CGPoint) -> Bool {
+        let beside = cards.filter { $0.minY <= point.y && point.y <= $0.maxY }
+        let along = cards.filter { $0.minX <= point.x && point.x <= $0.maxX }
+        return beside.contains { $0.maxX <= point.x } && beside.contains { $0.minX >= point.x }
+            || along.contains { $0.maxY <= point.y } && along.contains { $0.minY >= point.y }
+    }
+}
+
 /// Why the panel last collapsed. This decides what a later reveal restores.
 public enum CollapseReason: String, Codable, Sendable {
     /// The operator switched to another application, or the panel lost focus.

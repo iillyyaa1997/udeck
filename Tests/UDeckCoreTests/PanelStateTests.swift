@@ -91,6 +91,25 @@ struct PanelStateTests {
         #expect(back.heldPanelLeave == .stays)
     }
 
+    @Test("a click on the panel's empty space: nobody's choice closes; between cards is not empty space")
+    func emptySpace() throws {
+        #expect(EmptySpaceClick.standard == .closes)
+        let read = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"emptySpaceClick":"hologram"}"#.utf8))
+        #expect(read.emptySpaceClick == nil)
+        let chosen = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"emptySpaceClick":"nothing"}"#.utf8))
+        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(chosen)).emptySpaceClick == .nothing)
+
+        let left = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let right = CGRect(x: 110, y: 0, width: 100, height: 60)
+        let below = CGRect(x: 110, y: 70, width: 100, height: 30)
+        let cards = [left, right, below]
+        #expect(EmptySpaceClick.isBetween(cards, CGPoint(x: 105, y: 50)), "the gap between two side by side")
+        #expect(EmptySpaceClick.isBetween(cards, CGPoint(x: 150, y: 65)), "the gap between two one above the other")
+        #expect(!EmptySpaceClick.isBetween(cards, CGPoint(x: 300, y: 50)), "right of them all")
+        #expect(!EmptySpaceClick.isBetween(cards, CGPoint(x: 50, y: 200)), "below them all")
+        #expect(!EmptySpaceClick.isBetween([left], CGPoint(x: 150, y: 50)), "beside the only card")
+    }
+
     @Test("fullscreen also survives the pointer leaving")
     func fullscreenSurvivesPointerLeaving() {
         var state = PanelState()

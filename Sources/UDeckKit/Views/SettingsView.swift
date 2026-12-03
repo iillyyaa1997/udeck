@@ -630,6 +630,15 @@ private struct OpeningSettings: View {
                     }
                 }
                 .accessibilityIdentifier("opening.heldPanelLeave")
+                Picker(strings(.openingEmptyClick), selection: Binding(
+                    get: { model.settings.emptySpaceClick ?? .standard },
+                    set: { binding(\.emptySpaceClick).wrappedValue = $0 }
+                )) {
+                    ForEach(EmptySpaceClick.allCases, id: \.self) { click in
+                        Text(strings(.openingEmptyClickChoice(click))).tag(click)
+                    }
+                }
+                .accessibilityIdentifier("opening.emptySpaceClick")
                 Toggle(strings(.openingRetract), isOn: binding(\.collapseOnAppSwitch))
                     .accessibilityIdentifier("opening.collapseOnAppSwitch")
                 Toggle(strings(.openingFullscreen), isOn: binding(\.gesture.enabledInFullscreen))
