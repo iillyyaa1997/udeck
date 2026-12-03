@@ -8,6 +8,8 @@ import UDeckCore
 struct FeedLinkActions {
     let open: (URL, [String]) -> Void
     let put: ((String) -> Void)?
+    /// A page in a window of uDeck's.
+    let openPage: (URL) -> Void
 }
 
 extension EnvironmentValues {
@@ -197,6 +199,7 @@ final class LinkMenuView: NSView {
         switch action {
         case .open(let keys): "feed.link.open" + keys.map { "." + $0 }.joined()
         case .openInBrowser: "feed.link.browser"
+        case .openInWindow: "feed.link.window"
         case .copy: "feed.link.copy"
         case .putInTheField: "feed.link.field"
         }
@@ -205,7 +208,8 @@ final class LinkMenuView: NSView {
     static func run(_ action: FeedLinkMenu.Action, url: URL, actions: FeedLinkActions) {
         switch action {
         case .open(let keys): actions.open(url, keys)
-        case .openInBrowser: NSWorkspace.shared.open(url)
+        case .openInBrowser: PageWindows.openInBrowser(url)
+        case .openInWindow: actions.openPage(url)
         case .copy(let text):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)

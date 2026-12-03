@@ -135,6 +135,7 @@ struct LookedAnswer: View {
             case .reader:
                 words
             }
+            if let pages = entry.pages, !pages.isEmpty { PageCards(paths: pages, theme: theme, entryID: entry.id) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

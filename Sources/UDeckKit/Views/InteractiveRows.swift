@@ -550,6 +550,7 @@ private struct FeedEntryView: View {
                     Text(label).font(theme.smallFont).foregroundStyle(theme.dim)
                 }
                 MarkdownBlocks(text: entry.text, streaming: entry.streaming == true, theme: theme)
+                if let pages = entry.pages, !pages.isEmpty { PageCards(paths: pages, theme: theme, entryID: entry.id) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .tool:

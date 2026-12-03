@@ -225,6 +225,11 @@ private struct SideRailHeading: View {
 
 // MARK: - A square
 
+extension SideItem {
+    /// Its letters and colour alone: no state, group's corner or outline on its square.
+    var bare: SideItem { SideItem(id: id, text: text, code: code, color: color, ask: ask) }
+}
+
 /// A chat's square: two letters on its group's colour, a group letter in
 /// its corner, its state on the other, outlined when it is the one shown.
 struct SideSquare: View {

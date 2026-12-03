@@ -881,6 +881,14 @@ public enum Phrase: Sendable, Equatable {
     case feedLinkOpenInBrowser
     case feedLinkCopyAddress
     case feedLinkOpen
+    /// A page in a window of uDeck's own (Q207 «1», Q270 «1»): an item of a
+    /// link's menu, the buttons of a page's card and of its window.
+    case feedLinkOpenInWindow
+    case pageOpen
+    case pageInBrowser
+    case pageReload
+    case pageClose
+    case pageGone
     /// The handle on a card's side rail (the release after 0.9.39).
     case sideDragToWiden
     /// A folded section of a side, unfolded by a click.

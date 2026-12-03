@@ -258,6 +258,11 @@ struct CardBodyView: View {
                     open: { url, keys in send(.link(url: url.absoluteString, keys: keys)) },
                     put: fieldKey.map { key in
                         { path in Drafts.shared.texts[key] = FeedLinkMenu.put(path, after: Drafts.shared.texts[key] ?? "") }
+                    },
+                    openPage: { url in
+                        shell.onInteract()
+                        PageWindows.shared.show(url, look: PageLook(theme: theme, strings: strings, chat: chat), beside: shownAt,
+                                                overThePanel: shell.phase.isVisible)
                     }))
         case .ask(let ask):
             AskRowView(ask: ask, theme: theme, send: send)
@@ -280,6 +285,20 @@ struct CardBodyView: View {
                 .foregroundStyle(theme.warn)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// The chat the card shows, as its side says it.
+    private var chat: SideItem? {
+        card.side?.sections.lazy.flatMap(\.items).first { $0.selected == true }?.bare
+    }
+
+    /// Where the card is on the screen: the panel, or the window it is in.
+    private var shownAt: CGRect {
+        let inside = shell.panelRect
+        guard !inside.isEmpty, let panel = NSApp.windows.first(where: { $0 is DeckPanel })?.frame else {
+            return NSApp.keyWindow?.frame ?? .zero
+        }
+        return CGRect(x: panel.minX + inside.minX, y: panel.maxY - inside.maxY, width: inside.width, height: inside.height)
     }
 
     /// Where the card's field keeps what is written in it (`InputRowView`'s

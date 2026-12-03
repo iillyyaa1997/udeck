@@ -24,6 +24,8 @@ public enum FeedLinkMenu {
         /// The `link` event to the plugin, as a click with these keys held.
         case open(keys: [String])
         case openInBrowser
+        /// A page — a site's, or an `.html` file's — in a window of uDeck's.
+        case openInWindow
         case copy(String)
         /// Put in the card's field, after what is written there.
         case putInTheField(String)
@@ -66,18 +68,23 @@ public enum FeedLinkMenu {
     public static func items(for kind: Kind, hasField: Bool) -> [Item] {
         switch kind {
         case .file(let path, _):
-            return [Item(.feedLinkOpenInEditor, .open(keys: [])),
-                    Item(.feedLinkQuickLook, .open(keys: ["option"])),
-                    Item(.feedLinkShowInFinder, .open(keys: ["command"])),
-                    Item(.feedLinkCopyPath, .copy(path))]
+            let page = ["html", "htm"].contains((path as NSString).pathExtension.lowercased())
+            return (page ? [Item(.feedLinkOpenInWindow, .openInWindow), Item(.feedLinkOpenInBrowser, .openInBrowser)] : [])
+                + [Item(.feedLinkOpenInEditor, .open(keys: [])),
+                   Item(.feedLinkQuickLook, .open(keys: ["option"])),
+                   Item(.feedLinkShowInFinder, .open(keys: ["command"])),
+                   Item(.feedLinkCopyPath, .copy(path))]
                 + (hasField ? [Item(.feedLinkPutInTheField, .putInTheField(path))] : [])
         case .folder(let path):
             return [Item(.feedLinkOpenInFinder, .open(keys: [])),
                     Item(.feedLinkCopyPath, .copy(path))]
                 + (hasField ? [Item(.feedLinkPutInTheField, .putInTheField(path))] : [])
         case .site(let address):
-            return [Item(.feedLinkOpenInBrowser, .openInBrowser),
-                    Item(.feedLinkCopyAddress, .copy(address))]
+            // A mail address is no page.
+            let page = address.lowercased().hasPrefix("http")
+            return [Item(.feedLinkOpenInBrowser, .openInBrowser)]
+                + (page ? [Item(.feedLinkOpenInWindow, .openInWindow)] : [])
+                + [Item(.feedLinkCopyAddress, .copy(address))]
         case .other(let address):
             return [Item(.feedLinkOpen, .open(keys: [])),
                     Item(.feedLinkCopyAddress, .copy(address))]

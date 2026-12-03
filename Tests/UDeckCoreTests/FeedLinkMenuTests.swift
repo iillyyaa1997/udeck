@@ -36,7 +36,12 @@ struct FeedLinkMenuTests {
         #expect(FeedLinkMenu.items(for: .folder(path: "/a"), hasField: true).map(\.action)
             == [.open(keys: []), .copy("/a"), .putInTheField("/a")])
         #expect(FeedLinkMenu.items(for: .folder(path: "/a"), hasField: true).first?.phrase == .feedLinkOpenInFinder)
-        #expect(FeedLinkMenu.items(for: .site("https://x.org"), hasField: true).map(\.action) == [.openInBrowser, .copy("https://x.org")])
+        #expect(FeedLinkMenu.items(for: .site("https://x.org"), hasField: true).map(\.action)
+            == [.openInBrowser, .openInWindow, .copy("https://x.org")])
+        #expect(FeedLinkMenu.items(for: .site("mailto:me@x.org"), hasField: true).map(\.action)
+            == [.openInBrowser, .copy("mailto:me@x.org")], "a mail address is no page")
+        #expect(FeedLinkMenu.items(for: .file(path: "/a/r.html", line: nil), hasField: false).map(\.action)
+            == [.openInWindow, .openInBrowser, .open(keys: []), .open(keys: ["option"]), .open(keys: ["command"]), .copy("/a/r.html")])
         #expect(FeedLinkMenu.items(for: .other("agents://1"), hasField: true).map(\.action) == [.open(keys: []), .copy("agents://1")])
     }
 
@@ -51,7 +56,7 @@ struct FeedLinkMenuTests {
     @Test("every item said in both languages")
     func said() {
         for phrase in [Phrase.feedLinkOpenInEditor, .feedLinkQuickLook, .feedLinkShowInFinder, .feedLinkOpenInFinder, .feedLinkCopyPath,
-                       .feedLinkPutInTheField, .feedLinkOpenInBrowser, .feedLinkCopyAddress, .feedLinkOpen] {
+                       .feedLinkPutInTheField, .feedLinkOpenInBrowser, .feedLinkCopyAddress, .feedLinkOpen, .feedLinkOpenInWindow] {
             #expect(!Strings(.english)(phrase).isEmpty && !Strings(.russian)(phrase).isEmpty)
             #expect(Strings(.english)(phrase) != Strings(.russian)(phrase) || phrase == .feedLinkQuickLook)
         }
