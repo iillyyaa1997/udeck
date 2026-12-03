@@ -140,7 +140,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: [plan, builds]
     if: needs.plan.outputs.matrix != '[]'
-    runs-on: macos-26
+    runs-on: xcode-27
     # The plugins group's longest part, with room: on Tart a third of it took
     # about an hour, most of which was the walks the accessibility helper replaced.
     timeout-minutes: 150
