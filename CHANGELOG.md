@@ -19,6 +19,12 @@ for what that promises.
   conversation was drawn in could go on measuring itself for ever. A feed now
   draws its newest entries and more as you scroll up; a long one opens
   sooner.
+- **A page in an answer is a card**: an `.html` file on this Mac the answer
+  speaks of is drawn under it — its picture, title, path and when it changed,
+  made from the file with nothing fetched. A click opens it in a window of
+  uDeck's beside the panel, drawn again as the file changes; ⌘ and «In the
+  Browser» open the browser. A site opens in such a window from its link's
+  menu. For plugins: a feed entry's `pages`.
 - **The field's first line is whole again**: since 0.9.40 a message field
   whose text fits it showed only the bottom of its first line, seemed not
   to grow and had a scroller.
