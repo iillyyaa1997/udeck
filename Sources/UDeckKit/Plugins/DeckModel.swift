@@ -401,6 +401,9 @@ public final class DeckModel {
     /// beside a widened list — a title line made shorter, not pushed past
     /// the edge.
     public internal(set) var sideLeft: [UUID: Int] = [:]
+    /// The rows each card on the board takes where that is more than its own:
+    /// it goes down to the panel's bottom (`cardShows`).
+    var shownRows: [UUID: Int] = [:]
     /// The window whose card the panel shows as a whole tab now, chosen in
     /// its tab bar (`WindowPlace.tab`); nil while a tab of the board is shown.
     public internal(set) var tabShown: UUID?
@@ -833,7 +836,7 @@ public final class DeckModel {
                 let size = window.place.isAway ? placeSizes[window.id] : nil
                 let columns = min(size?.columns ?? window.width, sideLeft[window.id] ?? .max)
                 return ResidentRuns.View(id: window.id.uuidString, columns: max(1, columns),
-                                         rows: size?.rows ?? window.height, place: window.place.rawValue,
+                                         rows: size?.rows ?? rowsShown(of: window), place: window.place.rawValue,
                                          keep: window.keep)
             }
         }
@@ -1056,8 +1059,9 @@ public final class DeckModel {
         restartPolling()
     }
 
-    public func place(windowID: UUID, in tabID: UUID, column: Int, row: Int, width: Int? = nil, height: Int? = nil) {
-        layout.place(windowID: windowID, in: tabID, column: column, row: row, width: width, height: height)
+    public func place(windowID: UUID, in tabID: UUID, column: Int, row: Int, width: Int? = nil, height: Int? = nil,
+                      isShort: Bool? = nil) {
+        layout.place(windowID: windowID, in: tabID, column: column, row: row, width: width, height: height, isShort: isShort)
         saveLayout()
     }
 

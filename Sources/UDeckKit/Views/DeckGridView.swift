@@ -33,6 +33,8 @@ struct DeckGridView: View {
         var width: Int
         var height: Int
         var isResizing: Bool
+        /// Resized to end over the panel's bottom, with nothing under it.
+        var isShort = false
     }
 
     var body: some View {
@@ -42,7 +44,8 @@ struct DeckGridView: View {
                 columns: model.layout.columns,
                 rowHeight: GridMetrics.rowHeight(available: geometry.size.height, rows: committedRows,
                                                  nominal: theme.gridRowHeight, spacing: theme.gridSpacing),
-                spacing: theme.gridSpacing
+                spacing: theme.gridSpacing,
+                available: geometry.size.height
             )
 
             ScrollView(.vertical) {
@@ -75,12 +78,15 @@ struct DeckGridView: View {
                         )
                         .frame(
                             width: metrics.width(cells: placed.width),
-                            height: metrics.height(cells: placed.height)
+                            height: height(of: window, metrics)
                         )
                         .offset(
                             x: metrics.x(column: placed.column),
                             y: metrics.y(row: placed.row)
                         )
+                        .onChange(of: rowsShown(window, metrics), initial: true) { _, rows in
+                            model.cardShows(rows, for: window.id)
+                        }
                         .zIndex(draft?.id == window.id ? 1 : 0)
                         }
                     }
@@ -126,7 +132,28 @@ struct DeckGridView: View {
     /// Where the tab's cards are, in the grid's space.
     private func cards(_ metrics: GridMetrics) -> [CGRect] {
         windows.map { CGRect(x: metrics.x(column: $0.column), y: metrics.y(row: $0.row),
-                             width: metrics.width(cells: $0.width), height: metrics.height(cells: $0.height)) }
+                             width: metrics.width(cells: $0.width), height: height(of: $0, metrics)) }
+    }
+
+    /// Whether a window goes down to the panel's bottom, whatever its rows.
+    private func reachesBottom(_ window: GridWindow) -> Bool {
+        GridRows.reachesBottom(window, among: windows, nominal: theme.gridRowHeight, spacing: theme.gridSpacing,
+                               usual: shell.usualHeight)
+    }
+
+    /// How tall a window is drawn: its rows — or down to the panel's bottom,
+    /// unless it is being moved or resized itself.
+    private func height(of window: GridWindow, _ metrics: GridMetrics) -> CGFloat {
+        let own = metrics.height(cells: draftApplied(to: window).height)
+        guard draft?.id != window.id, reachesBottom(window) else { return own }
+        return max(own, metrics.available - metrics.y(row: window.row))
+    }
+
+    /// The rows a window at rest takes: its own, or as many as there are down
+    /// to the panel's bottom.
+    private func rowsShown(_ window: GridWindow, _ metrics: GridMetrics) -> Int {
+        guard reachesBottom(window) else { return window.height }
+        return max(window.height, metrics.rows(forHeight: metrics.available - metrics.y(row: window.row) + metrics.spacing))
     }
 
     /// What a window is called where its cell says it went elsewhere.
@@ -190,12 +217,16 @@ struct DeckGridView: View {
                 window.width + metrics.columns(forWidth: translation.width),
                 min: max(1, hints.minimumWidth), max: columns - window.column
             )
+            let shown = rowsShown(window, metrics)
             let height = clamp(
-                window.height + metrics.rows(forHeight: translation.height),
-                min: max(1, hints.minimumHeight), max: DeckLayout.maximumWindowHeight
+                shown + metrics.rows(forHeight: translation.height),
+                min: max(1, hints.minimumHeight), max: max(shown, DeckLayout.maximumWindowHeight)
             )
+            let bottom = metrics.y(row: window.row) + metrics.height(cells: height)
+            let under = windows.contains { $0.id != window.id && $0.row >= window.row + window.height && $0.columnRange.overlaps(window.columnRange) }
             draft = Draft(id: window.id, column: window.column, row: window.row,
-                          width: width, height: height, isResizing: true)
+                          width: width, height: height, isResizing: true,
+                          isShort: !under && bottom + metrics.rowHeight / 2 < metrics.available)
         } else {
             let column = clamp(
                 window.column + metrics.columns(forWidth: translation.width),
@@ -213,7 +244,8 @@ struct DeckGridView: View {
         model.place(
             windowID: draft.id, in: tab.id,
             column: draft.column, row: draft.row,
-            width: draft.width, height: draft.height
+            width: draft.width, height: draft.height,
+            isShort: draft.isResizing ? draft.isShort : nil
         )
         self.draft = nil
     }
@@ -230,6 +262,8 @@ struct GridMetrics {
     var columns: Int
     var rowHeight: CGFloat
     var spacing: CGFloat
+    /// The panel's height for the cards.
+    var available: CGFloat
 
     var columnWidth: CGFloat {
         max(1, (contentWidth - spacing * CGFloat(columns - 1)) / CGFloat(columns))

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import UDeckCore
 
@@ -40,5 +41,51 @@ struct GridRowsTests {
         // 30.5 — with the least at 0.6 of 54 the card was 543 points tall.
         let height = GridRows.height(available: 520, rows: 12, nominal: 54, spacing: 14)
         #expect(height * 12 + 14 * 11 <= 520.001)
+    }
+
+    /// The operator's panel: 14" of a laptop, cozy rows; a panel nobody dragged is some 550 points tall.
+    private func reachesBottom(_ window: GridWindow, among windows: [GridWindow]? = nil) -> Bool {
+        GridRows.reachesBottom(window, among: windows ?? [window], nominal: 54, spacing: 14, usual: 550)
+    }
+
+    private func card(column: Int = 0, row: Int = 0, width: Int = 12, height: Int) -> GridWindow {
+        GridWindow(pluginID: PluginIdentifier(rawValue: "sample")!, column: column, row: row, width: width, height: height)
+    }
+
+    @Test("a chat grows with the panel: dragged lower, the panel was empty under its ten rows; a clock of three stays one")
+    func growsWithThePanel() {
+        #expect(reachesBottom(card(height: 10)))
+        #expect(!reachesBottom(card(height: 3)))
+    }
+
+    @Test("a card with another under it ends at its rows, the lower one goes down to the bottom; beside it nothing changes")
+    func onlyTheLowest() {
+        let upper = card(width: 8, height: 7), under = card(column: 4, row: 7, width: 4, height: 3)
+        let beside = card(column: 8, width: 4, height: 2)
+        #expect(!reachesBottom(upper, among: [upper, under]))
+        #expect(reachesBottom(under, among: [upper, under]))
+        #expect(reachesBottom(upper, among: [upper, beside]))
+        #expect(!reachesBottom(beside, among: [upper, beside]))
+    }
+
+    @Test("a card made shorter than the panel stays as short, until it is dragged down to the bottom again; moved, it stays what it was")
+    func madeShorter() {
+        var layout = DeckLayout.firstRun()
+        let tab = layout.tabs[0].id
+        let id = layout.addWindow(pluginID: PluginIdentifier(rawValue: "sample")!, to: tab)!
+        func window() -> GridWindow { layout.window(withID: id)!.window }
+        layout.place(windowID: id, in: tab, column: 0, row: 0, width: 12, height: 8, isShort: true)
+        #expect(!reachesBottom(window()))
+        layout.place(windowID: id, in: tab, column: 2, row: 0, width: 10, height: 8)
+        #expect(!reachesBottom(window()))
+        layout.place(windowID: id, in: tab, column: 2, row: 0, width: 10, height: 10, isShort: false)
+        #expect(reachesBottom(window()))
+    }
+
+    @Test("a layout of before says nothing of it, and is written as it was")
+    func oldLayout() throws {
+        let old = try JSONEncoder().encode(card(height: 10))
+        #expect(!String(decoding: old, as: UTF8.self).contains("isShort"))
+        #expect(try JSONDecoder().decode(GridWindow.self, from: old).isShort == nil)
     }
 }

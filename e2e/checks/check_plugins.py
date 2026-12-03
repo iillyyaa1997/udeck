@@ -8311,7 +8311,7 @@ AGENTS_ROOT = _Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agen
 
 
 
-def _look(machine, check_dir, lab, name, dark, values, width=8, extra=None):
+def _look(machine, check_dir, lab, name, dark, values, width=8, extra=None, height=11):
     """Agents with the stand-in CLI, uDeck dark or light, Agents' look settings `values`; one rich answer drawn."""
     _prepare(machine, check_dir, lab, main="c1", launch=False)
     root = shlex.quote(str(AGENTS_ROOT))
@@ -8329,7 +8329,7 @@ def _look(machine, check_dir, lab, name, dark, values, width=8, extra=None):
            "Agents' look")
     tab = str(uuid.uuid4()).upper()
     _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Работа", "windows": [
-        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": 11}]}]}, "placing Agents")
+        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": height}]}]}, "placing Agents")
     app.launch(machine)
     machine.sleep(4)
     _open_the_panel(machine, "opening the panel")
@@ -8759,7 +8759,15 @@ def _middle(frame):
 
 def check_panel_resize(machine, check_dir, lab):
     """Q271 «1» on a dark panel: the strip at the bottom and the side edges shown with the pointer on the panel; the bottom dragged — taller, down only; a side — wider to both sides, centred; a double click — the screen's own size; kept in the settings for the screen."""
-    _look(machine, check_dir, lab, "resize 0 open", True, {})
+    _look(machine, check_dir, lab, "resize 0 open", True, {}, height=8)
+
+    def under_the_field(step):
+        found = [w for w in ui.walk(machine, step, ui.PANEL) if w.frame]
+        field = next(w.frame for w in found if w.identifier == "row.input.message")
+        edge = next(w.frame for w in found if w.identifier == "panel.resize.bottom")
+        return round(edge[1] - field[1] - field[3])
+
+    under = under_the_field("the field over the panel's bottom")
     bottom = _handle_frame(machine, "bottom", "the handles")
     right = _handle_frame(machine, "right", "the handles")
     left = _handle_frame(machine, "left", "the handles")
@@ -8775,6 +8783,10 @@ def check_panel_resize(machine, check_dir, lab):
     print("resize taller:", taller)
     if abs((taller[1] - bottom[1]) - 120) > 3:
         raise CheckFailed(f"the bottom went {taller[1] - bottom[1]} points down, not 120")
+    under_now = under_the_field("the field in the taller panel")
+    print("resize field over the bottom:", under, "→", under_now)
+    if abs(under_now - under) > 3 or under > 60:
+        raise CheckFailed(f"the chat did not grow with the panel: its field ended {under} points over the bottom, now {under_now}")
     right_now = _handle_frame(machine, "right", "before the side")
     left_now = _handle_frame(machine, "left", "before the side")
     x, y = _middle(right_now)

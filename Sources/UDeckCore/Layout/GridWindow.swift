@@ -47,6 +47,10 @@ public struct GridWindow: Identifiable, Codable, Equatable, Sendable {
     /// title of its window and of its tab.
     public var showing: String?
 
+    /// The person made it end over the panel's bottom: it is not drawn down
+    /// to it (`GridRows.reachesBottom`). Nil until then.
+    public var isShort: Bool?
+
     /// Where it was last on the screen shown in `place`.
     public func frame(in place: WindowPlace) -> [Double]? {
         placeFrames?[place.rawValue]

@@ -165,6 +165,20 @@ extension DeckModel {
         restartResidents()
     }
 
+    /// The card with `id` takes `rows` of the board — more than its own when
+    /// it goes down to the panel's bottom (`GridRows.reachesBottom`): its
+    /// plugin is told so when that changes.
+    func cardShows(_ rows: Int, for id: UUID) {
+        guard rows != shownRows[id] ?? layout.window(withID: id)?.window.height else { return }
+        shownRows[id] = rows
+        restartResidents()
+    }
+
+    /// The rows a card in its cell takes.
+    func rowsShown(of window: GridWindow) -> Int {
+        window.place.isAway ? window.height : max(window.height, shownRows[window.id] ?? 0)
+    }
+
     /// The board was drawn `width` points to a column: what a window shown
     /// elsewhere is measured in.
     func boardColumnWidth(_ width: CGFloat) {

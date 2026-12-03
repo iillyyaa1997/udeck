@@ -175,7 +175,8 @@ public struct DeckLayout: Codable, Equatable, Sendable {
         column: Int,
         row: Int,
         width: Int? = nil,
-        height: Int? = nil
+        height: Int? = nil,
+        isShort: Bool? = nil
     ) {
         guard let tabIndex = index(ofTab: tabID),
               let windowIndex = tabs[tabIndex].windows.firstIndex(where: { $0.id == windowID })
@@ -185,6 +186,7 @@ public struct DeckLayout: Codable, Equatable, Sendable {
         tabs[tabIndex].windows[windowIndex].row = row
         if let width { tabs[tabIndex].windows[windowIndex].width = width }
         if let height { tabs[tabIndex].windows[windowIndex].height = height }
+        if let isShort { tabs[tabIndex].windows[windowIndex].isShort = isShort ? true : nil }
 
         tabs[tabIndex].windows = GridEngine.normalized(
             tabs[tabIndex].windows, columns: columns, pinned: windowID

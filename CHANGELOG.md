@@ -10,6 +10,10 @@ for what that promises.
 
 ## [Unreleased]
 
+- **A chat grows with the panel**: dragged lower, the panel was empty under a
+  card of ten rows. A card that goes most of the way down the panel is drawn
+  down to its bottom now, however tall that is, full screen too; a short one
+  stays as it is, and so does one you make shorter.
 - Agents (installed separately): a chat that works by itself — it answers a
   bot's messages or a mailbox — and has stopped listening after an error or a
   restart is started again, and the chat says so. One asked to stop is left.
