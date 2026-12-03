@@ -26,11 +26,19 @@ struct GridRowsTests {
 
     @Test("a tab far taller than the panel stops shrinking at 60% of a row, and scrolls")
     func floor() {
-        #expect(GridRows.height(available: 300, rows: 40, nominal: 54, spacing: 14) == 54 * 0.6)
+        #expect(GridRows.height(available: 300, rows: 40, nominal: 54, spacing: 14) == 54 * 0.5)
     }
 
     @Test("nothing to measure yet: the theme's height")
     func unmeasured() {
         #expect(GridRows.height(available: 0, rows: 8, nominal: 54, spacing: 14) == 54)
+    }
+
+    @Test("a card of 12 rows in the cozy density still fits a laptop's panel: it was cut off at the top (the operator, 12-03)")
+    func twelveRows() {
+        // 520 points for the cards, 54-point rows, 14 between them: shrunk to
+        // 30.5 — with the least at 0.6 of 54 the card was 543 points tall.
+        let height = GridRows.height(available: 520, rows: 12, nominal: 54, spacing: 14)
+        #expect(height * 12 + 14 * 11 <= 520.001)
     }
 }

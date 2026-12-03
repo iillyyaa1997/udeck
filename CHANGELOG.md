@@ -28,6 +28,8 @@ for what that promises.
 - **The field's first line is whole again**: since 0.9.40 a message field
   whose text fits it showed only the bottom of its first line, seemed not
   to grow and had a scroller.
+- **A tall card fits the panel**: one a little taller than the panel was cut
+  off at its top; its rows are shrunk further now, before that.
 - **The board of all chats fits its card**: with many groups it was wider
   than the card, with no ✕, no search and no chat's name in sight, and could
   not be scrolled. Its columns are scrolled sideways now.
