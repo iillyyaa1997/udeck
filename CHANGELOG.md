@@ -15,6 +15,10 @@ for what that promises.
   a side to make it wider, to both sides at once, as it hangs under the
   notch. The size is said while you drag, kept for each display, and a
   double click on the strip brings back the screen's own.
+- **uDeck no longer hangs after a message is sent** (macOS 26): the list a
+  conversation was drawn in could go on measuring itself for ever. A feed now
+  draws its newest entries and more as you scroll up; a long one opens
+  sooner.
 - **The field's first line is whole again**: since 0.9.40 a message field
   whose text fits it showed only the bottom of its first line, seemed not
   to grow and had a scroller.
