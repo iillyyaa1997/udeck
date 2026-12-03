@@ -125,7 +125,7 @@ struct BarRowTests {
         #expect(cut.first?.pages?.count == 6)
         let object = try #require(StrictJSON.parse(Array(json.utf8)).value?.object)
         #expect(ContractFeatures.used(byCard: object).contains(.rowField(row: "feed", field: "pages")))
-        #expect(ContractFeatures.release(of: .rowField(row: "feed", field: "pages")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "feed", field: "pages")) == .released(SemanticVersion(major: 0, minor: 9, patch: 42)))
     }
 
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")

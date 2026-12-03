@@ -155,8 +155,9 @@ public enum ContractFeatures {
     /// right-click menus and drops, and a feed's earlier entries; 0.9.38
     /// changes nothing in it; 0.9.39 brings a card's look, the colour
     /// setting, a badge of parts and the menu it opens; 0.9.40 brings a card's
-    /// side and what a group heading's mark means.
-    static let reviewedAt = "0.9.40"
+    /// side and what a group heading's mark means; 0.9.41 changes nothing in
+    /// it; 0.9.42 brings a feed entry's pages.
+    static let reviewedAt = "0.9.42"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -286,7 +287,7 @@ public enum ContractFeatures {
         add(menuGroupsRelease, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
         add(menuGroupsRelease, MenuColor.allCases.map { .menuColor($0.rawValue) })
         add(menuGroupsRelease, [.rowField(row: "feed", field: "before")])
-        add(.next, [.rowField(row: "feed", field: "pages")])
+        add(.released(SemanticVersion(major: 0, minor: 9, patch: 42)), [.rowField(row: "feed", field: "pages")])
 
         // A card's look — its feed's style, colours and text — and the
         // setting type for a colour (Q202, Q204, Q210): 0.9.39.

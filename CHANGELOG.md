@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.42] — 2026-12-03
 
 - **The open panel's size is yours**: with the pointer on it, a strip shows at
   its bottom and thin edges at its sides — drag the strip to make it taller,
@@ -26,14 +26,6 @@ for what that promises.
   Browser» open the browser. The page reads its own folder only, and there
   nothing hidden. A site opens in such a window from its link's
   menu. For plugins: a feed entry's `pages`.
-- **The field's first line is whole again**: since 0.9.40 a message field
-  whose text fits it showed only the bottom of its first line, seemed not
-  to grow and had a scroller.
-- **A tall card fits the panel**: one a little taller than the panel was cut
-  off at its top; its rows are shrunk further now, before that.
-- **The board of all chats fits its card**: with many groups it was wider
-  than the card, with no ✕, no search and no chat's name in sight, and could
-  not be scrolled. Its columns are scrolled sideways now.
 - **A link's menu on a right-click** in a feed: a file opens in the editor,
   in Quick Look or in Finder, and its path is copied or put in the card's
   field; a folder opens in Finder, copied or put in the field; a site opens
@@ -56,6 +48,17 @@ for what that promises.
   long, once. A chat paused at a limit says there when it goes on.
   On a Mac it never ran on, its first chats have uDeck's tools and their
   status line at once, not after Agents is started again.
+
+## [0.9.41] — 2026-12-03
+
+- **The field's first line is whole again**: since 0.9.40 a message field
+  whose text fits it showed only the bottom of its first line, seemed not
+  to grow and had a scroller.
+- **A tall card fits the panel**: one a little taller than the panel was cut
+  off at its top; its rows are shrunk further now, before that.
+- **The board of all chats fits its card**: with many groups it was wider
+  than the card, with no ✕, no search and no chat's name in sight, and could
+  not be scrolled. Its columns are scrolled sideways now.
 
 ## [0.9.40] — 2026-12-01
 

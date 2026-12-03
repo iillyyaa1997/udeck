@@ -759,7 +759,7 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   and later) — absolute paths — are drawn above it: pictures as pictures, one
   alone larger, any other file as its icon and name; a click opens them in
   Quick Look, the entry's files one after another. A uDeck before it draws
-  the text alone. An `assistant` entry's `pages` (the next uDeck) — absolute
+  the text alone. An `assistant` entry's `pages` (uDeck 0.9.42 and later) — absolute
   paths of `.html` files, six at most — are drawn under it as cards: the page's
   picture, title and path, made from the file with nothing fetched; a click
   opens it in a window of uDeck's. There the page has its scripts and the
