@@ -17,6 +17,10 @@ for what that promises.
   when the panel changes its size, and the cards have a row more.
 - **A new tab's name can be typed** again on macOS 27: the field took no keys, and
   the tab stayed «New tab».
+- **One uDeck at a time**: started a second time, by its own program, uDeck
+  shows the panel of the one that runs and goes. Two used to take the plugins
+  from each other. `uDeck --version` says which it is, and a word that is no
+  option opens nothing.
 - **A chat scrolls up to its first message**: it stopped at the last 300
   entries, and after Agents started again at less. Earlier ones are read from
   the chat's file as you get to them, what you read staying where it is, and
