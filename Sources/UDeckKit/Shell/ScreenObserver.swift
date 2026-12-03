@@ -53,8 +53,16 @@ public final class ScreenObserver {
             backingScale: screen.backingScaleFactor,
             safeAreaTop: screen.safeAreaInsets.top,
             auxiliaryTopLeft: screen.auxiliaryTopLeftArea,
-            auxiliaryTopRight: screen.auxiliaryTopRightArea
+            auxiliaryTopRight: screen.auxiliaryTopRightArea,
+            keptID: uuid(of: screen)
         )
+    }
+
+    /// The display's UUID, kept by the system across restarts and reconnections.
+    static func uuid(of screen: NSScreen) -> String? {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String?
     }
 
     /// A stable id for a display.

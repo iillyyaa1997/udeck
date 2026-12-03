@@ -58,6 +58,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onPhaseChange = { [weak model] phase in
             model?.panelIsVisible = phase.isVisible
         }
+        // The open panel's size, dragged on a screen: kept for that screen.
+        controller.onOpenSizeChosen = { [weak model] screen, size in
+            guard let model else { return }
+            var settings = model.settings
+            var sizes = settings.openPanelSizes ?? [:]
+            sizes[screen] = size
+            settings.openPanelSizes = sizes.isEmpty ? nil : sizes
+            model.update(settings: settings)
+        }
         model.onPluginsChanged = { [weak self] in
             self?.rebuildStatusMenu()
             // A window of its own opened before the plugins were read was

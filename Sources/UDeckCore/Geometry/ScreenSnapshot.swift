@@ -14,6 +14,10 @@ public struct ScreenSnapshot: Equatable, Sendable, Identifiable {
     /// Stable across a re-enumeration of screens; `NSScreen` has no such id of
     /// its own before macOS 26, so `UDeckKit` derives it from the display id.
     public let id: String
+    /// What something kept for this display is kept under — its size of the
+    /// panel (Q271 «1»): the display's UUID, the same after a restart, which
+    /// the display id of `id` is not promised to be. `id` where there is none.
+    public let keptID: String
     public let name: String
     public let frame: CGRect
     public let visibleFrame: CGRect
@@ -37,9 +41,11 @@ public struct ScreenSnapshot: Equatable, Sendable, Identifiable {
         backingScale: CGFloat,
         safeAreaTop: CGFloat,
         auxiliaryTopLeft: CGRect?,
-        auxiliaryTopRight: CGRect?
+        auxiliaryTopRight: CGRect?,
+        keptID: String? = nil
     ) {
         self.id = id
+        self.keptID = keptID ?? id
         self.name = name
         self.frame = frame
         self.visibleFrame = visibleFrame

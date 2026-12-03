@@ -235,6 +235,8 @@ public final class PanelController {
         shell.onInteract = { [weak self] in self?.noteInteraction() }
         shell.onToggleFullscreen = { [weak self] in self?.toggleFullscreen() }
         shell.onCollapse = { [weak self] in self?.close() }
+        shell.onResize = { [weak self] handle, translation, ended in self?.resize(handle, by: translation, ended: ended) }
+        shell.onResetSize = { [weak self] in self?.resetOpenSize() }
     }
 
     public func start() {
@@ -533,7 +535,52 @@ public final class PanelController {
     }
 
     private func geometry(for screen: ScreenSnapshot) -> PanelGeometry {
-        PanelGeometry(screen: screen, tuning: settings.gesture, metrics: settings.panel)
+        let chosen = liveOpenSize?.screen == screen.keptID ? liveOpenSize?.size : settings.openPanelSizes?[screen.keptID]
+        return PanelGeometry(screen: screen, tuning: settings.gesture, metrics: settings.panel, openSize: chosen)
+    }
+
+    // MARK: - Size
+
+    /// Told when a size is chosen for a screen by dragging, or nil when a
+    /// double click puts it back: the settings keep it (Q271 «1»).
+    public var onOpenSizeChosen: ((String, PanelSize?) -> Void)?
+
+    /// The size while a handle is dragged, for the screen it is on: the
+    /// panel follows it before the settings have it.
+    private var liveOpenSize: (screen: String, size: PanelSize)?
+    /// Where the drag began.
+    private var resizeStart: CGSize?
+
+    /// A handle dragged: the open panel follows, within what its screen
+    /// allows; let go, the size is kept for that screen.
+    private func resize(_ handle: PanelResize.Handle, by translation: CGSize, ended: Bool) {
+        guard state.phase == .open, let geometry else { return }
+        let start = resizeStart ?? geometry.openContentSize
+        resizeStart = start
+        let size = PanelResize.size(from: start, dragging: handle, by: translation, within: geometry.openLimits)
+        liveOpenSize = (geometry.screen.keptID, PanelSize(size))
+        shell.resizing = ended ? nil : size
+        applyPhase(animated: false)
+        guard ended else { return }
+        resizeStart = nil
+        // Let go past the edge — dragged to the limit — the pointer is off the
+        // panel: the panel stays until it has been on it again, rather than
+        // leave with the pointer it was only dragged by.
+        pointerHasBeenOnThePanel = false
+        DeckLog.panel.notice("panel resized on \(geometry.screen.id, privacy: .public) to \(PanelResize.label(size), privacy: .public)")
+        onOpenSizeChosen?(geometry.screen.keptID, PanelSize(size))
+        liveOpenSize = nil
+    }
+
+    /// Back to the size the screen gives the panel.
+    private func resetOpenSize() {
+        guard let geometry else { return }
+        resizeStart = nil
+        liveOpenSize = nil
+        shell.resizing = nil
+        DeckLog.panel.notice("panel size on \(geometry.screen.id, privacy: .public) back to the screen's")
+        onOpenSizeChosen?(geometry.screen.keptID, nil)
+        applyPhase(animated: true)
     }
 
     // MARK: - Pointer

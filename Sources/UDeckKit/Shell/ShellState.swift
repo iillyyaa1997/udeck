@@ -118,6 +118,14 @@ public final class ShellState {
     /// `CardMenu.settings`): Settings opened on the plugin's page.
     public var onOpenPluginSettings: (PluginIdentifier, String) -> Void = { _, _ in }
 
+    /// The open panel's handles (Q271 «1»): a handle dragged this far from
+    /// where the drag began, `true` once it is let go; and a double click
+    /// on it — back to the size the screen gives it.
+    public var onResize: (PanelResize.Handle, CGSize, Bool) -> Void = { _, _, _ in }
+    public var onResetSize: () -> Void = {}
+    /// The size while a handle is dragged, said by the handles; nil otherwise.
+    public internal(set) var resizing: CGSize?
+
     public init() {}
 }
 

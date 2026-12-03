@@ -63,6 +63,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// a notch; nil until chosen, which is yes.
     public var islandGlowsWhenWaiting: Bool?
 
+    /// The open panel's size as the person dragged it, by screen (`ScreenSnapshot.keptID`):
+    /// each screen its own, none until dragged there (Q271 «1»).
+    public var openPanelSizes: [String: PanelSize]?
+
     /// Default lifetime applied to a card whose producer did not declare a
     /// `ttl`. Kept generous: a producer that forgot to declare one should not
     /// be accused of being broken a few seconds later.
@@ -194,6 +198,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         heldPanelLeave: HeldPanelLeave? = nil,
         notchAttention: NotchAttention? = nil,
         islandGlowsWhenWaiting: Bool? = nil,
+        openPanelSizes: [String: PanelSize]? = nil,
         defaultCardTTL: TimeInterval = 60,
         silentTTLMultiplier: Double = 3,
         pluginExecutableSearchPath: [String] = PluginEnvironment.defaultSearchPath,
@@ -217,6 +222,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.heldPanelLeave = heldPanelLeave
         self.notchAttention = notchAttention
         self.islandGlowsWhenWaiting = islandGlowsWhenWaiting
+        self.openPanelSizes = openPanelSizes
         self.defaultCardTTL = defaultCardTTL
         self.silentTTLMultiplier = silentTTLMultiplier
         self.pluginExecutableSearchPath = pluginExecutableSearchPath
@@ -419,6 +425,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         notchAttention = (try? c.decodeIfPresent(String.self, forKey: .notchAttention)).flatMap { $0 }
             .flatMap(NotchAttention.init(rawValue:))
         islandGlowsWhenWaiting = (try? c.decodeIfPresent(Bool.self, forKey: .islandGlowsWhenWaiting)) ?? nil
+        // A size that does not read costs only the sizes, not the file.
+        openPanelSizes = (try? c.decodeIfPresent([String: PanelSize].self, forKey: .openPanelSizes)) ?? nil
         defaultCardTTL = try c.decodeIfPresent(TimeInterval.self, forKey: .defaultCardTTL)
             ?? defaults.defaultCardTTL
         silentTTLMultiplier = try c.decodeIfPresent(Double.self, forKey: .silentTTLMultiplier)

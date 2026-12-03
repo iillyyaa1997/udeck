@@ -11,12 +11,16 @@ public struct PanelGeometry: Equatable, Sendable {
     public let screen: ScreenSnapshot
     public let tuning: GestureTuning
     public let metrics: PanelMetrics
+    /// The open panel's size chosen on this screen by dragging it (Q271 «1»),
+    /// nil for what the metrics make of the screen.
+    public let openSize: PanelSize?
 
 
-    public init(screen: ScreenSnapshot, tuning: GestureTuning, metrics: PanelMetrics) {
+    public init(screen: ScreenSnapshot, tuning: GestureTuning, metrics: PanelMetrics, openSize: PanelSize? = nil) {
         self.screen = screen
         self.tuning = tuning
         self.metrics = metrics
+        self.openSize = openSize
     }
 
     /// The anchor the panel grows out of: the real notch when the screen has
@@ -175,12 +179,37 @@ public struct PanelGeometry: Equatable, Sendable {
     }
 
     public var openFrame: CGRect {
-        let usableHeight = screen.panelTopY - screen.visibleFrame.minY
-        return hangingFrame(
-            width: min(screen.frame.width * metrics.openWidthFraction, metrics.openMaxWidth),
-            height: min(usableHeight * metrics.openHeightFraction, metrics.openMaxHeight)
-        )
+        let size = openContentSize
+        return hangingFrame(width: size.width, height: size.height)
     }
+
+    /// The open panel's width and the height of its content: as chosen on
+    /// this screen, kept within what the screen allows now — a size chosen on
+    /// a larger resolution shrinks to fit — else the metrics' own.
+    public var openContentSize: CGSize {
+        guard let openSize else { return defaultOpenSize }
+        return openLimits.clamped(openSize.cgSize)
+    }
+
+    /// What the metrics make of this screen, before anything is dragged — and
+    /// what a double click on the handle goes back to.
+    public var defaultOpenSize: CGSize {
+        CGSize(width: min(screen.frame.width * metrics.openWidthFraction, metrics.openMaxWidth),
+               height: min(usableHeight * metrics.openHeightFraction, metrics.openMaxHeight))
+    }
+
+    /// How small and how large the open panel can be dragged here: no
+    /// narrower than room for one card and its field, no wider than the
+    /// screen, no taller than from the menu bar to the Dock.
+    public var openLimits: PanelResize.Limits {
+        PanelResize.Limits(min: CGSize(width: min(Self.openMinimum.width, screen.frame.width),
+                                       height: min(Self.openMinimum.height, usableHeight)),
+                           max: CGSize(width: screen.frame.width, height: usableHeight))
+    }
+
+    public static let openMinimum = CGSize(width: 420, height: 260)
+
+    private var usableHeight: CGFloat { screen.panelTopY - screen.visibleFrame.minY }
 
     /// The window the panel lives in, which is **not** the panel.
     ///

@@ -4,6 +4,8 @@ import UDeckCore
 /// What the panel shows, in each of its states.
 public struct DeckRootView: View {
     @Bindable var shell: ShellState
+    /// The pointer is on the panel: its resize handles show.
+    @State private var pointerOnPanel = false
     var model: DeckModel
 
     public init(shell: ShellState, model: DeckModel) {
@@ -102,6 +104,15 @@ public struct DeckRootView: View {
                         IslandMark(theme: theme, summary: summary)
                     }
                 }
+                // The open panel's handles, over its edges and the mark (Q271 «1»).
+                .overlay {
+                    if shell.phase == .open, shell.isSettled {
+                        PanelResizeHandles(style: .current, theme: theme, pointerOnPanel: pointerOnPanel,
+                                           top: shell.topOverhang, resizing: shell.resizing,
+                                           onResize: shell.onResize, onReset: shell.onResetSize)
+                    }
+                }
+                .onHover { pointerOnPanel = $0 }
                 .frame(
                     width: shell.panelRect.width,
                     height: shell.panelRect.height,
