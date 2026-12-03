@@ -82,7 +82,7 @@ struct AgentsWorkLineTests {
         let home = URL(fileURLWithPath: "/tmp/ws-" + UUID().uuidString.prefix(8), isDirectory: true)
         // As on a Mac Agents never ran on: no `.udeck/agents` yet.
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { endKept(in: home) }
         let app = AgentsApp(home: home) { _ in }
         app.keeperExecutable = agents
         app.startMCP()

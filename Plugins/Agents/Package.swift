@@ -14,7 +14,8 @@ let package = Package(
     targets: [
         .target(name: "AgentsCore", dependencies: [.product(name: "UDeckAgents", package: "uDeck")]),
         .executableTarget(name: "agents", dependencies: ["AgentsCore"]),
-        .testTarget(name: "AgentsCoreTests", dependencies: ["AgentsCore", .product(name: "UDeckAgents", package: "uDeck")],
+        .target(name: "AtOnce", path: "Tests/AtOnce", publicHeadersPath: "."),
+        .testTarget(name: "AgentsCoreTests", dependencies: ["AgentsCore", "AtOnce", .product(name: "UDeckAgents", package: "uDeck")],
                     resources: [.copy("Fixtures")]),
     ]
 )

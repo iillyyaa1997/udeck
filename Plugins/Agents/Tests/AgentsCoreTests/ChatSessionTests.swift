@@ -51,17 +51,27 @@ enum TestHomes {
 
 /// Waits for `condition`, looked at every 20 ms on the main actor; throws
 /// when `timeout` passes without it — a hang, not a slow machine: a test that
-/// passes waits no longer for a long one. 30 s by default: ~250 tests run at
-/// once on one main actor, and at a load of 150–230 (other builds on the Mac,
-/// a CI runner) a turn of 2 s took 10 to 19 (measured 12-02, the 20 ms sleep
-/// alone up to 1.4 s); 10 s timed out a run in two.
+/// passes waits no longer for a long one. 2 min by default: at a load of
+/// 150–230 (other builds on the Mac, a CI runner) a turn of 2 s took 10 to 19
+/// (12-02), and 30 s ran out in 4–5 tests of a run (12-03).
 @MainActor
-func until(_ what: String, timeout: Duration = .seconds(30), _ condition: () -> Bool) async throws {
+func until(_ what: String, timeout: Duration = .seconds(120), _ condition: () -> Bool) async throws {
     let deadline = ContinuousClock.now + timeout
     while !condition() {
         guard ContinuousClock.now < deadline else { throw ChatTestError("timed out waiting for \(what)") }
         try await Task.sleep(for: .milliseconds(20))
     }
+}
+
+/// Ends what a test left running under a keeper in `home`, and `home`: a
+/// keeper outlives who started it, and after a test that failed its claude ran
+/// on for hours.
+func endKept(in home: URL) {
+    for record in Keeper.records(home: home) {
+        kill(record.claudePid, SIGKILL)
+        kill(record.pid, SIGKILL)
+    }
+    try? FileManager.default.removeItem(at: home)
 }
 
 struct ChatTestError: Error, CustomStringConvertible {

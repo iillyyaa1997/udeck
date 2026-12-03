@@ -24,7 +24,7 @@ struct KeeperTests {
         let folder = home.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: folder.appendingPathComponent(".fake-unique-session").path, contents: Data())
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { endKept(in: home) }
 
         let channel = try await Keeper.start(keeper: agents, claude: URL(fileURLWithPath: "/usr/bin/python3"),
                                              arguments: [fakeClaude.path, "--replay-user-messages"],
@@ -78,7 +78,7 @@ struct KeeperTests {
         let folder = home.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: folder.appendingPathComponent(".fake-unique-session").path, contents: Data())
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { endKept(in: home) }
 
         let channel = try await Keeper.start(keeper: agents, claude: URL(fileURLWithPath: "/usr/bin/python3"),
                                              arguments: [fakeClaude.path, "--replay-user-messages"],
@@ -115,7 +115,7 @@ struct KeeperTests {
         try #require(FileManager.default.isExecutableFile(atPath: agents.path), "build the agents product first")
         let home = URL(fileURLWithPath: "/tmp/kp-" + UUID().uuidString.prefix(8), isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { endKept(in: home) }
         let channel = try await Keeper.start(keeper: agents, claude: URL(fileURLWithPath: "/bin/sh"),
                                              arguments: ["-c", "read line; echo '{\"type\":\"result\"}'; exit 3"],
                                              environment: ["PATH": "/usr/bin:/bin"], directory: home, home: home)
@@ -147,7 +147,7 @@ struct KeeperTests {
         let folder = home.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: folder.appendingPathComponent(".fake-unique-session").path, contents: Data())
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { endKept(in: home) }
 
         let before = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
         before.keeperExecutable = agents
@@ -184,7 +184,7 @@ struct KeeperTests {
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
         let manager = FileManager.default
         let home = URL(fileURLWithPath: "/tmp/kp-" + UUID().uuidString.prefix(8), isDirectory: true)
-        defer { try? manager.removeItem(at: home) }
+        defer { endKept(in: home) }
         let folder = home.appendingPathComponent("work")
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         manager.createFile(atPath: folder.appendingPathComponent(".fake-unique-session").path, contents: Data())
