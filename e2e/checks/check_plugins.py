@@ -8375,6 +8375,82 @@ def _field_top(machine, step):
     return text.frame, area.frame if area else None
 
 
+def _say(machine, text, wait):
+    """A message sent in Agents' card, and uDeck still answering `wait` seconds later."""
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=20)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, text, f"typing «{text}»")
+    ui.press_return(machine, "sending it")
+    machine.sleep(wait)
+    try:
+        return ui.walk(machine, f"the card after «{text}»", ui.PANEL)
+    except LabError as error:
+        raise CheckFailed(f"uDeck answers no more after «{text}» was sent: {str(error)[:200]}") from None
+
+
+def check_agents_feed_with_an_ask(machine, check_dir, lab):
+    """Three chats, each a rich answer, a short step and a turn that asks for a permission: uDeck answers after every message and shows the question (12-03: it hung in 22 of 26 such chats, its lazy feed measured again and again)."""
+    _look(machine, check_dir, lab, "ask 0 a rich answer", True, {})
+    project = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip() + "/Workspace/udeck"
+    for chat in range(1, 4):
+        if chat > 1:
+            new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=20)
+            machine.click(*new.middle, "＋")
+            machine.sleep(1)
+            option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+            machine.click(*option.middle, "a new Claude session")
+            machine.sleep(2)
+            ui.choose_folder(machine, project, "the folder")
+            machine.sleep(3)
+            _say(machine, "[rich] what came out today?", 5)
+        _say(machine, "[busy 2] build it", 5)
+        found = _say(machine, "Look at the folder", 6)
+        machine.screenshot(check_dir, f"ask {chat} the question")
+        expect(any(w.identifier.startswith("row.ask.allow:") for w in found), f"chat {chat}: no permission asked under the feed")
+
+
+def check_agents_feed_follows(machine, check_dir, lab):
+    """The feed keeps to its newest entry as an answer comes; scrolled up, what is read stays where it is while more comes; scrolled on, the first answer is reached; the person's own message takes it down again."""
+    _look(machine, check_dir, lab, "follow 0 first answer", True, {})
+
+    def shown(found, words):
+        return next((w for w in found if words in (w.title + w.value + w.description) and w.shown and w.frame), None)
+
+    found = _say(machine, "[long 14] one", 16)
+    machine.screenshot(check_dir, "follow 1 a long answer")
+    newest = shown(found, "Paragraph 14 of 14")
+    expect(newest is not None, "the long answer's end is not shown: the feed did not follow it")
+    _say(machine, "[busy 8] build it", 1)
+    x, y = _middle(newest.frame)
+    for _ in range(2):
+        machine.scroll(x, y, 220, "the feed, up")
+        machine.sleep(0.4)
+    machine.sleep(1)
+    found = ui.walk(machine, "the feed, scrolled up", ui.PANEL)
+    read = next((w for w in found if "Paragraph " in w.value + w.title and w.shown and w.frame), None)
+    machine.screenshot(check_dir, "follow 2 reading above")
+    expect(read is not None and shown(found, "Paragraph 14 of 14") is None, "the feed was not scrolled up")
+    machine.sleep(8)
+    words = (read.value or read.title)[:22]
+    later = shown(ui.walk(machine, "the feed, after more came", ui.PANEL), words)
+    machine.screenshot(check_dir, "follow 3 after more came")
+    expect(later is not None and abs(later.frame[1] - read.frame[1]) <= 2,
+           f"what was read moved as more came: «{words}» at {read.frame}, then {later and later.frame}")
+    # Earlier entries are drawn as they are scrolled to, up to the first.
+    first = None
+    for _ in range(14):
+        machine.scroll(x, y, 400, "the feed, to its beginning")
+        machine.sleep(0.5)
+        first = shown(ui.walk(machine, "the feed, further up", ui.PANEL), "Live line")
+        if first is not None:
+            break
+    machine.screenshot(check_dir, "follow 4 the beginning")
+    expect(first is not None, "the feed's first answer is not reached by scrolling up")
+    found = _say(machine, "[long 3] two", 5)
+    machine.screenshot(check_dir, "follow 5 the person's own message")
+    expect(shown(found, "Paragraph 3 of 3") is not None, "the person's own message did not take the feed down to the answer")
+
+
 def check_agents_field_after_send(machine, check_dir, lab):
     """The field at the operator's text size 13.5, dark, the chats' rail on: its first line whole — typed, sent and emptied, past its height, sent, typed again (0.9.40 scrolled it to the clip's zero, 14 points under the text's top: the first line hidden but for 2 points, 12-03)."""
     _look(machine, check_dir, lab, "field 0 first answer", True, {}, extra={"textSize": 13.5})

@@ -570,6 +570,15 @@ def play(text, pictures):
     taken = []
     if pictures:
         say(("Вижу картинок: %d." if russian else "I see %d picture(s).") % pictures)
+    if "[busy " in text:
+        # A step that runs a while (Q269 «1»): «[busy 30]» — a build of 30 s, the line above the field alive meanwhile.
+        seconds = float(text.split("[busy ", 1)[1].split("]", 1)[0])
+        tool_id = "toolu_b%d" % n
+        tool_call(tool_id, "Bash", {"command": "swift build", "description": "Build"})
+        time.sleep(seconds)
+        tool_result(tool_id, "Build complete!")
+        say(words["done"] if "done" in words else "Done.")
+        return take_waiting()
     if "[rich]" in text:
         # An answer with what a feed draws besides text (uDeck 0.9.27): a table, code, a quote, a rule, a path.
         say(RICH)
