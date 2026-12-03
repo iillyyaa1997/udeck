@@ -27,7 +27,8 @@ enum PathLinks {
     /// files that exist, each once — drawn as cards under it (Q270 «1»).
     /// `linked`: the answer as `link` made it.
     static func pages(_ linked: String, folder: URL) -> [String] {
-        guard linked.range(of: ".htm", options: .caseInsensitive) != nil else { return [] }
+        // Looked up before anything is searched: the card is drawn five times a
+        // second, and a search of every answer in it took 50 ms of each.
         let key = folder.path + "\u{1}" + linked
         if let done = pagesMade[key] { return done }
         let found = pagesNow(linked, folder: folder)
