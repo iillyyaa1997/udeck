@@ -597,6 +597,10 @@ knows nothing of what they are for.
   the card until the person sends from the field, and a uDeck that restarts
   meanwhile puts it back. A uDeck before it ignores it — say
   `"minUDeck": "0.9.19"` when the text must not be lost.
+  `history` (the next uDeck) — texts sent from the field before, newest first,
+  50 at most: ↑ in an empty field brings back the last one, again the one
+  before it, ↓ the later ones and at the end the empty field. Give the one
+  shown's own when one field serves several conversations.
   `suggest` (uDeck 0.9.25 and later) — what the field suggests: commands,
   skills, files. A list opens over the field when the person types a tab's
   `trigger` — at the start of the text only for a tab that is `start`, after a

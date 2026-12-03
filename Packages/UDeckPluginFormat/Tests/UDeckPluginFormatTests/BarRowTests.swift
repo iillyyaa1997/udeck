@@ -128,6 +128,25 @@ struct BarRowTests {
         #expect(ContractFeatures.release(of: .rowField(row: "feed", field: "pages")) == .released(SemanticVersion(major: 0, minor: 9, patch: 42)))
     }
 
+    @Test("a field's history: read; one too long left out, not cut; a contract field of the next release")
+    func inputHistory() throws {
+        let json = #"{"rows":[{"input":{"id":"m","history":["last","before"]}}]}"#
+        let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
+        guard case .input(let input) = card.rows[0] else {
+            Issue.record("not an input")
+            return
+        }
+        #expect(input.history == ["last", "before"])
+        #expect(card.withinDrawingLimits() == card)
+        let long = Card(rows: [.input(InputRow(id: "m", history: [String(repeating: "x", count: 20_001)] + (0..<60).map(String.init)))])
+        guard case .input(let kept) = long.withinDrawingLimits().rows[0] else {
+            Issue.record("not an input")
+            return
+        }
+        #expect(kept.history?.count == 50 && kept.history?.first == "0")
+        #expect(ContractFeatures.release(of: .rowField(row: "input", field: "history")) == .next)
+    }
+
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")
     func feedFiles() throws {
         let json = #"{"rows":[{"feed":[{"id":"1","role":"user","text":"look","files":["/tmp/a.png","/tmp/b.txt"]}]}]}"#

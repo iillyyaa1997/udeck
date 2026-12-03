@@ -66,6 +66,7 @@ public struct CardLimits: Sendable, Equatable {
     static let feedTextLength = 20_000
     static let feedFiles = 20
     static let feedPages = 6
+    static let inputHistory = 50
     /// A bar's items, a menu's options, an input's menus.
     static let barItems = 16
     static let menuOptions = 100
@@ -275,6 +276,10 @@ extension Card {
                                                    SuggestFound(tab: trim($0.tab), query: trim($0.query),
                                                                 items: Array($0.items.prefix(CardLimits.suggestFound).map(item)))
                                                })
+                                       },
+                                       // One too long is left out: cut, it would be sent again cut.
+                                       history: input.history.map {
+                                           Array($0.filter { $0.count <= CardLimits.feedTextLength }.prefix(CardLimits.inputHistory))
                                        }))
 
             case .bar(let bar):

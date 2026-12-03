@@ -323,12 +323,19 @@ public struct InputRow: Codable, Equatable, Sendable {
     /// the field, opened by typing a tab's trigger, by the field's «/» button,
     /// by ⌘/ or from the field's menu. Picking one puts its `text` in.
     public var suggest: InputSuggest?
+    /// What was sent from the field before, newest first (the release after
+    /// 0.9.42): ↑ in an empty field brings it back, as a terminal does.
+    public var history: [String]?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case id, placeholder, enabled, stop, pickers, files, fill, suggest }
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case id, placeholder, enabled, stop, pickers, files, fill, suggest, history
+    }
 
     public init(id: String, placeholder: String? = nil, enabled: Bool? = nil, stop: String? = nil,
-                pickers: [CardMenu]? = nil, files: Bool? = nil, fill: InputFill? = nil, suggest: InputSuggest? = nil)
+                pickers: [CardMenu]? = nil, files: Bool? = nil, fill: InputFill? = nil, suggest: InputSuggest? = nil,
+                history: [String]? = nil)
     {
+        self.history = history
         self.id = id
         self.placeholder = placeholder
         self.enabled = enabled
