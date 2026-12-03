@@ -10,6 +10,11 @@ for what that promises.
 
 ## [Unreleased]
 
+- **The open panel's size is yours**: with the pointer on it, a strip shows at
+  its bottom and thin edges at its sides — drag the strip to make it taller,
+  a side to make it wider, to both sides at once, as it hangs under the
+  notch. The size is said while you drag, kept for each display, and a
+  double click on the strip brings back the screen's own.
 - **The field's first line is whole again**: since 0.9.40 a message field
   whose text fits it showed only the bottom of its first line, seemed not
   to grow and had a scroller.
