@@ -46,6 +46,19 @@ public enum SideLayout: Equatable, Sendable {
         width > railWidth ? railWidth : min(max(last ?? opened, snap), max(widest, railWidth))
     }
 
+    /// The least a column of the board takes: a chat's name beside how long
+    /// ago it was.
+    public static let boardLeast: CGFloat = 200
+    public static let boardGap: CGFloat = 8
+
+    /// How wide each of the board's `count` columns is on `width`: they share
+    /// it while each keeps `boardLeast`; with more they go past the edge, to
+    /// be scrolled to.
+    public static func boardColumn(of count: Int, on width: CGFloat) -> CGFloat {
+        guard count > 0 else { return boardLeast }
+        return max(boardLeast, ((width - boardGap * CGFloat(count - 1)) / CGFloat(count)).rounded(.down))
+    }
+
     /// The sections with what `query` finds — by name, any case — the ones
     /// with nothing found left out; with no query, all of them.
     public static func filtered(_ side: CardSide, query: String) -> [SideSection] {
