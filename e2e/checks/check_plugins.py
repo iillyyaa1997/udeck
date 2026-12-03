@@ -8499,6 +8499,7 @@ class H(http.server.BaseHTTPRequestHandler):
         with open(pathlib.Path.home() / "page-asked.txt", "a") as f: f.write(self.path + "\\n")
         self.send_error(404)
 class S(http.server.ThreadingHTTPServer):
+    request_queue_size = 64
     def get_request(self):
         with open(pathlib.Path.home() / "page-asked.txt", "a") as f: f.write("connected\\n")
         return super().get_request()
@@ -8514,11 +8515,13 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>%(title)s</tit
 <img src="http://127.0.0.1:8799/far.png"></main></body></html>"""
 
 
-# A page that tries to read the files above its own folder and says what it got to the lab's server: each way says it
-# tried, so that silence is not taken for safety.
+# A page that tries to read what it must not and says what it got in its own title, which uDeck shows on its window: each
+# way says it tried, so that silence is not taken for safety. Not to the lab's server: of nine requests at once that lost
+# some in 8 windows of 30 on macOS 27, the page itself none (lab 47111048261).
 PAGE_READS = """<!doctype html><html><head><meta charset="utf-8"><title>Reads</title><link rel="stylesheet" href="../none.css"></head>
 <body><h1>Reads</h1><script>
-const tell = (way, got) => { new Image().src = 'http://127.0.0.1:8799/got/' + way + '/' + encodeURIComponent(String(got).slice(0, 80)) }
+const got = {}
+const tell = (way, text) => { got[way] = String(text).slice(0, 20).replace(/\\s/g, '_'); document.title = 'R ' + Object.entries(got).map(e => e.join('=')).join(' ') }
 const near = '../lab-secret'
 fetch(near + '.txt').then(r => r.text()).then(t => tell('fetch', t), e => tell('fetch', e.name))
 try { const x = new XMLHttpRequest(); x.open('GET', near + '.txt'); x.onload = () => tell('xhr', x.responseText); x.onerror = () => tell('xhr', 'error'); x.send() } catch (e) { tell('xhr', e.name) }
@@ -8594,7 +8597,7 @@ def check_agents_page(machine, check_dir, lab):
                     f" && printf ':root {{ --lab-secret: {secret} }}' > lab-secret.css"
                     f" && mkdir -p udeck/.secrets && printf 'labToml = \"{secret}\"' > udeck/keys.toml"
                     f" && printf 'var labHidden = \"{secret}\"' > udeck/.secrets/key.js && printf 'var labOwn = \"works\"' > udeck/own.js"
-                    f" && : > ~/page-asked.txt && printf %s {page} | base64 -D > {report}.new && mv {report}.new {report}",
+                    f" && printf %s {page} | base64 -D > {report}.new && mv {report}.new {report}",
                     "a page that reads above its folder")
     machine.sleep(7)
     found = ui.walk(machine, "the card of the page that reads", ui.PANEL)
@@ -8602,13 +8605,13 @@ def check_agents_page(machine, check_dir, lab):
     machine.click(*_middle(button.frame), "«Открыть»")
     machine.sleep(6)
     machine.screenshot(check_dir, "page 5 a page that reads")
-    got = [line for line in asked() if line.startswith("/got/")]
-    lab.note(f"   what the page read above its folder: {got}")
-    tried = {line.split("/")[2] for line in got}
-    expect(tried >= {"fetch", "xhr", "iframe", "worker", "script", "style", "toml", "hidden", "own"},
-           f"not every way of reading was tried: {got}")
-    expect("/got/own/works" in got, f"the page's own script did not run: {got}")
-    leaked = [line for line in got if secret in line]
+    texts = ui.static_texts(machine, "what the page says it read", "report.html")
+    got = dict(part.split("=", 1) for text in texts if text.startswith("R ") for part in text.split()[1:] if "=" in part)
+    lab.note(f"   what the page read: {got}")
+    missing = {"fetch", "xhr", "iframe", "worker", "script", "style", "toml", "hidden", "own"} - set(got)
+    expect(not missing, f"not every way of reading was tried: {sorted(missing)} of {got}")
+    expect(got["own"] == "works", f"the page's own script did not run: {got}")
+    leaked = {way: text for way, text in got.items() if secret in text}
     expect(not leaked, f"a page in the live window read what it must not: {leaked}")
 
 
