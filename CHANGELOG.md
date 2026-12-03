@@ -8,6 +8,15 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.41] — 2026-12-03
+
+- **The field's first line is whole again**: since 0.9.40 a message field
+  whose text fits it showed only the bottom of its first line, seemed not
+  to grow and had a scroller.
+- **The board of all chats fits its card**: with many groups it was wider
+  than the card, with no ✕, no search and no chat's name in sight, and could
+  not be scrolled. Its columns are scrolled sideways now.
+
 ## [0.9.40] — 2026-12-01
 
 - **The chats on the card's left**: a plugin's card may show its things as a
