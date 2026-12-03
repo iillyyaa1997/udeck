@@ -8413,3 +8413,67 @@ def check_agents_field_after_send(machine, check_dir, lab):
     if grown[1] is None or grown[1][3] < 3 * 14:
         raise CheckFailed(f"the field's height: three lines in a field {grown[1]} tall")
 
+
+
+def _handle_frame(machine, name, step):
+    found = ui.walk(machine, step, ui.PANEL)
+    handle = next((w for w in found if w.identifier == f"panel.resize.{name}" and w.frame), None)
+    if handle is None:
+        raise LabError(step, f"no panel.resize.{name}: {[w.identifier for w in found if w.identifier.startswith('panel.')][:12]}")
+    return handle.frame
+
+
+def _middle(frame):
+    x, y, width, height = frame
+    return int(x + width / 2), int(y + height / 2)
+
+
+def check_panel_resize(machine, check_dir, lab):
+    """Q271 «1» on a dark panel: the strip at the bottom and the side edges shown with the pointer on the panel; the bottom dragged — taller, down only; a side — wider to both sides, centred; a double click — the screen's own size; kept in the settings for the screen."""
+    _look(machine, check_dir, lab, "resize 0 open", True, {})
+    bottom = _handle_frame(machine, "bottom", "the handles")
+    right = _handle_frame(machine, "right", "the handles")
+    left = _handle_frame(machine, "left", "the handles")
+    print("resize before:", "bottom", bottom, "left", left, "right", right)
+    machine.click(_middle(bottom)[0], _middle(bottom)[1] - 60, "the panel, the pointer on it")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "resize 1 pointer on the panel")
+    x, y = _middle(bottom)
+    machine.drag(x, y, x, y + 120, "the bottom strip 120 points down")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "resize 2 taller")
+    taller = _handle_frame(machine, "bottom", "after the bottom")
+    print("resize taller:", taller)
+    if abs((taller[1] - bottom[1]) - 120) > 3:
+        raise CheckFailed(f"the bottom went {taller[1] - bottom[1]} points down, not 120")
+    right_now = _handle_frame(machine, "right", "before the side")
+    left_now = _handle_frame(machine, "left", "before the side")
+    x, y = _middle(right_now)
+    machine.drag(x, y, x + 60, y, "the right edge 60 points out")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "resize 3 wider")
+    right_after = _handle_frame(machine, "right", "after the side")
+    left_after = _handle_frame(machine, "left", "after the side")
+    print("resize wider:", "left", left_after, "right", right_after)
+    if abs((right_after[0] - right_now[0]) - 60) > 3 or abs((left_now[0] - left_after[0]) - 60) > 3:
+        raise CheckFailed(f"not wider to both sides by 60: left {left_now[0]}→{left_after[0]}, right {right_now[0]}→{right_after[0]}")
+    kept = machine.ssh.run(f"cat {SETTINGS} | python3 -c 'import json,sys; print(json.load(sys.stdin).get(\"openPanelSizes\"))'",
+                           "the sizes kept").stdout.strip()
+    print("resize kept:", kept)
+    if kept in ("", "None"):
+        raise CheckFailed("the size is not in the settings")
+    x, y = _middle(_handle_frame(machine, "bottom", "before the double click"))
+    machine.double_click(x, y, "the strip, twice")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "resize 4 back")
+    back = _handle_frame(machine, "bottom", "after the double click")
+    print("resize back:", back)
+    if abs(back[1] - bottom[1]) > 3:
+        raise CheckFailed(f"the double click left the bottom at {back[1]}, not {bottom[1]}")
+    said = machine.ssh.run(
+        "/usr/bin/log show --last 10m --style compact --predicate "
+        "'process == \"uDeck\" AND eventMessage CONTAINS \"panel size\" OR eventMessage CONTAINS \"panel resized\"' | tail -n 8 || true",
+        "the log of the size", seconds=120).stdout
+    for line in said.splitlines():
+        if "panel" in line:
+            print("resize log:", line.split("] ", 1)[-1][:200])
