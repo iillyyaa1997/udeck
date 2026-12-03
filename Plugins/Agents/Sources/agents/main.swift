@@ -39,6 +39,7 @@ func run() async {
     // Every account's sign-in, every hour (Q254) — by the plugin, not by the
     // tests' apps, which would start a run of `claude` each.
     app.watchSignIns()
+    app.watchListeners()
     app.render()
     // Each open chat in a group by what it is for (Q276 «1», Q281): once the
     // chats are back, Haiku sorts them all at once, the first time; then it

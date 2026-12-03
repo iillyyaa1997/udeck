@@ -49,6 +49,9 @@ for what that promises.
   time, Haiku gave 19 chats 16 groups. A new chat goes into one of them, and
   what you move stays moved. A worktree or a copy in a temporary folder counts
   as its repository.
+- Agents (installed separately): a chat that works by itself — it answers a
+  bot's messages or a mailbox — and has stopped listening after an error or a
+  restart is started again, and the chat says so. One asked to stop is left.
 
 ## [0.9.42] — 2026-12-03
 

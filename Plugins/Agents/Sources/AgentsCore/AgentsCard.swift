@@ -888,6 +888,10 @@ enum AgentsCard {
             return app.t("Сессию перезапустили, её фоновые задачи остановились (\(count)) — прошу вернуть нужные",
                          "The session was started again and its background tasks stopped (\(count)) — asking it to start the needed ones")
         }
+        if text.hasPrefix("listener-revived:") {
+            return app.t("Чат перестал слушать «", "The chat stopped listening to “") + text.dropFirst(17)
+                + app.t("» — uDeck включает его снова", "” — uDeck starts it again")
+        }
         if text.hasPrefix("task:") {
             let summary = String(text.dropFirst(5))
             return summary.isEmpty ? app.t("Фоновая задача закончилась", "A background task ended")

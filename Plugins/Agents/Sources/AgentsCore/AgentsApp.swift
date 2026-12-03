@@ -45,6 +45,11 @@ public final class AgentsApp {
     var settingsTold: JSONValue?
     /// Every session's live background tasks, as last seen (11-29).
     lazy var liveTasks = LiveTasks.load(home: home)
+    /// Chats idle with nothing of their own running (`lookAfterListeners`), by
+    /// session, and those that are not to listen any more.
+    var listeners: [String: ListenerLook] = [:]
+    lazy var unlistening = Unlistening.load(home: home)
+    var listenerLoop: Task<Void, Never>?
     /// The `agents` binary, to start keepers with (`Keeper`); none — tests,
     /// a build without it — runs each `claude` as this process's own child.
     public var keeperExecutable: URL?

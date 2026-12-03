@@ -132,7 +132,9 @@ extension AgentsApp {
     }
 
     /// How it begins, in Russian and in English: uDeck's words, not the person's.
-    nonisolated static let revivalLeads = ["Эту сессию перезапустили", "This session was started again"]
+    /// — and how a listener is told to listen again (`listenAgain`).
+    nonisolated static let revivalLeads = ["Эту сессию перезапустили", "This session was started again",
+                                           "uDeck: ты перестал слушать", "uDeck: you stopped listening to"]
 
     nonisolated static func revivalText(_ tasks: [BackgroundTask], now: Date, russian: Bool) -> String {
         let lines = tasks.map { task in

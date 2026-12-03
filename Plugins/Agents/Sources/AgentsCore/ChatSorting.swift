@@ -13,10 +13,7 @@ struct ChatGist: Equatable, Sendable {
     var about = ""
     var last = ""
     var answered = ""
-    /// What the chat itself watches, and how many of its turns each began — a
-    /// bot's inbox, a build — and how many the person did.
-    var watches: [String: Int] = [:]
-    var typed = 0
+    var turns = TurnTally()
 
     /// `name`'s gist by its transcript: the projects whose files it has
     /// spoken of lately, how it began, what its last summary says it is for,
@@ -31,7 +28,7 @@ struct ChatGist: Equatable, Sendable {
         gist.about = summary(in: data.suffix(longAgo)).map { String(purpose(of: $0).prefix(240)) } ?? ""
         gist.last = said(in: lines.reversed()) { $0.count >= 25 }.map { String($0.prefix(140)) } ?? ""
         gist.answered = answer(in: lines).map { String($0.prefix(200)) } ?? ""
-        gist.countTurns(in: data.suffix(turns))
+        gist.turns = TurnTally.read(data.suffix(TurnTally.newest))
         return gist
     }
 
@@ -49,24 +46,7 @@ struct ChatGist: Equatable, Sendable {
         return nil
     }
 
-    /// Whose word began its turns: a task's own note, or the person's. Found
-    /// by the marks alone: forty megabytes of lines are not read for a count.
-    private mutating func countTurns(in data: Data) {
-        var from = data.startIndex
-        while let at = data.range(of: Self.userMark, in: from..<data.endIndex) {
-            from = at.upperBound
-            let words = data[from...].prefix(400).prefix { $0 != 0x0A }
-            if let note = words.range(of: Self.noteMark) {
-                let said = String(decoding: data[note.upperBound...].prefix(1500), as: UTF8.self)
-                guard let what = said.firstMatch(of: /<summary>(?:Monitor event:|Background command) \\"(.+?)\\"/) else { continue }
-                watches[String(what.1.prefix(80)), default: 0] += 1
-            } else if !Self.notThePerson.contains(where: { words.range(of: $0) != nil }) {
-                typed += 1
-            }
-        }
-    }
-
-    private static let atFirst = 2_000_000, lately = 6_000_000, turns = 40_000_000, longAgo = 80_000_000
+    private static let atFirst = 2_000_000, lately = 6_000_000, longAgo = 80_000_000
 
     /// The first message the person typed that will do, on one line.
     private static func said(in lines: some Sequence<Data>, _ willDo: (String) -> Bool) -> String? {
@@ -86,11 +66,6 @@ struct ChatGist: Equatable, Sendable {
     private static let userMark = Data(#""type":"user""#.utf8)
     private static let toolMark = Data(#""tool_use_id""#.utf8)
     private static let summaryMark = Data(#""isCompactSummary":true"#.utf8)
-    /// After the mark of a line that is put in as the person's and is not.
-    private static let notThePerson = ([#""tool_use_id""#, #""isMeta":true"#, "Another Claude session sent", "<cross-session-message",
-                                        "This session is being continued", "<system-reminder>", "<local-command"]
-        + AgentsApp.revivalLeads).map { Data($0.utf8) }
-    private static let noteMark = Data("<task-notification>".utf8)
     private static let answerMark = Data(#""type":"assistant""#.utf8)
 
     /// The last summary a compaction wrote.
@@ -140,13 +115,13 @@ struct ChatGist: Equatable, Sendable {
     /// The chats as they are told of: numbered, from 1.
     static func list(_ gists: [ChatGist]) -> String {
         // What many of them watch — a limit, a plugin's own — says nothing of any.
-        let shared = Dictionary(gists.flatMap(\.watches.keys).map { ($0, 1) }, uniquingKeysWith: +).filter { $0.value >= 3 }
+        let seen = Dictionary(gists.flatMap(\.turns.watches.keys).map { ($0, 1) }, uniquingKeysWith: +)
+        let shared = Set(seen.filter { $0.value >= 3 }.keys)
         return gists.enumerated().map { index, gist in
-            let own = gist.watches.filter { shared[$0.key] == nil }
-            let begun = own.values.reduce(0, +)
-            let most = own.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? ""
-            let itself = begun >= 20 && begun >= 3 * gist.typed
-                ? "\n   works by itself: \(begun) of \(begun + gist.typed) turns were begun by what it watches, mostly «\(most)»" : ""
+            let begun = gist.turns.watches.filter { !shared.contains($0.key) }.values.reduce(0) { $0 + $1.turns }
+            let itself = gist.turns.listensTo(besides: shared).map {
+                "\n   works by itself: \(begun) of \(begun + gist.turns.typed) turns were begun by what it watches, as «\($0)»"
+            } ?? ""
             return """
                 \(index + 1). \(gist.name)
                    repositories: \(gist.places.isEmpty ? "unknown" : gist.places.joined(separator: ", "))\(itself)

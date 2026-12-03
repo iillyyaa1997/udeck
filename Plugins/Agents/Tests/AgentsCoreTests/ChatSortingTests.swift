@@ -35,28 +35,32 @@ struct ChatSortingTests {
         #expect(gist.about == "Fix the panel under the notch.")
         #expect(gist.last == "Теперь сделай вкладкам свой размер окна")
         #expect(gist.answered == "Готово: у каждой вкладки теперь свой размер окна, проверил")
-        #expect(gist.watches.isEmpty && gist.typed == 4)
+        #expect(gist.turns.watches.isEmpty && gist.turns.typed == 4)
         #expect(gist.places == [])
         #expect(ChatGist.read(nil, name: "Панель", folder: "/", home: "/", finder: PlaceFinder()) == ChatGist(name: "Панель"))
         let list = ChatGist.list([gist, ChatGist(name: "Игра")])
         #expect(list.hasPrefix("1. Панель\n   repositories: unknown\n   began: Разберись") && list.contains("\n2. Игра\n"))
     }
 
-    @Test("a chat that mostly answers what it watches says so; what many of them watch — a limit — and a build waited for now and then do not count")
+    @Test("a chat that keeps answering what it watches says so; what many of them watch — a limit — and a build waited for do not count")
     func byItself() throws {
-        let note = { (what: String) in
-            self.said("<task-notification>\n<task-id>b1</task-id>\n<summary>Monitor event: \"\(what)\"</summary>\n</task-notification>")
+        let note = { (what: String, task: Int) in
+            self.said("<task-notification>\n<task-id>b\(task)</task-id>\n<summary>Monitor event: \"\(what)\"</summary>\n</task-notification>")
         }
-        let file = try transcript((0..<30).map { _ in note("shop bot inbox") } + [note("limit watcher"), said("Отвечай покупателям в боте магазина")])
+        let file = try transcript((0..<30).map { note("shop bot inbox", $0 / 3) } + [note("limit watcher", 99), said("Отвечай покупателям в боте магазина")])
         defer { try? FileManager.default.removeItem(at: file) }
         let bot = ChatGist.read(file, name: "Бот", folder: "/Users/me/work", home: "/Users/me", finder: PlaceFinder())
-        #expect(bot.watches == ["shop bot inbox": 30, "limit watcher": 1] && bot.typed == 1)
+        #expect(bot.turns.watches["shop bot inbox"] == .init(turns: 30, runs: Set((0..<10).map { "b\($0)" })))
+        #expect(bot.turns.typed == 1 && bot.turns.listensTo(besides: ["limit watcher"]) == "shop bot inbox")
         var other = ChatGist(name: "Сайт"), third = ChatGist(name: "Игра")
-        other.watches = ["limit watcher": 40, "build": 6]
-        third.watches = ["limit watcher": 25]
+        other.turns.watches = ["limit watcher": .init(turns: 40, runs: Set((0..<20).map(String.init))), "build": .init(turns: 6, runs: ["1"])]
+        third.turns.watches = ["limit watcher": .init(turns: 25, runs: Set((0..<9).map(String.init)))]
         let list = ChatGist.list([bot, other, third])
-        #expect(list.contains("works by itself: 30 of 31 turns were begun by what it watches, mostly «shop bot inbox»"))
+        #expect(list.contains("works by itself: 30 of 31 turns were begun by what it watches, as «shop bot inbox»"))
         #expect(list.components(separatedBy: "works by itself").count == 2, "only the bot's chat")
+        // Many turns begun by builds, none of them started again and again: it waits, it does not listen.
+        let builds = TurnTally(watches: Dictionary(uniqueKeysWithValues: (0..<30).map { ("pipeline \($0)", .init(turns: 3, runs: ["\($0)"])) }), typed: 4)
+        #expect(builds.listensTo() == nil)
     }
 
     @Test("the projects it speaks of: by the repository's origin, a worktree and a copy in /tmp with them; its own folder and a word in passing are none")
