@@ -38,12 +38,13 @@ public enum Escaper {
         """
     }
 
-    /// Tells the child the run has returned, and waits — up to five minutes; it
-    /// answers within one of its 25 ms looks — for what its write found.
+    /// Tells the child the run has returned, and waits for what its write
+    /// found: it answers within one of its 25 ms looks, and is given a minute
+    /// for a Mac that has no time for it.
     public static func verdict(in scratch: URL) -> String? {
         FileManager.default.createFile(atPath: scratch.appendingPathComponent("returned").path, contents: nil)
         let file = scratch.appendingPathComponent("verdict")
-        for _ in 0 ..< 400 {
+        for _ in 0 ..< 2400 {
             if let said = try? String(contentsOf: file, encoding: .utf8) { return said }
             usleep(25_000)
         }

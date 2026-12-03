@@ -465,6 +465,20 @@ struct RepositoryCheckTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: temp.url.path).isEmpty)
     }
 
+    #if canImport(Darwin)
+    /// What this process has open is its own: a producer's pipe, before it is
+    /// made close-on-exec, was held open by a git started at that moment.
+    @Test("a program the check runs is given its three files, and nothing else this process has open")
+    func nothingInherited() throws {
+        var ends: [Int32] = [-1, -1]
+        try #require(pipe(&ends) == 0)
+        defer { for end in ends { close(end) } }
+        let result = try Subprocess.run(["sh", "-c", "for end; do if [ -e /dev/fd/$end ]; then echo $end is open; fi; done", "sh", "1"]
+                                            + ends.map(String.init), environment: ["PATH": "/usr/bin:/bin"])
+        #expect(String(decoding: result.output, as: UTF8.self) == "1 is open\n")
+    }
+    #endif
+
     /// The one folder the check makes — the index it reads a commit's
     /// attributes through — is named for its process, and what a stopped run
     /// left is taken away by the next: only a folder of that name whose

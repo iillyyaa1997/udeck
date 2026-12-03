@@ -67,7 +67,18 @@ enum Subprocess {
         defer { for pointer in argv + envp { free(pointer) } }
 
         var pid = pid_t()
+        #if canImport(Darwin)
+        // Its three files and nothing else of this process's: a pipe is made
+        // open to every program started before its FD_CLOEXEC is set, and on a
+        // busy Mac a git started in between held a producer's pipe open.
+        var attributes: posix_spawnattr_t?
+        posix_spawnattr_init(&attributes)
+        defer { posix_spawnattr_destroy(&attributes) }
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
+        let spawned = posix_spawn(&pid, "/usr/bin/env", &actions, &attributes, argv, envp)
+        #else
         let spawned = posix_spawn(&pid, "/usr/bin/env", &actions, nil, argv, envp)
+        #endif
         guard spawned == 0 else {
             throw CheckFailure("could not start \(arguments.first ?? "a program"): \(String(cString: strerror(spawned)))")
         }
