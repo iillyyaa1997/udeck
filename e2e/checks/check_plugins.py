@@ -8615,6 +8615,37 @@ def check_agents_page(machine, check_dir, lab):
     expect(not leaked, f"a page in the live window read what it must not: {leaked}")
 
 
+def check_agents_field_history(machine, check_dir, lab):
+    """↑ in the empty field brings back what was sent, ↑ again the one before, ↓ forward to the empty field; in a text of several lines ↑ moves the caret; another chat has its own (Q274 «1»)."""
+    _look(machine, check_dir, lab, "history 0 first answer", True, {})
+
+    def says(step):
+        found = ui.walk(machine, step, ui.PANEL)
+        return next(w.value for w in found if w.role == "AXTextArea" and w.identifier == "row.input.message")
+
+    def press(code, step):
+        _key(machine, code, step)
+        machine.sleep(0.4)
+        return says(step)
+
+    up, down = 126, 125
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    _lines(machine, ["[rich] two", "lines"], "a message of two lines")
+    ui.press_return(machine, "sending it")
+    machine.sleep(0.3)
+    first = press(up, "up at once")
+    expect(first == "[rich] two\nlines", f"↑ right after sending brought {first!r}")
+    machine.screenshot(check_dir, "history 1 brought back")
+    expect(press(up, "up in it") == first, "↑ from the last line of two went to the message before, not a line up")
+    before = press(up, "up from its first line")
+    expect(before == "[rich] what came out today?", f"↑ from the first line brought {before!r}")
+    expect(press(down, "down") == first, "↓ did not bring the later one back")
+    expect(press(down, "down past the last") == "", "↓ past the last did not empty the field")
+    ui.type_text(machine, "my own", "a text of one's own")
+    expect(press(up, "up in a text of one's own") == "my own", "↑ took away a text being written")
+
+
 def _handle_frame(machine, name, step):
     found = ui.walk(machine, step, ui.PANEL)
     handle = next((w for w in found if w.identifier == f"panel.resize.{name}" and w.frame), None)
