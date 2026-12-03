@@ -191,17 +191,26 @@ enum AgentsCard {
         // only — more while the person reads above them (`feedStart`) — and
         // no entry longer than a screenful.
         let feed = session.feed
-        let start = app.feedStart(session, count: feed.count)
-        var entries = feed[start...].map {
+        let sent = app.feedRange(session, count: feed.count)
+        let start = sent.lowerBound
+        var entries = feed[sent].map {
             feedEntry($0.item, app, label: $0.label, files: $0.item.uuid.flatMap { session.files(of: $0) },
                       folder: session.folder, track: session.claude?.contextTrack,
                       window: session.claude?.context?.window)
         }
         // How many come before, for uDeck to ask for on a scroll to the top (0.9.37).
         let before = app.feedBefore(start, count: feed.count)
-        if before > 0, case .object(var first)? = entries.first {
-            first["before"] = .number(Double(before))
+        let more = app.feedHasMore(session)
+        if before > 0 || more, case .object(var first)? = entries.first {
+            if before > 0 { first["before"] = .number(Double(before)) }
+            // Not yet read: how many, nobody knows.
+            if more { first["more"] = true }
             entries[0] = .object(first)
+        }
+        // Newer ones held back, below what is read (the uDeck after 0.9.42).
+        if sent.upperBound < feed.count, case .object(var last)? = entries.last {
+            last["after"] = .number(Double(feed.count - sent.upperBound))
+            entries[entries.count - 1] = .object(last)
         }
         rows.append(["feed": .array(entries)])
         let held = app.heldBack[session.id] != nil
@@ -217,7 +226,7 @@ enum AgentsCard {
         }
         if !held, let live = liveRow(session, app) { rows.append(["bar": live]) }
         if case .claude(let chat) = session.current, let panel = chat.mcp { rows += mcpRows(session, chat, panel, app) }
-        rows.append(["input": input(session, app, held: held, sent: sent(feed.map(\.item)))])
+        rows.append(["input": input(session, app, held: held, sent: Self.sent(feed.map(\.item)))])
         return rows
     }
 

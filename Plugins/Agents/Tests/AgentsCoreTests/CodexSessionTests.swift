@@ -54,6 +54,29 @@ struct CodexSessionTests {
         #expect(CodexOutbound.decide(command, "acceptForSession") == ["id": 3, "result": ["decision": "acceptForSession"]])
     }
 
+    @Test("a long thread's turns: the last 30 as it is opened, the rest in pages up to its first, in order")
+    func earlierTurns() async throws {
+        let folder = testHome("udeck-codex-long")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = CodexSession(folder: folder, threadID: "long-1")
+        await session.start(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [fakeCodex.path, "app-server"],
+                            environment: ["PATH": "/usr/bin:/bin"])
+        func questions(_ items: [FeedItem]) -> [Int] {
+            items.compactMap { if case .user(_, let text) = $0 { Int(text.dropFirst("question ".count)) } else { nil } }
+        }
+        #expect(questions(session.items) == Array(61...90))
+        var all = questions(session.items)
+        var next = session.earlier
+        while case .turns(let cursor)? = next {
+            let page = await session.earlierTurns(after: cursor)
+            all = questions(page.items) + all
+            next = page.next
+        }
+        #expect(all == Array(1...90))
+        await session.close()
+    }
+
     @Test("an MCP tool Codex asks about: its tool and server asked; allowed for the session it runs and Codex keeps it, declined the turn goes on")
     func mcpToolAsked() async throws {
         let (session, folder) = try await started()

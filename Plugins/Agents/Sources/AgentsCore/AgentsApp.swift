@@ -21,7 +21,11 @@ public final class AgentsApp {
         public var confirmingClose: UUID?
         /// While the person reads its feed above the newest entries: the
         /// session, and the index of the first entry sent (uDeck 0.9.37).
-        public var feedFrom: (session: UUID, start: Int)?
+        /// `end`, the first not sent after what is read, when there are such.
+        public var feedFrom: (session: UUID, start: Int, end: Int?)?
+        /// Its uDeck draws a feed with newer entries held back, too (the
+        /// release after 0.9.42): it says which entry it drew last.
+        public var feedWindows = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -251,7 +255,7 @@ public final class AgentsApp {
             updateKeepAwake()
         case "feed":
             // Scrolled away from the newest, to the top, or back (uDeck 0.9.37).
-            feedScrolled(at: event["at"]?.string ?? "", first: event["id"]?.string)
+            feedScrolled(at: event["at"]?.string ?? "", first: event["id"]?.string, last: event["last"]?.string)
             return
         case "drop":
             // A session dragged onto a group's heading in the menu (uDeck 0.9.37).
@@ -280,6 +284,8 @@ public final class AgentsApp {
             if files.isEmpty, await commandFromTheField(text) { break }
             // Sent from the field: what was put back into it is the person's now.
             selected?.fill = nil
+            // Sent while far above the newest: back to them, where it goes.
+            if places[here]?.feedFrom?.end != nil { feedScrolled(at: "bottom", first: nil) }
             selected?.send(text, files: files)
         case "folder":
             let id = event["id"]?.string ?? ""
@@ -673,8 +679,9 @@ public final class AgentsApp {
         // the card for seconds after «continue» (0.9.5).
         let file = saved.file
         Task {
-            let feed = await Task.detached(priority: .userInitiated) { SessionHistory.tailFeed(of: file) }.value
-            session.prependHistory(feed)
+            let page = await Task.detached(priority: .userInitiated) { SessionHistory.page(of: file, bytes: 3_000_000) }.value
+            session.prependHistory(page.items)
+            session.earlier = page.start > 0 ? .file(file, before: page.start) : nil
             render()
         }
         let written = (try? saved.file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate

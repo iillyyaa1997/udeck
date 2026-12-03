@@ -271,6 +271,14 @@ while True:
             {"id": "saved-thread-1", "name": None, "preview": "Fix the notes\nand more", "cwd": "/tmp",
              "updatedAt": 1795390000, "ephemeral": False},
             {"id": "ephemeral-1", "preview": "x", "ephemeral": True, "updatedAt": 1}]}})
+    elif method == "thread/turns/list" and str(params.get("threadId", "")).startswith("long"):
+        # A thread of 90 turns, 30 a page, newest first, as the server pages them.
+        newest = int(params.get("cursor") or 90)
+        page = range(newest, max(0, newest - int(params.get("limit") or 30)), -1)
+        out({"id": request_id, "result": {"data": [
+            {"id": "t%d" % n, "items": [{"type": "userMessage", "content": [{"type": "text", "text": "question %d" % n}]},
+                                        {"type": "agentMessage", "text": "answer %d" % n}]} for n in page],
+            "nextCursor": str(page[-1] - 1) if page[-1] > 1 else None}})
     elif method == "thread/turns/list":
         out({"id": request_id, "result": {"data": [
             {"id": "t2", "items": [{"type": "userMessage", "content": [{"type": "text", "text": "and now?"}]},

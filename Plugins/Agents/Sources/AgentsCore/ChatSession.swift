@@ -330,6 +330,9 @@ public final class ChatSession: Identifiable {
     /// The conversation read back from its transcript, put before what the
     /// session has said since: read off the main thread, as a transcript can
     /// be a hundred megabytes.
+    /// Where what came before its history is, when there is more.
+    public internal(set) var earlier: EarlierSource?
+
     func prependHistory(_ history: [FeedItem]) {
         guard !history.isEmpty else { return }
         items = history + [.note(id: UUID(), text: "resumed")] + items.filter {

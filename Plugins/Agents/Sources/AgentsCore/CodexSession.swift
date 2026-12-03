@@ -261,6 +261,7 @@ public final class CodexSession: Identifiable {
             if resumed, items.isEmpty, let threadID,
                let turns = try? await connection.request("thread/turns/list", ["threadId": .string(threadID), "limit": 30]) {
                 let history = Self.history(turns)
+                earlier = turns["nextCursor"]?.string.map { .turns(cursor: $0) }
                 if !history.isEmpty { items = history + [.note(id: UUID(), text: "resumed")] + items }
             }
         } catch {
@@ -289,7 +290,18 @@ public final class CodexSession: Identifiable {
                 }
             }
         }
-        return Array(out.suffix(400))
+        return out
+    }
+
+    /// Where what came before its history is, when there is more.
+    public internal(set) var earlier: EarlierSource?
+
+    /// A page of the thread's turns further back, and where the next one is.
+    func earlierTurns(after cursor: String) async -> (items: [FeedItem], next: EarlierSource?) {
+        guard let connection, let threadID,
+              let turns = try? await connection.request("thread/turns/list", ["threadId": .string(threadID), "limit": 30,
+                                                                              "cursor": .string(cursor)]) else { return ([], nil) }
+        return (Self.history(turns), turns["nextCursor"]?.string.map { .turns(cursor: $0) })
     }
 
     /// The threads the CLI saved, newest first.

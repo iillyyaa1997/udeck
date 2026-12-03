@@ -310,6 +310,8 @@ public final class Conversation: Identifiable {
     /// messages had been sent when it was last reminded that it may.
     public internal(set) var freshOffer: FreshOffer?
     public internal(set) var freshNudged: Int?
+    /// What came before the feed in memory, as far as the person scrolled up.
+    var earlier = EarlierFeed()
 
     public init(_ agent: Agent) {
         folder = agent.folder
@@ -331,7 +333,7 @@ public final class Conversation: Identifiable {
     /// to another, and — once more than one has answered — who said what.
     public var feed: [(item: FeedItem, label: String?)] {
         let several = agents.count > 1
-        var out: [(FeedItem, String?)] = []
+        var out: [(FeedItem, String?)] = earlier.items.map { ($0, nil) }
         for segment in segments {
             if let handoff = segment.handoff {
                 out.append((.note(id: segment.noteID, text: Self.noteText(handoff)), nil))
@@ -361,6 +363,15 @@ public final class Conversation: Identifiable {
             out.append((.user(id: message.id, text: message.text), Self.unsentLabel))
         }
         return out
+    }
+
+    /// Where the next page of what came before is; nil at the chat's beginning.
+    var earlierNext: EarlierSource? {
+        if earlier.begun { return earlier.next }
+        return switch first {
+        case .claude(let session): session.earlier
+        case .codex(let session): session.earlier
+        }
     }
 
     /// The label of a message the agent has not taken yet, for the card to
