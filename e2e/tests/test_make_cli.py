@@ -541,6 +541,10 @@ case "$1 $2" in
                 exit 0 ;;
         esac ;;
 esac
+if [ "$1 $2" = "pull --quiet" ] && [ "$(grep -c '^pull --quiet' "$DOCKER_LOG")" -le "${FAKE_BUSY:-0}" ]; then
+    echo "toomanyrequests: Quota exceeded for quota metric 'Requests per project per minute'" >&2
+    exit 1
+fi
 case "$1" in pull|image) exit 0 ;; esac
 if [ "$1" = run ]; then
     case "$*" in
@@ -712,6 +716,15 @@ def run_docker(checkout, *args, **env):
 
 def run_image(checkout, *args, **env):
     return run_docker(checkout, "image", "--out", "out", "--revision", "c0ffee", *args, **env)
+
+
+def test_an_image_its_mirror_is_too_busy_to_give_is_asked_for_again(image):
+    done, calls = run_image(image, FAKE_BUSY="3", FETCH_WAIT="0")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert sum(call.startswith("pull --quiet mirror.gcr.io/tonistiigi/binfmt:") for call in calls) == 4
+    done, calls = run_image(image, FAKE_BUSY="99", FETCH_WAIT="0")
+    assert done.returncode == 1 and "was not to be had in five tries" in done.stderr
+    assert not any(call.startswith(("run --privileged", "buildx")) for call in calls)
 
 
 def test_an_image_is_built_once_pushed_to_the_jobs_registry_and_run_from_it_by_its_digest(image):

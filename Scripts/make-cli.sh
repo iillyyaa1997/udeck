@@ -829,6 +829,19 @@ check_image() {
     echo "==> $ref as $platform: udeck-plugin $version; check, check-repo and pin as a repository's CI runs them, the pin read as its CI reads it"
 }
 
+# An image from its mirror, asked for again while the mirror is busy: Google's
+# has a quota a minute that everybody shares — "toomanyrequests" turned the
+# image job away twice on 2026-12-03 (CI 47147422032, 47162492904).
+fetch_image() {
+    local try wait
+    for try in 1 2 3 4 5; do
+        docker pull --quiet "$1" >/dev/null && return 0
+        wait=$((try * ${FETCH_WAIT:-20}))
+        [ "$try" = 5 ] || { echo "==> $1 was not to be had: again in $wait s"; sleep "$wait"; }
+    done
+    fail "$1 was not to be had in five tries"
+}
+
 build_image() {
     local context="$SCRATCH/context"
     mkdir -p "$context"
@@ -855,6 +868,8 @@ build_image() {
         aarch64|arm64) foreign=amd64 ;;
         *) fail "an image is built on an x86_64 or an arm64 machine, not $(uname -m)" ;;
     esac
+    fetch_image "$BINFMT"
+    fetch_image "$BUILDKIT"
     echo "==> Letting this $(uname -m) machine run $foreign code"
     docker run --privileged --rm "$BINFMT" --install "$foreign"
     BUILDER="udeck-plugin-$$"
