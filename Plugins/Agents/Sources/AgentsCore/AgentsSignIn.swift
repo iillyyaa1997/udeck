@@ -78,12 +78,26 @@ extension AgentsApp {
         render()
     }
 
+    /// A chat attached to a `claude` that goes on (a keeper's): its folder is
+    /// the one that runs from, as its keeper wrote — not the one that would be
+    /// chosen now. Before the sign-ins are read, that is the account's own
+    /// folder: once they came, the chat was «moved» to the folder it ran from
+    /// already — started again, its background tasks lost (16 chats, 12-02).
+    func takeFolder(_ session: ChatSession, of record: Keeper.Record) {
+        session.folderUnknown = record.config == nil
+        guard let config = record.config else { return }
+        let account = accounts.first { $0.name == session.account.name } ?? session.account
+        if let runsFrom = account.variants.first(where: { ($0.configDir?.path ?? "") == config }) {
+            session.account = runsFrom
+        }
+    }
+
     /// A session running from a folder whose sign-in ends within the day,
     /// while another folder of its account holds longer: started again from
     /// that one, between turns — not cut off when the sign-in ends (Q255).
     func moveFromEndingSignIns(now: Date = Date()) {
         for conversation in conversations {
-            guard let session = conversation.claude, !session.isEnded,
+            guard let session = conversation.claude, !session.isEnded, !session.folderUnknown,
                   let own = signIns[signInKey(session.account)], own.wanted(now: now) else { continue }
             let runAs = runnable(session.account, now: now)
             guard runAs.configDir != session.account.configDir else { continue }

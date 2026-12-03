@@ -97,6 +97,10 @@ public final class ChatSession: Identifiable {
     public let folder: URL
     /// Whose login the session runs on; a move starts it again on another.
     public internal(set) var account: ChatAccount
+    /// Whether it is not known which of its account's folders its `claude`
+    /// runs from: kept by a keeper that did not write it — not moved between
+    /// folders then.
+    @ObservationIgnored var folderUnknown = false
     public private(set) var state: State = .starting
     public private(set) var items: [FeedItem] = []
     public private(set) var asks: [ChatAsk] = []

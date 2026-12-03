@@ -31,6 +31,9 @@ public enum Keeper {
         public var sessionID: String?
         public var started: Date
         public var version: Int
+        /// The folder its `claude` runs from — `CLAUDE_CONFIG_DIR`, empty for
+        /// the CLI's own `~/.claude`; none from a keeper of before 12-03.
+        public var config: String?
     }
 
     public static let version = 1
@@ -211,7 +214,8 @@ final class KeeperServer: @unchecked Sendable {
                                   environment: ProcessInfo.processInfo.environment,
                                   directory: URL(fileURLWithPath: directory, isDirectory: true))
         record = Keeper.Record(id: id, pid: getpid(), claudePid: claude.processIdentifier, folder: directory,
-                               sessionID: Self.resumed(arguments), started: Date(), version: Keeper.version)
+                               sessionID: Self.resumed(arguments), started: Date(), version: Keeper.version,
+                               config: ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] ?? "")
     }
 
     static func resumed(_ arguments: [String]) -> String? {

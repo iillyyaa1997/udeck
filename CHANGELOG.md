@@ -26,7 +26,9 @@ for what that promises.
   Haiku puts each chat nobody placed in a group by its project or area, never
   by the tool, the skill or the plan folder it uses, and places again, once,
   the ones it placed by such folders before; a chat's name, letters and sound
-  stay as they are.
+  stay as they are. An update of Agents no longer starts chats again when
+  their account's own folder is signed out and another carries them: they go
+  on, their background tasks with them.
 
 ## [0.9.40] — 2026-12-01
 

@@ -938,6 +938,7 @@ public final class AgentsApp {
                                                                                  claudePid: record.claudePid) {
                 log.say("claude \(resume): attached to its keeper \(record.pid)")
                 session.kept = channel
+                takeFolder(session, of: record)
                 restoreContextTrack(session, resume: resume)
                 await session.start(channel: channel, reattached: true)
                 return
@@ -954,6 +955,8 @@ public final class AgentsApp {
             if !stopped.isEmpty { log.say("orphans of \(resume) stopped: \(stopped)") }
             restoreContextTrack(session, resume: resume)
         }
+        // Started here: from the folder chosen above.
+        session.folderUnknown = false
         // Continued, told what of its background tasks stopped (11-29).
         if let resume { reviveTasks(session, resume: resume) }
         if keepSessionsEnabled, let keeperExecutable {

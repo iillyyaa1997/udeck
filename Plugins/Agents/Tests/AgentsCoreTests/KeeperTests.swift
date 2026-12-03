@@ -175,5 +175,65 @@ struct KeeperTests {
         await continued.close(grace: .seconds(3))
         try await until("claude gone") { !Keeper.alive(claudePid) }
     }
-}
 
+    @Test("a chat kept through Agents' restart is not started again when the sign-ins come: it runs from the folder that holds already")
+    func keptWhereItRuns() async throws {
+        try #require(FileManager.default.isExecutableFile(atPath: agents.path), "build the agents product first")
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let manager = FileManager.default
+        let home = URL(fileURLWithPath: "/tmp/kp-" + UUID().uuidString.prefix(8), isDirectory: true)
+        defer { try? manager.removeItem(at: home) }
+        let folder = home.appendingPathComponent("work")
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        manager.createFile(atPath: folder.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        // One account in two folders: its own, whose sign-in ends, and one signed in longer.
+        let main = home.appendingPathComponent(".claude")
+        try manager.createDirectory(at: main.appendingPathComponent("projects/work"), withIntermediateDirectories: true)
+        let signedIn = #"{"oauthAccount": {"accountUuid": "acc-B", "organizationUuid": "org-B"}}"#
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 60))
+        let later = ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 86400))
+        for (name, ends, merged) in [("two", soon, false), ("twin", later, true)] {
+            let config = home.appendingPathComponent(".claude-" + name)
+            try manager.createDirectory(at: config, withIntermediateDirectories: true)
+            try Data(signedIn.utf8).write(to: config.appendingPathComponent(".claude.json"))
+            try manager.createSymbolicLink(at: config.appendingPathComponent("projects"),
+                                           withDestinationURL: main.appendingPathComponent("projects"))
+            try Data(#"{"loginExpiresAt": "\#(ends)", "email": "b@x"}"#.utf8).write(to: config.appendingPathComponent("fake-auth.json"))
+            if merged { try manager.createDirectory(at: config.appendingPathComponent("projects.before-merge-x"), withIntermediateDirectories: true) }
+        }
+
+        // Moved to the folder that holds, as on the operator's Mac since 12-01.
+        let before = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
+        before.keeperExecutable = agents
+        await before.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"en"}"#)
+        await before.handle(#"{"event":"choose","row":"message","menu":"account","option":"two"}"#)
+        await before.newConversation(in: folder, provider: .claude)
+        let first = try #require(before.conversations.first?.claude)
+        try await until("idle") { first.state == .idle }
+        first.send("[rich] hello")
+        try await until("answered") { first.state == .idle && first.sessionID != nil }
+        await before.refreshSignIns()
+        try await until("from the other folder") {
+            first.account.configDir?.lastPathComponent == ".claude-twin" && first.state == .idle
+        }
+        let id = try #require(first.sessionID)
+        let claudePid = try #require(first.kept?.processIdentifier)
+        await before.closeAll()
+        let line = #"{"type":"user","entrypoint":"sdk-cli","cwd":"\#(folder.path)","sessionId":"\#(id)","message":{"role":"user","content":"hello"}}"#
+        try Data((line + "\n").utf8).write(to: main.appendingPathComponent("projects/work/\(id).jsonl"))
+
+        // The next Agents has read no sign-in yet when it attaches; then they come.
+        let after = AgentsApp(home: home, emit: { _ in }, keepAwake: KeepAwake(holder: Awake()))
+        after.keeperExecutable = agents
+        after.restore(#"{"account":"two","claude":"\#(id)","folder":"\#(folder.path)"}"#)
+        let second = try #require(after.conversations.first?.claude)
+        try await until("attached") { second.kept?.processIdentifier == claudePid && second.state == .idle }
+        await after.refreshSignIns()
+        try await Task.sleep(for: .seconds(2))
+        #expect(Keeper.alive(claudePid), "its claude goes on, its background tasks with it")
+        #expect(second.kept?.processIdentifier == claudePid)
+        #expect(second.account.configDir?.lastPathComponent == ".claude-twin", "said as it is")
+        await second.close(grace: .seconds(3))
+    }
+}
