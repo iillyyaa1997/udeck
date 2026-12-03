@@ -10,6 +10,9 @@ for what that promises.
 
 ## [Unreleased]
 
+- **The field's first line is whole again**: since 0.9.40 a message field
+  whose text fits it showed only the bottom of its first line, seemed not
+  to grow and had a scroller.
 - **A link's menu on a right-click** in a feed: a file opens in the editor,
   in Quick Look or in Finder, and its path is copied or put in the card's
   field; a folder opens in Finder, copied or put in the field; a site opens
