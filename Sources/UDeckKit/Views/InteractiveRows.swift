@@ -1625,6 +1625,9 @@ struct DetailedBadge: View {
             .frame(maxHeight: 520)
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.deckTheme, theme)
+            // Its rows are in the panel's colours: so is what they are on, not
+            // the Mac's — white words on white, a dark panel on a light Mac.
+            .preferredColorScheme(theme.colorScheme)
             .onDisappear { PopoverPresence.closedAt = ProcessInfo.processInfo.systemUptime }
         }
     }
