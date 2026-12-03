@@ -443,7 +443,7 @@ enum AgentsCard {
     /// lists the other provider's models too: one of them takes the
     /// conversation over.
     /// What the person sent in a chat, newest first, for ↑ in its field (the
-    /// uDeck after 0.9.41): whole, 30 at most and 20,000 characters in all —
+    /// uDeck after 0.9.42): whole, 30 at most and 20,000 characters in all —
     /// the card is sent five times a second — but always the last.
     nonisolated static func sent(_ feed: [FeedItem]) -> [String] {
         var sent: [String] = []
@@ -473,7 +473,7 @@ enum AgentsCard {
         if agent.state == .working { input["stop"] = "stop" }
         // Files go with a message: pictures as pictures, the rest by path (uDeck 0.9.17).
         if !held, !agent.isEnded { input["files"] = true }
-        // ↑ in the empty field brings back what was sent (uDeck after 0.9.41).
+        // ↑ in the empty field brings back what was sent (uDeck after 0.9.42).
         if !held, !agent.isEnded, !sent.isEmpty { input["history"] = .array(sent.map { .string($0) }) }
         // Unsent messages put back to be edited: in the field until sent from it (uDeck 0.9.19).
         if let fill = session.fill { input["fill"] = ["id": .string(fill.id), "text": .string(fill.text)] }
