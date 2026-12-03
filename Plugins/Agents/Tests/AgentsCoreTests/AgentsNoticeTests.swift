@@ -73,6 +73,28 @@ struct AgentsNoticeTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("two chats wait: the question shown first is the one's that has waited longer, whichever was opened first")
+    func longestWaiting() async throws {
+        let (app, home, said) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
+        for _ in 0..<2 { await app.newConversation(in: home, provider: .claude) }
+        #expect(app.conversations.count == 2)
+        for (turn, conversation) in app.conversations.reversed().enumerated() {
+            let claude = try #require(conversation.claude)
+            try await until("idle") { claude.state == .idle }
+            conversation.send("Look at the folder \(turn)")
+            try await until("the ask") { !claude.asks.isEmpty }
+            app.render()
+        }
+        let longest = try #require(app.conversations.last)
+        app.render()
+        let waiting = try #require(said.values.reversed().compactMap { $0["card"] }.first?["attention"])
+        #expect(waiting["count"]?.int == 2)
+        #expect(waiting["ask"]?["title"]?.string == "Waiting for you — " + longest.title)
+        for conversation in app.conversations { for agent in conversation.agents.values { await agent.close() } }
+    }
+
     @Test("a question asked: two options and a field; an answer of one's own written there answers it")
     func question() async throws {
         let (app, home, said) = app()

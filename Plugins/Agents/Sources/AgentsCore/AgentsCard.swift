@@ -33,15 +33,16 @@ enum AgentsCard {
     }
 
     /// What waits for the person across every session (`attention`): how
-    /// many questions and permissions, and the first session's first one,
-    /// named after its session — uDeck shows it first when the panel is
+    /// many questions and permissions, and the first one of the session that
+    /// has waited longest, named after it — uDeck shows it first when the panel is
     /// peeked at, and its buttons come back as `press`, which answers it
     /// wherever the session is shown.
     static func attention(_ app: AgentsApp) -> JSONValue? {
         let count = app.conversations.reduce(0) { $0 + $1.current.waiting }
         guard count > 0 else { return nil }
         var attention: [String: JSONValue] = ["count": .number(Double(count))]
-        if let conversation = app.conversations.first(where: { $0.current.waiting > 0 }) {
+        let since = { (conversation: Conversation) in app.stateSince[conversation.id]?.at ?? .distantFuture }
+        if let conversation = app.conversations.filter({ $0.current.waiting > 0 }).min(by: { since($0) < since($1) }) {
             let row: JSONValue? = switch conversation.current {
             case .claude(let session): session.asks.first.map { askRow($0, app) }
             case .codex(let session): session.asks.first.map { codexAskRow($0, app) }
