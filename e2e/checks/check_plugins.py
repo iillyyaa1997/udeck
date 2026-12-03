@@ -8677,3 +8677,39 @@ def check_panel_resize(machine, check_dir, lab):
     for line in said.splitlines():
         if "panel" in line:
             print("resize log:", line.split("] ", 1)[-1][:200])
+
+
+def check_panel_empty_space(machine, check_dir, lab):
+    """A click on the open panel's empty space, right of its only card: the panel closes, as on a click past it, and a click on the card leaves it; with «Ничего не делает» chosen the same click leaves it open (Q274)."""
+    _look(machine, check_dir, lab, "empty 0 open", True, {})
+
+    def is_open(step):
+        return any(w.identifier == "row.input.message" for w in ui.walk(machine, step, ui.PANEL))
+
+    def beside_the_card():
+        found = ui.walk(machine, "where the card ends", ui.PANEL)
+        field = next(w for w in found if w.identifier == "row.input.message" and w.frame)
+        edge = next(w for w in found if w.identifier == "panel.resize.right" and w.frame)
+        return int((field.frame[0] + field.frame[2] + edge.frame[0]) / 2) + 30, int(field.frame[1] - 200)
+
+    x, y = beside_the_card()
+    machine.click(x - 450, y, "the card's own feed")
+    machine.sleep(1)
+    expect(is_open("after a click on the card"), "a click on the card closed the panel")
+    machine.click(x, y, "the empty space beside the card")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "empty 1 closed")
+    expect(not is_open("after a click on the empty space"), f"a click on the panel's empty space at {x}, {y} left it open")
+
+    app.quit_app(machine, "ending uDeck to choose nothing for the click")
+    _write(machine, SETTINGS, {"language": "ru", "theme": {"source": "manual", "manualIsDark": True}, "emptySpaceClick": "nothing"},
+           "the click doing nothing")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel again")
+    machine.sleep(3)
+    x, y = beside_the_card()
+    machine.click(x, y, "the empty space, nothing chosen for it")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "empty 2 left open")
+    expect(is_open("after a click that does nothing"), "with nothing chosen for it the click on empty space closed the panel")
