@@ -260,6 +260,15 @@ struct AgentsAccountsTests {
         // the stopped one itself.
         let done = mine.filter { $0["title"]?.string?.hasPrefix("Готово — ") == true }
         #expect(done.count == (mode.isEmpty ? 0 : 1), "\(mine.map { $0["title"]?.string ?? "" })")
+        // Said where the work is said, the dot grey: nothing goes on, and it
+        // is not done either (Q269 «1»).
+        app.render()
+        let rows = said.lastCard?["rows"]?.array ?? []
+        let live = rows.compactMap { $0["bar"] }.first { $0["id"]?.string == "live" }?["items"]?.array?.first?["badge"]
+        let line = live?["text"]?.string ?? ""
+        #expect(line.hasPrefix("Пауза: лимит, продолжит сам в "), "\(line)")
+        let title = rows.first?["bar"]?["items"]?.array?.compactMap { $0["title"] }.first
+        #expect(title?["tone"]?.string == "idle", "\(String(describing: title))")
         if let last = done.last { #expect(mine.lastIndex(of: last)! < mine.lastIndex(of: pause)!) }
         for agent in conversation.agents.values { await agent.close() }
     }

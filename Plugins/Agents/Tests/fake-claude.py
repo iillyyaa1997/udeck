@@ -22,7 +22,8 @@ until an interrupt. A message with "[hang]" in it waits for an interrupt the sam
 limit — a model call that takes long. One with "[notice-limit]" is answered, and then a turn of its own for a
 background task's notice meets a week's limit that way, the notice echoed only when interrupted; "[notice-retry]"
 the same with only the retries said, as after being attached again in the middle of such a turn. One with "[think]" thinks first, `FAKE_CLAUDE_THINK` seconds (3),
-as the real one does: no text, only its size every second. An interrupt's turn ends with the message echoed, «[Request
+as the real one does: no text, only its size every second. «[say-status words]» says the model's own line
+through uDeck's server, the one its --mcp-config names; «[busy N]» runs a build of N seconds. An interrupt's turn ends with the message echoed, «[Request
 interrupted by user]» and an error result of two turns; the messages that came meanwhile start the
 next turn, unless the interrupt cancelled them (`cancel_queued`).
 
@@ -561,6 +562,34 @@ let greeting = "hello" // a comment
   - a nested point"""
 
 
+def say_status(words):
+    """«[say-status …]»: the model's own line (✦), through uDeck's server as claude calls it — the one its
+    --mcp-config names, which Agents gives when it runs as the plugin. Nothing when it gave none."""
+    import subprocess
+    config = None
+    for index, argument in enumerate(sys.argv):
+        if argument == "--mcp-config" and index + 1 < len(sys.argv):
+            config = json.loads(sys.argv[index + 1])
+    server = ((config or {}).get("mcpServers") or {}).get("udeck")
+    if not server:
+        return
+    process = subprocess.Popen([server["command"]] + server.get("args", []), stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, text=True)
+
+    def call(message, answered=True):
+        process.stdin.write(json.dumps(message) + "\n")
+        process.stdin.flush()
+        if answered:
+            process.stdout.readline()
+
+    call({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+          "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "fake", "version": "1"}}})
+    call({"jsonrpc": "2.0", "method": "notifications/initialized"}, answered=False)
+    call({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "status", "arguments": {"text": words}}})
+    process.stdin.close()
+    process.wait(timeout=5)
+
+
 def play(text, pictures):
     """One message's part of a turn; what it returns are the messages taken after its step."""
     russian = any("а" <= ch.lower() <= "я" for ch in text)
@@ -570,6 +599,8 @@ def play(text, pictures):
     taken = []
     if pictures:
         say(("Вижу картинок: %d." if russian else "I see %d picture(s).") % pictures)
+    if "[say-status " in text:
+        say_status(text.split("[say-status ", 1)[1].split("]", 1)[0])
     if "[busy " in text:
         # A step that runs a while (Q269 «1»): «[busy 30]» — a build of 30 s, the line above the field alive meanwhile.
         seconds = float(text.split("[busy ", 1)[1].split("]", 1)[0])

@@ -101,10 +101,12 @@ extension AgentsApp {
                    + t(" — тогда продолжит сам", " — it goes on then"),
                sound: "pause")
         waitingForLimit[conversation.id]?.cancel()
+        pausedUntil[conversation.id] = wake
         waitingForLimit[conversation.id] = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(30, wake.timeIntervalSince(Date()) + 30)))
             guard !Task.isCancelled, let self else { return }
             waitingForLimit[conversation.id] = nil
+            pausedUntil[conversation.id] = nil
             guard conversations.contains(where: { $0.id == conversation.id }), session.state == .idle else { return }
             let target = autoAccount ? (autoPick(sharingWith: session.account)?.account ?? session.account) : session.account
             if target != session.account {

@@ -364,7 +364,7 @@ enum AgentsPreview {
             wallMs: (25 * 60 + 30) * 60_000, apiMs: (2 * 60 + 7) * 60_000, model: "Opus 5.5",
             effort: AgentsCard.effortName("xhigh", app), account: "pers2",
             week: UsageWindow(used: 0.96, resetsAt: now.addingTimeInterval((2 * 24 + 7) * 3600)), weekPerHour: 0.03)
-        var items: [JSONValue] = [["badge": ["text": .string(app.t("Работает 5:02", "Working 5:02")), "tone": "run", "busy": true]]]
+        var items: [JSONValue] = []
         if let badge = ContextCard.badge(facts, look, app) {
             var shown = badge.object ?? [:]
             shown["details"] = nil
@@ -373,7 +373,7 @@ enum AgentsPreview {
         if app.settings.sleepShown == "icon" { items.append(["badge": ["text": "☕"]]) }
         items.append(["badge": ["text": "u-pilot", "icon": "folder"]])
         var rows: [JSONValue] = [
-            ["bar": ["id": "head", "items": [["title": ["text": .string(app.t("Плагины uDeck: этап 4", "uDeck plugins: stage 4")), "tone": "run"]],
+            ["bar": ["id": "head", "items": [["title": ["text": .string(app.t("Плагины uDeck: этап 4", "uDeck plugins: stage 4")), "tone": "info"]],
                                              ["tag": "Claude"]]]],
             ["bar": ["id": "status", "items": .array(items)]],
         ]

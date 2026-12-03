@@ -87,10 +87,11 @@ enum AgentsCard {
         let states = app.headStatesShown
         if states { items.append(["menu": sessionMenu(app)]) }
         if let session {
-            if compact(app) {
-                items.append(["badge": stateBadge(session, app)])
-            } else {
+            // How it goes is the dot by its name (Q269 «1»): no badge of it here.
+            if !compact(app) {
                 items.append(["tag": .string(session.active.name)])
+            } else if let held = heldBadge(session, app) {
+                items.append(["badge": held])
             }
         }
         // Every session by state, three numbers (11-29) — «ещё 7» said how
@@ -233,7 +234,13 @@ enum AgentsCard {
     /// turns a ✻ before it (`busy`), so that a step of minutes is seen alive.
     static func liveRow(_ session: Conversation, _ app: AgentsApp, now: Date = Date()) -> JSONValue? {
         let agent = session.current
-        guard agent.state == .working, let activity = agent.activity else { return nil }
+        // Stopped at a limit until it resets: said where the work is said.
+        if agent.state == .idle, let wake = app.pausedUntil[session.id] {
+            let text = app.t("Пауза: лимит, продолжит сам в ", "Paused at a limit: goes on by itself at ") + time(wake, app, now: now)
+            return ["id": "live", "items": [["badge": ["text": .string(text), "tone": "warn", "icon": "wait"]]]]
+        }
+        // Waiting for the person: the question says it, with its buttons (Q269 «1»).
+        guard agent.state == .working, agent.waiting == 0, let activity = agent.activity else { return nil }
         let elapsed = agent.turnStartedAt.map { clock(now.timeIntervalSince($0)) }
         var forms: [[String]]
         let tone: String
@@ -277,7 +284,8 @@ enum AgentsCard {
                      // that a long tool's name is what is cut (lab 45989126124:
                      // «Отправляет запрос 0:36 · ти…»).
                      [silence.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? stepTime, said ?? doing(activity, app)]]
-            tone = silence == nil ? "run" : "warn"
+            // Blue as the dot by the name while it works (Q269 «1»).
+            tone = silence == nil ? "info" : "warn"
             if case .asking = activity { busy = false }
         }
         var texts: [String] = []
@@ -378,7 +386,11 @@ enum AgentsCard {
 
     /// What the session is doing, how full its context is, and where it works.
     static func status(_ session: Conversation, _ app: AgentsApp) -> JSONValue {
-        var items: [JSONValue] = [["badge": stateBadge(session, app)]]
+        // No «Работает 3:10» or «Ждёт тебя» first (Q269 «1»): the dot by the
+        // name says how it goes, the line above the field what it does and
+        // for how long — the time said once. Only a view of a session run
+        // elsewhere is said here, which no dot tells.
+        var items: [JSONValue] = heldBadge(session, app).map { [["badge": $0]] } ?? []
         // As the operator built it (11-28), each part a setting.
         if let facts = ContextCard.facts(session, app), let badge = ContextCard.badge(facts, app.settings.context, app) {
             items.append(["badge": badge])
@@ -418,29 +430,10 @@ enum AgentsCard {
         return app.t("\(minutes) мин", "\(minutes)m")
     }
 
-    static func stateBadge(_ session: Conversation, _ app: AgentsApp) -> JSONValue {
-        if app.heldBack[session.id] != nil {
-            return ["text": .string(app.t("Только просмотр", "View only")), "tone": "warn", "icon": "info"]
-        }
-        let agent = session.current
-        if agent.waiting > 0 {
-            let count = agent.waiting
-            let text = narrow(app) ? app.t("Ждёт тебя", "Waiting")
-                : app.t("Ждёт тебя · \(count) \(questions(count))", "Waiting for you · \(count) question\(count == 1 ? "" : "s")")
-            return ["text": .string(text), "tone": "wait", "icon": "wait"]
-        }
-        switch agent.state {
-        case .working:
-            let elapsed = agent.turnStartedAt.map { clock(Date().timeIntervalSince($0)) } ?? ""
-            let text = narrow(app) ? elapsed : app.t("Работает", "Working") + (elapsed.isEmpty ? "" : " " + elapsed)
-            return ["text": .string(text.isEmpty ? app.t("Работает", "Working") : text), "tone": "run", "icon": "run"]
-        case .starting:
-            return ["text": .string(app.t("Запускается", "Starting")), "tone": "info", "icon": "run"]
-        case .idle:
-            return ["text": .string(app.t("Готово", "Ready")), "tone": "idle", "icon": "done"]
-        case .ended:
-            return ["text": .string(app.t("Завершена", "Ended")), "tone": "idle", "icon": "idle"]
-        }
+    /// A session shown here but run in another place: said among the badges.
+    static func heldBadge(_ session: Conversation, _ app: AgentsApp) -> JSONValue? {
+        guard app.heldBack[session.id] != nil else { return nil }
+        return ["text": .string(app.t("Только просмотр", "View only")), "tone": "warn", "icon": "info"]
     }
 
     /// The field, with the login, the model and the effort beside Send —
@@ -1025,12 +1018,16 @@ enum AgentsCard {
         }
     }
 
+    /// The dot by a session's name, in the card's title and its menu (Q269
+    /// «1»): blue while it works, orange while it waits for the person,
+    /// green when it is done; grey when it has ended, or waits for a limit
+    /// to reset — nothing goes on, and it is not done either.
     static func tone(_ session: Conversation, _ app: AgentsApp) -> String {
         if app.heldBack[session.id] != nil { return "warn" }
         if app.sessionState(session) == .waiting { return "wait" }
         switch session.current.state {
-        case .working, .starting: return "run"
-        case .idle: return "idle"
+        case .working, .starting: return "info"
+        case .idle: return app.pausedUntil[session.id] != nil ? "idle" : "ok"
         case .ended: return "idle"
         }
     }

@@ -70,9 +70,10 @@ extension AgentsCard {
                          "Working: \(working) · Waiting for you: \(waiting) · Ready: \(ready)")
         return ["badge": [
             "text": .string(said),
-            "tone": .string(waiting > 0 ? "wait" : working > 0 ? "run" : "idle"),
-            "parts": [part(working, tone: "run", busy: true), part(waiting, tone: "wait", icon: "wait"),
-                      part(ready, tone: "idle", icon: "done")],
+            // The colours of the dot by a session's name (Q269 «1»).
+            "tone": .string(waiting > 0 ? "wait" : working > 0 ? "info" : "idle"),
+            "parts": [part(working, tone: "info", busy: true), part(waiting, tone: "wait", icon: "wait"),
+                      part(ready, tone: "ok", icon: "done")],
             "menu": statesMenu(app, by: by, now: now),
         ]]
     }

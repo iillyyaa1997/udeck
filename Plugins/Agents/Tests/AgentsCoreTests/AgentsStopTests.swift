@@ -150,7 +150,7 @@ struct AgentsStopTests {
         #expect(doing.hasPrefix("Отправляет запрос 0:0"), "\(doing)")
         #expect(doing.contains("всего 0:0"), "\(doing)")
         #expect(badge["busy"] == true, "uDeck turns the ✻")
-        #expect(badge["tone"]?.string == "run")
+        #expect(badge["tone"]?.string == "info", "blue, as the dot by the name while it works (Q269 «1»)")
         // Shorter for a narrow card, the step kept in each.
         let shorter = badge["shorter"]?.array?.compactMap(\.string) ?? []
         #expect(shorter.dropLast().last?.hasPrefix("Отправляет запрос 0:0") == true

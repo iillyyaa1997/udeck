@@ -152,6 +152,8 @@ public final class AgentsApp {
     var historyGlances: SessionHistory.Glances = [:]
     /// Sessions waiting for a limit to reset, to go on then.
     var waitingForLimit: [UUID: Task<Void, Never>] = [:]
+    /// When a session stopped at a limit goes on by itself: said above its field.
+    var pausedUntil: [UUID: Date] = [:]
     /// The models each provider offered when a session of it last started,
     /// kept for the model menu of a conversation that has not used it yet.
     public private(set) var knownModels: [Provider: [ModelChoice]] = [:]
@@ -377,6 +379,7 @@ public final class AgentsApp {
         stateSince[id] = nil
         restartAfterTurn[id] = nil
         waitingForLimit.removeValue(forKey: id)?.cancel()
+        pausedUntil[id] = nil
         for name in places.keys.sorted() where places[name]?.selection == id {
             places[name]?.selection = nil
             let next = unshown()
