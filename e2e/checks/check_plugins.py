@@ -8646,6 +8646,29 @@ def check_agents_field_history(machine, check_dir, lab):
     expect(press(up, "up in a text of one's own") == "my own", "↑ took away a text being written")
 
 
+def check_agents_offer_fresh(machine, check_dir, lab):
+    """A chat's model offers a new one as its context fills: the strip over the field, the summary read before, «Не сейчас» puts it aside; taken, a new chat under the same name goes on from the summary (Q275 «1»)."""
+    _look(machine, check_dir, lab, "offer 0 first answer", True, {"fresh_at": 20})
+    _say(machine, "[long 6] one", 9)
+    found = _say(machine, "[offer-fresh] [rich] report", 5)
+    machine.screenshot(check_dir, "offer 1 the strip")
+    texts = [w.title or w.value or w.description for w in found]
+    expect(any("Чат предлагает начать новый с итогом" in text for text in texts), f"no offer over the field: {texts[-30:]}")
+    summary = next(w for w in found if w.identifier == "row.fresh-do.badge.details" and w.frame)
+    machine.click(*_middle(summary.frame), "«Посмотреть итог»")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "offer 2 the summary")
+    machine.click(*_middle(summary.frame), "«Посмотреть итог» again, to close it")
+    machine.sleep(1)
+    button = ui.wait_for(machine, "row.button.ctx:offer", "«Начать новый»", ui.PANEL, seconds=10)
+    machine.click(*button.middle, "«Начать новый»")
+    machine.sleep(9)
+    machine.screenshot(check_dir, "offer 3 the new chat")
+    texts = [w.title or w.value or w.description for w in ui.walk(machine, "the new chat", ui.PANEL)]
+    expect(not any("Чат предлагает" in text for text in texts), "the offer is still there in the new chat")
+    expect(any("Продолжи с того места" in text for text in texts), f"the new chat did not start by itself: {texts[-30:]}")
+
+
 def _handle_frame(machine, name, step):
     found = ui.walk(machine, step, ui.PANEL)
     handle = next((w for w in found if w.identifier == f"panel.resize.{name}" and w.frame), None)
