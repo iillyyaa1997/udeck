@@ -179,7 +179,7 @@ import re
 import shlex
 import uuid
 
-from udeck_e2e import app, config, panel, probes, targets, updates
+from udeck_e2e import app, config, panel, probes, targets, ui, updates
 from udeck_e2e.errors import LabError, expect
 
 VERSION = ("0.4.1", "6")
@@ -2145,3 +2145,37 @@ def _expect_the_key_reached(machine, lab, check_dir, application, after, said):
         f"{application} holds {holds!r} and not {wanted!r} after a key pressed once {after} had put the panel away: "
         f"the key the operator typed next did not reach the application he was in; what uDeck said: {panel.short(said)}",
     )
+
+
+def check_a_second_copy(machine, check_dir, lab):
+    """uDeck's own program started while uDeck runs: it shows the panel of the one that runs and goes, and touches nothing.
+
+    `open -a` brings the running one forward, but the program itself started a
+    second uDeck: on 12-03 `uDeck --version` did, and the two took the plugins
+    from each other until 15 chats were started again. `--version` says which
+    it is, and a word that is no option is refused, with nothing opened.
+    """
+    _prepare(machine, check_dir, lab)
+    first = app.running_pids(machine)
+    program = shlex.quote(f"{app.GUEST_APPLICATIONS}/{app.APP}/Contents/MacOS/uDeck")
+
+    def run(words, step):
+        said = machine.ssh.run(f"{program} {words} > /tmp/second.txt 2>&1; echo $?; cat /tmp/second.txt", step, seconds=40).stdout.split("\n", 1)
+        return int(said[0]), said[1].strip()
+
+    began = machine.clock()
+    code, said = run("", "starting uDeck's program again")
+    took = machine.clock() - began
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "after a second uDeck was started")
+    lab.note(f"   the second uDeck went after {took:.1f} s with {code}, saying {said!r}")
+    expect(code == 0 and took < 8, f"the second uDeck did not go at once: {took:.1f} s, {code}")
+    expect(app.running_pids(machine) == first, f"not the one uDeck that ran before: {first}, now {app.running_pids(machine)}")
+    expect(any(w.identifier.startswith("panel.") for w in ui.walk(machine, "the first one's panel", ui.PANEL)),
+           "the panel of the uDeck that runs was not shown")
+
+    code, said = run("--version", "asking the program its version")
+    expect(code == 0 and said == app.installed_version(machine)[0], f"--version said {said!r} with {code}")
+    code, said = run("--nothing-like-it", "a word that is no option")
+    expect(code == 64 and "--nothing-like-it" in said, f"an unknown option: {said!r} with {code}")
+    expect(app.running_pids(machine) == first, "the words opened another uDeck")
