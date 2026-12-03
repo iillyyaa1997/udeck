@@ -131,6 +131,9 @@ extension AgentsApp {
         session.send(Self.revivalText(tasks, now: Date(), russian: russian))
     }
 
+    /// How it begins, in Russian and in English: uDeck's words, not the person's.
+    nonisolated static let revivalLeads = ["Эту сессию перезапустили", "This session was started again"]
+
     nonisolated static func revivalText(_ tasks: [BackgroundTask], now: Date, russian: Bool) -> String {
         let lines = tasks.map { task in
             let ran = AgentsCard.clock(now.timeIntervalSince(task.startedAt))
@@ -139,10 +142,10 @@ extension AgentsApp {
             return "— " + what + " (" + (kind == "MCP" ? kind : kind.lowerFirst) + (russian ? ", шла " : ", ran ") + ran + ")"
         }
         return russian
-            ? "Эту сессию перезапустили — uDeck или Агенты обновились или перезапустились, — и её фоновые задачи остановились:\n"
+            ? revivalLeads[0] + " — uDeck или Агенты обновились или перезапустились, — и её фоновые задачи остановились:\n"
                 + lines.joined(separator: "\n")
                 + "\nЗапусти заново те, что ещё нужны, и продолжай с того места, где остановился."
-            : "This session was started again — uDeck or Agents updated or restarted — and its background tasks stopped:\n"
+            : revivalLeads[1] + " — uDeck or Agents updated or restarted — and its background tasks stopped:\n"
                 + lines.joined(separator: "\n")
                 + "\nStart again those still needed, and go on where you stopped."
     }

@@ -97,9 +97,10 @@ extension AgentsApp {
     /// chats on six subjects had gathered in «Planning-workflow», the skill
     /// their plans are kept by).
     static let groupRule = """
-        one of those when one fits, else a new one of one or two words naming the project or area the work is \
-        about — a product, a repository, a device, a part of life — in the language the groups are in, or the person \
-        writes in when there are none. Never a tool, a skill, a way of working or a folder of notes the chat uses \
+        one of those when one fits, else a new one of one or two words. A project of its own — an app, a service, a \
+        product, a helper with a repository of its own — is a group of its own, named as it is; a chat that builds none \
+        goes into a broad area, as games, the home, papers or the person's servers. Name it in the language the groups \
+        are in, or the person writes in when there are none. Never a tool, a skill, a way of working or a folder of notes the chat uses \
         (planning-workflow, session-log, .claude, scripts): the group is what the work is for.
         """
 

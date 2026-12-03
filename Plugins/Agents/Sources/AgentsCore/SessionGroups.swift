@@ -56,8 +56,10 @@ public struct SessionGroups: Codable, Equatable, Sendable {
     /// by what the work is about — a project, an area — never by the tool,
     /// the skill or the folder of notes it uses: six chats on six subjects
     /// had gathered in «Planning-workflow», the folder their plans are in.
+    /// 3 (12-03, Q281): a project of its own is a group of its own, the rest
+    /// are in broad areas; every open chat is sorted at once (`ChatGist`).
     /// A placement by older rules is made again, once.
-    public static let haikuRules = 2
+    public static let haikuRules = 3
 
     /// By key (`key(_:)` of the name first found).
     public var groups: [String: Group] = [:]
@@ -66,6 +68,8 @@ public struct SessionGroups: Codable, Equatable, Sendable {
     /// The groups in the person's order, dragged by their headings (11-29);
     /// the rest after them, as their first session comes.
     public var order: [String]? = nil
+    /// The rules the open chats were last sorted by, all at once; nil: never.
+    public var sortedBy: Int? = nil
 
     /// `moved` put before `before`, in `shown` — the order the menu shows now.
     public mutating func move(_ moved: String, before: String, shown: [String]) {
@@ -155,6 +159,18 @@ public struct SessionGroups: Codable, Equatable, Sendable {
         placed[session] = Placement(group: key, by: .haiku, rules: Self.haikuRules)
     }
 
+    /// Every open chat's group, found at once: a new start. The placements of
+    /// before go with the groups that gathered by them — a chat that went on
+    /// in a new one had its group as if the person had chosen it, so which of
+    /// them the person did choose is not known; a group's colour, a name the
+    /// person gave it and a dissolved one stay.
+    public mutating func sort(_ found: [(session: String, group: String)]) {
+        placed = [:]
+        groups = groups.filter { $0.value.color != nil || $0.value.dissolved == true || Self.key($0.value.name) != $0.key }
+        for (session, group) in found { placeByHaiku(session, in: group) }
+        sortedBy = Self.haikuRules
+    }
+
     /// Haiku's placements by older rules let go, to be made again by the
     /// rules of now; the person's stay. Whether any went.
     @discardableResult
@@ -198,8 +214,14 @@ public enum WorkPlace {
     ///   leading hidden folders not counted; a file one folder down, that
     ///   folder;
     /// - none in Claude's or Codex's own folders (`.claude*`, `.codex`).
+    ///
+    /// `project` is what a repository is called where it came from: its
+    /// origin's name, so that a worktree or a copy in a temporary folder is
+    /// the project, not a branch or a name of the moment (12-03: groups
+    /// «Linux» and «Yandex-cloud», two branches of Warren).
     public static func of(_ path: String, folder: String, home: String,
-                          isDirectory: (String) -> Bool, gitRoot: (String) -> String?) -> Place?
+                          isDirectory: (String) -> Bool, gitRoot: (String) -> String?,
+                          project: (String) -> String? = { _ in nil }) -> Place?
     {
         let path = (path as NSString).standardizingPath
         // Claude's and Codex's own folders — skills, plans, memory — say what
@@ -210,6 +232,10 @@ public enum WorkPlace {
         }
         let folder = (folder as NSString).standardizingPath
         let home = (home as NSString).standardizingPath
+        if let root = gitRoot(isDirectory(path) ? path : (path as NSString).deletingLastPathComponent), root != home,
+           root != gitRoot(folder) ?? folder, let name = project(root) {
+            return Place(path: root, name: name)
+        }
         let inHome = path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil
         let inFolder = path.hasPrefix(folder + "/")
         guard path.hasPrefix("/"), inFolder || inHome != nil || !ignored.contains(where: { path.hasPrefix($0) })
@@ -280,6 +306,28 @@ public struct GroupTally: Sendable {
 
     public init() {}
 
+    /// The calls among `items` since it was last brought up to date.
+    mutating func count(_ items: [FeedItem], folder: String, home: String, finder: PlaceFinder, key: (String) -> String) {
+        for index in counted..<items.count {
+            guard case .tool(_, let name, let summary, _) = items[index] else { continue }
+            let weight = WorkPlace.weight(of: name)
+            guard weight > 0 else { continue }
+            var seen: Set<String> = []
+            for path in WorkPlace.paths(in: summary, home: home) {
+                guard let place = WorkPlace.of(path, folder: folder, home: home,
+                                               isDirectory: finder.isDirectory, gitRoot: finder.gitRoot, project: finder.project)
+                else { continue }
+                let key = key(place.name)
+                guard seen.insert(key).inserted else { continue }
+                weights[key, default: 0] += weight
+                names[key] = names[key] ?? place.name
+                paths[key, default: []].insert(place.path)
+                last[key] = index
+            }
+        }
+        counted = items.count
+    }
+
     /// The place most worked on — at least two lookups or a change — or nil.
     public func top(skipping dissolved: (String) -> Bool) -> String? {
         weights.filter { $0.value >= 2 && !dissolved($0.key) }
@@ -291,6 +339,7 @@ public struct GroupTally: Sendable {
 public final class PlaceFinder {
     private var roots: [String: String?] = [:]
     private var directories: [String: Bool] = [:]
+    private var projects: [String: String?] = [:]
 
     public init() {}
 
@@ -301,6 +350,24 @@ public final class PlaceFinder {
         let answer = exists && directory.boolValue
         directories[path] = answer
         return answer
+    }
+
+    /// The name of the repository `root` is a checkout of, by its origin; nil without one.
+    public func project(_ root: String) -> String? {
+        if let known = projects[root] { return known }
+        var store = root + "/.git"
+        // A worktree's `.git` is a file that says where the repository is.
+        if !isDirectory(store), let text = try? String(contentsOfFile: store, encoding: .utf8), text.hasPrefix("gitdir: ") {
+            let path = text.dropFirst("gitdir: ".count).trimmingCharacters(in: .whitespacesAndNewlines)
+            store = path.range(of: "/worktrees/", options: .backwards).map { String(path[..<$0.lowerBound]) } ?? path
+        }
+        let config = (try? String(contentsOfFile: store + "/config", encoding: .utf8)) ?? ""
+        let origin = config.range(of: #"[remote "origin"]"#).map { config[$0.upperBound...].prefix { $0 != "[" } }
+        let url = origin?.split(whereSeparator: \.isNewline).lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix("url") }
+        let name = url?.split(whereSeparator: { "/:".contains($0) }).last.map { $0.hasSuffix(".git") ? String($0.dropLast(4)) : String($0) }
+        projects[root] = name
+        return name
     }
 
     /// The nearest folder at or above `directory` with a `.git`.
@@ -329,26 +396,7 @@ extension AgentsApp {
         var tally = groupTallies[conversation.id] ?? GroupTally()
         if items.count < tally.counted { tally = GroupTally() }
         guard items.count > tally.counted else { return tally }
-        let homePath = home.path
-        let folder = conversation.folder.path
-        for index in tally.counted..<items.count {
-            guard case .tool(_, let name, let summary, _) = items[index] else { continue }
-            let weight = WorkPlace.weight(of: name)
-            guard weight > 0 else { continue }
-            var seen: Set<String> = []
-            for path in WorkPlace.paths(in: summary, home: homePath) {
-                guard let place = WorkPlace.of(path, folder: folder, home: homePath,
-                                               isDirectory: placeFinder.isDirectory, gitRoot: placeFinder.gitRoot)
-                else { continue }
-                let key = sessionGroups.key(named: place.name)
-                guard seen.insert(key).inserted else { continue }
-                tally.weights[key, default: 0] += weight
-                tally.names[key] = tally.names[key] ?? place.name
-                tally.paths[key, default: []].insert(place.path)
-                tally.last[key] = index
-            }
-        }
-        tally.counted = items.count
+        tally.count(items, folder: conversation.folder.path, home: home.path, finder: placeFinder, key: sessionGroups.key(named:))
         groupTallies[conversation.id] = tally
         return tally
     }
@@ -357,7 +405,10 @@ extension AgentsApp {
     func group(of conversation: Conversation) -> (key: String, byHaiku: Bool)? {
         let key = conversation.first.nameKey
         if let key, let pending = groupPending.removeValue(forKey: conversation.id) {
-            sessionGroups.place(key, in: pending.key, name: pending.name)
+            switch pending.by {
+            case .person: sessionGroups.place(key, in: pending.key, name: pending.name)
+            case .haiku: sessionGroups.placeByHaiku(key, in: pending.name)
+            }
             sessionGroups.save(home: home)
         }
         if let pending = groupPending[conversation.id] { return (pending.key, false) }
@@ -424,7 +475,7 @@ extension AgentsApp {
             sessionGroups.place(sessionKey, in: key, name: name ?? key.map(groupName))
             sessionGroups.save(home: home)
         } else if let key {
-            groupPending[conversation.id] = (key, name ?? groupName(key))
+            groupPending[conversation.id] = (key, name ?? groupName(key), .person)
         }
     }
 
@@ -437,7 +488,7 @@ extension AgentsApp {
             let key = String(rest.dropFirst(4))
             let name = groupName(key)
             let folder = conversations.last { group(of: $0)?.key == key }?.folder ?? home
-            Task { await newConversation(in: folder, provider: .claude, group: (key, name)) }
+            Task { await newConversation(in: folder, provider: .claude, group: (key, name, .person)) }
         } else if rest.hasPrefix("rename:") {
             let key = String(rest.dropFirst(7))
             guard let conversation = selected else { return }

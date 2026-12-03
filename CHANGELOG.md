@@ -37,6 +37,12 @@ for what that promises.
   write a summary and offer to go on in a new chat. A strip over the field
   says so, with the summary to read first; you decide. From 60% of the
   context and once in ten turns, unless set otherwise.
+- Agents (installed separately): the open chats are sorted into groups all at
+  once — a project of its own is a group of its own, even with one chat, and
+  the rest are in broad areas: games, the home, papers. Asked about one at a
+  time, Haiku gave 19 chats 16 groups. A new chat goes into one of them, and
+  what you move stays moved. A worktree or a copy in a temporary folder counts
+  as its repository.
 
 ## [0.9.42] — 2026-12-03
 

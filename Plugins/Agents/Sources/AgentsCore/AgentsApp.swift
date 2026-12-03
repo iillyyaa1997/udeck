@@ -66,7 +66,7 @@ public final class AgentsApp {
     /// Chats' own looks over the settings' (`ChatLooks`).
     lazy var chatLooks = ChatLooks.load(home: home)
     var groupTallies: [UUID: GroupTally] = [:]
-    var groupPending: [UUID: (key: String, name: String)] = [:]
+    var groupPending: [UUID: (key: String, name: String, by: SessionGroups.By)] = [:]
     /// Sessions whose turn ended while no place showed them: their answer
     /// not seen yet — they wait for the person (11-29, Q239).
     var unseen: Set<UUID> = []
@@ -632,7 +632,7 @@ public final class AgentsApp {
     // MARK: - Conversations
 
     public func newConversation(in folder: URL, provider: Provider = .claude, message: String? = nil,
-                                group: (key: String, name: String)? = nil) async {
+                                group: (key: String, name: String, by: SessionGroups.By)? = nil) async {
         switch provider {
         case .claude:
             let session = ChatSession(folder: folder, account: autoAccount ? (autoPick()?.account ?? account) : account)

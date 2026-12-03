@@ -41,8 +41,10 @@ extension AgentsApp {
         let provider = conversation.active
         let title = conversation.title
         let titleSource = conversation.first.titleSource
-        // In the old one's group, set by hand or not.
-        let group = self.group(of: conversation).map { (key: $0.key, name: groupName($0.key)) }
+        // In the old one's group, set by hand or not — and by whom: what Haiku
+        // chose stays Haiku's to change.
+        let placedBy = conversation.first.nameKey.flatMap { sessionGroups.placed[$0]?.by } ?? .haiku
+        let group = self.group(of: conversation).map { (key: $0.key, name: groupName($0.key), by: placedBy) }
         Task {
             await newConversation(in: conversation.folder, provider: provider, group: group)
             guard let fresh = selected, fresh.id != conversation.id else {
