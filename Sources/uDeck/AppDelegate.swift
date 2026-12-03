@@ -221,6 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         model.discoverPlugins()
         controller.start()
+        // Another uDeck started on the same home folder shows this one's panel.
+        OnlyCopy.answer(UDeckPaths.fromEnvironment().root) { [weak controller] in controller?.reveal() }
         // The official catalogue is read a few seconds after the panel is
         // ready — on the very first launch too, before anything is pressed —
         // unless it was read in the last day, and once a day after that.
@@ -247,6 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// opens there again.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard updater?.mayTerminateForAnUpdate() != false else { return .terminateCancel }
+        OnlyCopy.leave()
         if updater?.restartingIntoAnUpdate == true, !Self.theSessionIsEnding, let place = settings?.place() {
             model?.leaveSettingsPlace(place)
         }
