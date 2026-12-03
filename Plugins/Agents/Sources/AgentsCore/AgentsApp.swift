@@ -923,10 +923,11 @@ public final class AgentsApp {
         // it runs as the plugin.
         if udeckMCPEnabled, let executable = keeperExecutable {
             arguments += ["--mcp-config", Self.mcpConfig(executable: executable, socket: Self.mcpSocket(home: home),
-                                                         status: statusEnabled)]
-            arguments += Self.claudeAllowed(status: statusEnabled)
-            // Reminded, in a long turn, to say what it does (Q265 «1»).
-            if statusEnabled {
+                                                         status: statusEnabled, fresh: freshEnabled)]
+            arguments += Self.claudeAllowed(status: statusEnabled, fresh: freshEnabled)
+            // Reminded, in a long turn, to say what it does (Q265 «1»), and of
+            // a new chat once the context is nearly full (Q275 «1»).
+            if statusEnabled || freshEnabled {
                 arguments += ["--settings", Self.claudeSettings(executable: executable, socket: Self.mcpSocket(home: home))]
             }
         }
@@ -1008,7 +1009,7 @@ public final class AgentsApp {
         var config: JSONValue?
         if udeckMCPEnabled, let keeperExecutable, let chat = conversations.first(where: { $0.codex === session })?.id {
             config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat,
-                                         status: statusEnabled)
+                                         status: statusEnabled, fresh: freshEnabled)
         }
         await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
                             config: config, instructions: config == nil ? nil : codexWords(for: session))
@@ -1022,8 +1023,8 @@ public final class AgentsApp {
     /// uDeck's words for a Codex thread: at its start; at a resume, unless
     /// its model has been given them already — they stay in its history.
     func codexWords(for session: CodexSession) -> String? {
-        guard let threadID = session.threadID else { return UDeckMCP.codexInstructions(status: statusEnabled) }
-        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil : UDeckMCP.codexInstructions(status: statusEnabled)
+        guard let threadID = session.threadID else { return UDeckMCP.codexInstructions(status: statusEnabled, fresh: freshEnabled) }
+        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil : UDeckMCP.codexInstructions(status: statusEnabled, fresh: freshEnabled)
     }
 
     /// The models Codex offers, for the menu of a conversation that has not

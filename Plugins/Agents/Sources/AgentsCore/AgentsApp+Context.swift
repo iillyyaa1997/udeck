@@ -21,44 +21,57 @@ extension AgentsApp {
                                    "/compact keep: decisions, open questions, files and the task at hand"))
         case "ctx:fresh":
             let compacted = conversation.claude?.contextTrack.compactions.last?.summary
-            let summary = compacted ?? conversation.recap
-            let provider = conversation.active
-            let title = conversation.title
-            let titleSource = conversation.first.titleSource
-            // In the old one's group, set by hand or not.
-            let group = self.group(of: conversation).map { (key: $0.key, name: groupName($0.key)) }
-            Task {
-                await newConversation(in: conversation.folder, provider: provider, group: group)
-                guard let fresh = selected, fresh.id != conversation.id else {
-                    log.say("fresh «\(title)»: no new conversation came up — nothing carried")
-                    return
-                }
-                // It goes on under the old one's name — not one made up from
-                // «Продолжи…» — until Haiku names it again by what it carries,
-                // after its first turn, as any chat in its first hour (Q252).
-                if titleSource >= .firstWords { fresh.first.name(title, from: titleSource) }
-                fresh.carry(t("Это продолжение разговора «\(title)». Что было в нём:\n\n",
-                              "This goes on from the conversation «\(title)». What happened in it:\n\n") + summary)
-                fresh.current.note("carried:\(summary.count / 4)")
-                // Named again by what it carries, after its first turn — the
-                // group and the letters with it (Q252).
-                carriedForNaming[fresh.id] = summary
-                // It starts by itself (the operator, 11-30: «чат не стартанул,
-                // просто загрузился и все»): the summary goes with a first
-                // message, not with whatever the person writes next.
-                fresh.send(t("Продолжи с того места, где остановился разговор",
-                             "Go on from where the conversation stopped"))
-                log.say("fresh «\(title)»: new conversation \(fresh.id.uuidString), \(summary.count) characters carried "
-                        + "from \(compacted == nil ? "the feed's end" : "the last compaction"), first message sent")
-                // The new one takes the old one's place (the operator, 11-29:
-                // «не закрылся предыдущий чат… работают несколько чатов»):
-                // the old one closes, staying in the history; working, it is
-                // asked about first, as ✕ asks.
-                if conversation.current.state == .working { askToClose(conversation.id) } else { closeSession(conversation.id) }
-                render()
-            }
+            startFresh(from: conversation, summary: compacted ?? conversation.recap,
+                       said: compacted == nil ? "the feed's end" : "the last compaction")
+        case "ctx:offer":
+            guard let offer = conversation.freshOffer, !offer.declined else { return }
+            conversation.freshOffer?.declined = true
+            startFresh(from: conversation, summary: offer.summary, said: "its model's summary")
+        case "ctx:later":
+            conversation.freshOffer?.declined = true
+            render()
         default:
             break
+        }
+    }
+
+    /// A new chat that goes on from `conversation` with `summary` alone, under
+    /// its name and in its group, in its place.
+    private func startFresh(from conversation: Conversation, summary: String, said: String) {
+        let provider = conversation.active
+        let title = conversation.title
+        let titleSource = conversation.first.titleSource
+        // In the old one's group, set by hand or not.
+        let group = self.group(of: conversation).map { (key: $0.key, name: groupName($0.key)) }
+        Task {
+            await newConversation(in: conversation.folder, provider: provider, group: group)
+            guard let fresh = selected, fresh.id != conversation.id else {
+                log.say("fresh «\(title)»: no new conversation came up — nothing carried")
+                return
+            }
+            // It goes on under the old one's name — not one made up from
+            // «Продолжи…» — until Haiku names it again by what it carries,
+            // after its first turn, as any chat in its first hour (Q252).
+            if titleSource >= .firstWords { fresh.first.name(title, from: titleSource) }
+            fresh.carry(t("Это продолжение разговора «\(title)». Что было в нём:\n\n",
+                          "This goes on from the conversation «\(title)». What happened in it:\n\n") + summary)
+            fresh.current.note("carried:\(summary.count / 4)")
+            // Named again by what it carries, after its first turn — the
+            // group and the letters with it (Q252).
+            carriedForNaming[fresh.id] = summary
+            // It starts by itself (the operator, 11-30: «чат не стартанул,
+            // просто загрузился и все»): the summary goes with a first
+            // message, not with whatever the person writes next.
+            fresh.send(t("Продолжи с того места, где остановился разговор",
+                         "Go on from where the conversation stopped"))
+            log.say("fresh «\(title)»: new conversation \(fresh.id.uuidString), \(summary.count) characters carried "
+                    + "from \(said), first message sent")
+            // The new one takes the old one's place (the operator, 11-29:
+            // «не закрылся предыдущий чат… работают несколько чатов»):
+            // the old one closes, staying in the history; working, it is
+            // asked about first, as ✕ asks.
+            if conversation.current.state == .working { askToClose(conversation.id) } else { closeSession(conversation.id) }
+            render()
         }
     }
 

@@ -306,6 +306,10 @@ public final class Conversation: Identifiable {
     /// The turn its model was last reminded to say what it does in: once a
     /// turn (`AgentsApp.nudge`).
     public internal(set) var nudgedTurn: Date?
+    /// The new chat its model offered last (`offer_fresh`), and how many
+    /// messages had been sent when it was last reminded that it may.
+    public internal(set) var freshOffer: FreshOffer?
+    public internal(set) var freshNudged: Int?
 
     public init(_ agent: Agent) {
         folder = agent.folder

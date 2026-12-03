@@ -210,6 +210,7 @@ enum AgentsCard {
         if let naming = nameAsk(app) { rows.append(["ask": naming]) }
         if let unsent = unsentRow(session, app) { rows.append(["bar": unsent]) }
         if let waiting = waitingRow(session, app) { rows.append(["bar": waiting]) }
+        if !held { rows += freshRows(session, app) }
         switch session.current {
         case .claude(let agent): for ask in agent.asks { rows.append(["ask": askRow(ask, app)]) }
         case .codex(let agent): for ask in agent.asks { rows.append(["ask": codexAskRow(ask, app)]) }

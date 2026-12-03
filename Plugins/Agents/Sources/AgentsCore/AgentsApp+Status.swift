@@ -26,7 +26,7 @@ public struct ModelStatus: Sendable, Equatable {
 
     /// The model's words as one line: no line breaks, no Markdown's marks,
     /// no more than `longest` characters.
-    public static func line(_ text: String) -> String {
+    public static func line(_ text: String, longest: Int = ModelStatus.longest) -> String {
         var words = text.components(separatedBy: .newlines).joined(separator: " ")
         for mark in ["**", "__", "`", "*", "~~"] { words = words.replacingOccurrences(of: mark, with: "") }
         words = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -80,6 +80,7 @@ extension AgentsApp {
     /// line of its own — its words then, nothing otherwise. Not said again in
     /// that turn, whether it heeds them or not.
     func nudge(_ conversation: Conversation, now: Date = Date()) -> UDeckMCP.Reply {
+        if let words = freshNudge(conversation) { return UDeckMCP.Reply(words) }
         guard statusEnabled else { return "" }
         let agent = conversation.current
         guard agent.state == .working, let turn = agent.turnStartedAt,

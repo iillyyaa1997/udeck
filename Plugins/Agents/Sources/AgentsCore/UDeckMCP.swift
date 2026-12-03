@@ -42,14 +42,21 @@ public enum UDeckMCP {
         строка пропадает сама.
         """
 
-    /// What the model is told, with the line on `status` when it has it.
-    public static func instructions(status: Bool) -> String {
-        status ? instructions + "\n" + statusInstruction : instructions
+    /// The line on `offer_fresh`, when the server has it (`udeck_actions_fresh`).
+    public static let freshInstruction = """
+        offer_fresh — предложить человеку новый чат с твоим итогом, когда контекст этого почти заполнен: uDeck сам \
+        напомнит. Итог читает новый чат, который не видел ничего: что делаем и зачем, что решено и почему, слова \
+        человека, которые важны дословно, что сделано, что осталось, файлы и следующий шаг. Решает человек.
+        """
+
+    /// What the model is told, with the lines on the actions it has.
+    public static func instructions(status: Bool, fresh: Bool = false) -> String {
+        ([instructions] + (status ? [statusInstruction] : []) + (fresh ? [freshInstruction] : [])).joined(separator: "\n")
     }
 
-    /// What a Codex thread is told, with the line on `status` when it has it.
-    public static func codexInstructions(status: Bool) -> String {
-        status ? codexInstructions + "\n" + statusInstruction : codexInstructions
+    /// What a Codex thread is told, with the lines on the actions it has.
+    public static func codexInstructions(status: Bool, fresh: Bool = false) -> String {
+        ([codexInstructions] + (status ? [statusInstruction] : []) + (fresh ? [freshInstruction] : [])).joined(separator: "\n")
     }
 
     /// What a Codex thread is told at its start (`developerInstructions`):
@@ -75,11 +82,26 @@ public enum UDeckMCP {
         например, прежде чем ждать человека, или когда спрашивают про другие чаты.
         """
 
-    /// The tools, as `tools/list` gives them, `status` among them when the
-    /// person has not switched it off.
-    public static func tools(status: Bool) -> [JSONValue] {
-        status ? tools + [statusTool] : tools
+    /// The tools, as `tools/list` gives them, the actions among them that the
+    /// person has not switched off.
+    public static func tools(status: Bool, fresh: Bool = false) -> [JSONValue] {
+        tools + (status ? [statusTool] : []) + (fresh ? [freshTool] : [])
     }
+
+    /// `offer_fresh`: a strip over the field, the person's to answer.
+    public static let freshTool: JSONValue = [
+        "name": "offer_fresh",
+        "description": .string("Offer the person a new chat that goes on from your summary, when this one's context is nearly full. The new chat sees nothing but the summary: the goal, decisions with their reasons, the person's words that matter verbatim, what is done and what is left, files, the next step. The person decides; nothing changes until then. Refused while the context has room, and within 10 turns of the last offer."),
+        "inputSchema": ["type": "object",
+                        "properties": ["summary": ["type": "string", "maxLength": .number(Double(FreshOffer.longest)),
+                                                   "description": "What the new chat must know to go on"],
+                                       "why": ["type": "string", "maxLength": .number(Double(FreshOffer.longestWhy)),
+                                               "description": "Why now, in a line"]],
+                        "required": ["summary"]],
+        "annotations": ["title": "Offer a new chat", "readOnlyHint": false, "destructiveHint": false,
+                        "idempotentHint": true, "openWorldHint": false],
+        "_meta": ["anthropic/alwaysLoad": true],
+    ]
 
     /// `status`: the model's line of what it does. It changes how the chat is
     /// shown, so it is not marked as only reading: Agents lets it run without
@@ -123,9 +145,10 @@ public enum UDeckMCP {
         let socket = value("--socket")
         let chat = value("--chat")
         let status = arguments.contains("--status")
+        let fresh = arguments.contains("--fresh")
         let callers = ancestors(of: getpid())
         while let line = readLine(strippingNewline: true) {
-            guard let answer = respond(line, status: status, ask: { tool, toolArguments in
+            guard let answer = respond(line, status: status, fresh: fresh, ask: { tool, toolArguments in
                 guard let socket else { return nil }
                 return ask(socket: socket, callers: callers, chat: chat, tool: tool, arguments: toolArguments)
             }) else { continue }
@@ -149,8 +172,8 @@ public enum UDeckMCP {
 
     /// The answer to one JSON-RPC line — none for a notification. `ask`
     /// gives a tool's reply, or nil when uDeck's Agents cannot be reached;
-    /// `status`, whether the server has that tool.
-    public static func respond(_ line: String, status: Bool = false, ask: (String, JSONValue) -> Reply?) -> String? {
+    /// `status` and `fresh`, whether the server has those tools.
+    public static func respond(_ line: String, status: Bool = false, fresh: Bool = false, ask: (String, JSONValue) -> Reply?) -> String? {
         guard let message = JSONValue.line(Substring(line)), let method = message["method"]?.string else { return nil }
         let id = message["id"]
         // A notification — `notifications/initialized` and the like — gets
@@ -162,14 +185,14 @@ public enum UDeckMCP {
             let asked = message["params"]?["protocolVersion"]?.string ?? "2025-06-18"
             result = ["protocolVersion": .string(asked), "capabilities": ["tools": .object([:])],
                       "serverInfo": ["name": "udeck", "version": "1.0.0"],
-                      "instructions": .string(instructions(status: status))]
+                      "instructions": .string(instructions(status: status, fresh: fresh))]
         case "ping":
             result = .object([:])
         case "tools/list":
-            result = ["tools": .array(tools(status: status))]
+            result = ["tools": .array(tools(status: status, fresh: fresh))]
         case "tools/call":
             let name = message["params"]?["name"]?.string ?? ""
-            guard tools(status: status).contains(where: { $0["name"]?.string == name }) else {
+            guard tools(status: status, fresh: fresh).contains(where: { $0["name"]?.string == name }) else {
                 return encoded(["jsonrpc": "2.0", "id": id, "error": ["code": -32602, "message": .string("No tool «\(name)»")]])
             }
             if let reply = ask(name, message["params"]?["arguments"] ?? .object([:])) {

@@ -358,6 +358,23 @@
       "group": "groups"
     },
     {
+      "key": "udeck_actions_fresh",
+      "type": "bool",
+      "default": true,
+      "label": "Models offer a new chat with their summary",
+      "help": "When a chat's context is nearly full, its model writes a summary and offers to go on in a new chat. You read the summary and decide. For new sessions",
+      "group": "groups"
+    },
+    {
+      "key": "fresh_at",
+      "type": "int",
+      "default": 60,
+      "min": 20,
+      "max": 95,
+      "label": "Offered from, % of the context",
+      "group": "groups"
+    },
+    {
       "key": "head_states",
       "type": "bool",
       "default": true,

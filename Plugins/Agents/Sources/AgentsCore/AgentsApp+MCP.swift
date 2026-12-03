@@ -81,7 +81,7 @@ final class UDeckMCPListener: @unchecked Sendable {
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
         var received = Data()
         var buffer = [UInt8](repeating: 0, count: 4096)
-        while !received.contains(10), received.count < 65536 {
+        while !received.contains(10), received.count < 262_144 {
             let count = read(fd, &buffer, buffer.count)
             guard count > 0 else { break }
             received.append(contentsOf: buffer[0..<count])
@@ -133,8 +133,8 @@ extension AgentsApp {
     /// The `--mcp-config` a session's `claude` is given: uDeck's server, this
     /// plugin's own binary in its `mcp` role — with `status` when the person
     /// has not switched it off.
-    nonisolated static func mcpConfig(executable: URL, socket: String, status: Bool = false) -> String {
-        let args: [JSONValue] = ["mcp", "--socket", .string(socket)] + (status ? ["--status"] : [])
+    nonisolated static func mcpConfig(executable: URL, socket: String, status: Bool = false, fresh: Bool = false) -> String {
+        let args: [JSONValue] = ["mcp", "--socket", .string(socket)] + (status ? ["--status"] : []) + (fresh ? ["--fresh"] : [])
         let config: JSONValue = ["mcpServers": ["udeck": [
             "type": "stdio", "command": .string(executable.path), "args": .array(args),
         ]]]
@@ -142,9 +142,11 @@ extension AgentsApp {
     }
 
     /// What `claude` runs without asking, besides the person's own rules:
-    /// `status`, which only changes how its chat is shown.
-    nonisolated static func claudeAllowed(status: Bool) -> [String] {
-        status ? ["--allowedTools", "mcp__udeck__status"] : []
+    /// `status`, which only changes how its chat is shown, and `offer_fresh`,
+    /// which asks the person.
+    nonisolated static func claudeAllowed(status: Bool, fresh: Bool = false) -> [String] {
+        let tools = (status ? ["mcp__udeck__status"] : []) + (fresh ? ["mcp__udeck__offer_fresh"] : [])
+        return tools.isEmpty ? [] : ["--allowedTools", tools.joined(separator: ",")]
     }
 
     /// A Codex thread's `config`: uDeck's server, the plugin's own binary in
@@ -154,12 +156,17 @@ extension AgentsApp {
     /// With `status`, the tool is run without asking: its `approval_mode`
     /// `approve` — honest where `readOnlyHint` would not be, as it changes how
     /// the chat is shown (measured 12-01: without it Codex asks each time).
-    nonisolated static func codexMCPConfig(executable: URL, socket: String, chat: UUID, status: Bool = false) -> JSONValue {
+    nonisolated static func codexMCPConfig(executable: URL, socket: String, chat: UUID, status: Bool = false,
+                                           fresh: Bool = false) -> JSONValue {
         var server: [String: JSONValue] = [
             "command": .string(executable.path),
-            "args": .array(["mcp", "--socket", .string(socket), "--chat", .string(chat.uuidString)] + (status ? ["--status"] : [])),
+            "args": .array(["mcp", "--socket", .string(socket), "--chat", .string(chat.uuidString)] + (status ? ["--status"] : [])
+                            + (fresh ? ["--fresh"] : [])),
         ]
-        if status { server["tools"] = ["status": ["approval_mode": "approve"]] }
+        let approved = (status ? ["status"] : []) + (fresh ? ["offer_fresh"] : [])
+        if !approved.isEmpty {
+            server["tools"] = .object(Dictionary(uniqueKeysWithValues: approved.map { ($0, ["approval_mode": "approve"]) }))
+        }
         return ["mcp_servers": ["udeck": .object(server)]]
     }
 
@@ -195,6 +202,7 @@ extension AgentsApp {
         case "here": return UDeckMCP.Reply(hereText(conversation, now: now))
         case "chats": return UDeckMCP.Reply(chatsText(besides: conversation, now: now))
         case "status": return setStatus(arguments, of: conversation, now: now)
+        case "offer_fresh": return offerFresh(arguments, of: conversation)
         case "nudge": return nudge(conversation, now: now)
         default: return UDeckMCP.Reply(t("Нет такого инструмента: \(tool)", "No tool \(tool)"), isError: true)
         }
@@ -221,6 +229,7 @@ extension AgentsApp {
         lines.append(t("Показан: ", "Shown: ")
                      + (shown.isEmpty ? t("сейчас нигде, человек смотрит другой чат", "nowhere now; the person looks at another chat")
                                       : shown.sorted().joined(separator: "; ")))
+        if let percent = contextPercent(conversation) { lines.append(t("Контекст: \(percent)%", "Context: \(percent)%")) }
         lines.append(t("Папка: ", "Folder: ") + conversation.folder.path)
         lines.append(t("Человек: ", "The person: ") + personWords())
         return lines.joined(separator: "\n")
