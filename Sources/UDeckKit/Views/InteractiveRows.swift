@@ -903,6 +903,9 @@ struct InputRowView: View {
     /// The field's suggestions (0.9.25): open or not, where, for what.
     @State private var suggesting = SuggestState()
     @State private var handle = EditorHandle()
+    @State private var history = FieldHistory()
+    /// What was sent last, until the plugin's own history has changed.
+    @State private var justSent: String?
     /// Room above the field in the card, for the list over it: in a box, as
     /// the card's feed height is (`CardRoom`) — it changes on every frame the
     /// panel opens, and as state it redrew the row each time.
@@ -970,6 +973,7 @@ struct InputRowView: View {
         }
         .onAppear(perform: applyFill)
         .onChange(of: input.fill) { _, _ in applyFill() }
+        .onChange(of: input.history) { _, _ in justSent = nil }
     }
 
     /// The plugin's text put into the field (`InputRow.fill`), once per fill:
@@ -1071,11 +1075,25 @@ struct InputRowView: View {
                       onPasteFiles: pasteFiles,
                       onCaret: suggest == nil ? nil : { text, caret in typed(text, caret: caret) },
                       onSuggestKey: suggest == nil ? nil : { key in suggestKey(key) },
+                      onHistory: recall,
                       onShortcut: suggest == nil ? nil : { files in openSuggestions(searched: files) },
                       menuItems: (suggest?.tabs ?? []).map { tab in
                           (title: tab.title + "…", action: { openSuggestions(tab: tab.id) })
                       },
                       handle: handle)
+    }
+
+    /// ↑ and ↓ through what was sent (`FieldHistory`) — with the message sent
+    /// a moment ago first, before the plugin says it. A command brought back
+    /// opens no list of them: the arrows are still the history's.
+    private func recall(up: Bool, atEdge: Bool) -> String? {
+        var sent = input.history ?? []
+        if let last = justSent, sent.first != last { sent.insert(last, at: 0) }
+        guard !sent.isEmpty, let text = history.move(up: up, text: draft, history: sent, atEdge: atEdge) else { return nil }
+        suggesting.dismissedAt = suggest.flatMap {
+            Suggestions.token(in: text, caret: (text as NSString).length, tabs: $0.tabs)?.range.location
+        }
+        return text
     }
 
     // MARK: - Suggestions
@@ -1249,6 +1267,8 @@ struct InputRowView: View {
         draft = ""
         files = []
         suggesting.close()
+        // Of a plugin that keeps no history, none.
+        justSent = input.history == nil || text.isEmpty ? nil : text
         send(.submit(row: input.id, text: text, files: sent.map(\.path)))
     }
 }

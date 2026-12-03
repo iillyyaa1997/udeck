@@ -29,6 +29,9 @@ struct MessageEditor: NSViewRepresentable {
     var onCaret: ((String, Int) -> Void)? = nil
     /// A key while the suggestions are open: theirs when this says so.
     var onSuggestKey: ((SuggestKey) -> Bool)? = nil
+    /// ↑ or ↓ — up, and whether the caret is on the text's first line, for ↓
+    /// its last: the text sent before to put in, nil when it is the caret's.
+    var onHistory: ((Bool, Bool) -> String?)? = nil
     /// ⌘/ — and ⌘⇧/ for the searched tab — opens the suggestions.
     var onShortcut: ((Bool) -> Void)? = nil
     /// Items added to the field's menu: the suggestions' tabs.
@@ -184,6 +187,14 @@ struct MessageEditor: NSViewRepresentable {
                 return true
             }
             switch selector {
+            case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+                let up = selector == #selector(NSResponder.moveUp(_:))
+                guard !textView.hasMarkedText(), let view,
+                      let text = parent.onHistory?(up, onTheEdgeLine(view, up: up)) else { return false }
+                view.string = text
+                view.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+                view.didChangeText()
+                return true
             case #selector(NSResponder.insertNewline(_:)):
                 // Shift-Return, and Option-Return, a new line; Return sends.
                 let flags = NSApp.currentEvent?.modifierFlags.intersection(.deviceIndependentFlagsMask) ?? []
@@ -203,6 +214,21 @@ struct MessageEditor: NSViewRepresentable {
             default:
                 return false
             }
+        }
+
+        /// Whether the caret is on the text's first line — its last, for ↓ —
+        /// as it is wrapped: past it an arrow has nowhere to go.
+        private func onTheEdgeLine(_ view: NSTextView, up: Bool) -> Bool {
+            guard let layout = view.layoutManager, let container = view.textContainer else { return false }
+            layout.ensureLayout(for: container)
+            let selection = view.selectedRange()
+            let length = (view.string as NSString).length
+            guard selection.length == 0, length > 0 else { return selection.length == 0 }
+            let extra = layout.extraLineFragmentRect
+            let line = selection.location == length && extra.height > 0 ? extra
+                : layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: min(selection.location, length - 1)),
+                                          effectiveRange: nil)
+            return up ? line.minY < 1 : line.maxY > layout.usedRect(for: container).maxY - 1
         }
 
         func textDidBeginEditing(_ notification: Notification) {
