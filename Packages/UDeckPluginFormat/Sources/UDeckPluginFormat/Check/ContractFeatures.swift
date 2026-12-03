@@ -286,6 +286,7 @@ public enum ContractFeatures {
         add(menuGroupsRelease, MenuAction.CodingKeys.allCases.map { .rowField(row: "menu.actions", field: $0.stringValue) })
         add(menuGroupsRelease, MenuColor.allCases.map { .menuColor($0.rawValue) })
         add(menuGroupsRelease, [.rowField(row: "feed", field: "before")])
+        add(.next, [.rowField(row: "feed", field: "pages")])
 
         // A card's look — its feed's style, colours and text — and the
         // setting type for a colour (Q202, Q204, Q210): 0.9.39.

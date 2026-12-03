@@ -65,6 +65,7 @@ public struct CardLimits: Sendable, Equatable {
     static let feedEntries = 300
     static let feedTextLength = 20_000
     static let feedFiles = 20
+    static let feedPages = 6
     /// A bar's items, a menu's options, an input's menus.
     static let barItems = 16
     static let menuOptions = 100
@@ -228,11 +229,12 @@ extension Card {
                 let dropped = max(0, entries.count - CardLimits.feedEntries)
                 let held = entries.first?.before.map { max(0, $0) + dropped }
                 var kept = entries.suffix(CardLimits.feedEntries).map {
-                    if ($0.files?.count ?? 0) > CardLimits.feedFiles { cut = true }
+                    if ($0.files?.count ?? 0) > CardLimits.feedFiles || ($0.pages?.count ?? 0) > CardLimits.feedPages { cut = true }
                     return FeedEntry(id: $0.id, role: $0.role, text: long($0.text), detail: $0.detail.map(long),
                                      streaming: $0.streaming, error: $0.error, name: $0.name.map(trim),
                                      label: $0.label.map(trim),
-                                     files: $0.files.map { Array($0.prefix(CardLimits.feedFiles).map(trim)) })
+                                     files: $0.files.map { Array($0.prefix(CardLimits.feedFiles).map(trim)) },
+                                     pages: $0.pages.map { Array($0.prefix(CardLimits.feedPages).map(trim)) })
                 }
                 if !kept.isEmpty { kept[0].before = held }
                 return .feed(kept)

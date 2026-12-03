@@ -179,8 +179,12 @@ struct ContractFeaturesTests {
             + SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) }
             + SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) }
             + SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
+        // The next release: an answer's pages.
+        let coming: Set<ContractFeature> = [.rowField(row: "feed", field: "pages")]
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
+            case _ where coming.contains(feature):
+                #expect(release == .next, "\(feature)")
             case _ where side.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 40)), "\(feature)")
             case _ where look.contains(feature):
@@ -218,7 +222,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == coming, "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

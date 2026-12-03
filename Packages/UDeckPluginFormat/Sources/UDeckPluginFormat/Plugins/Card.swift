@@ -238,16 +238,22 @@ public struct FeedEntry: Codable, Equatable, Sendable {
     /// before it that it holds back. Scrolled to the top, the feed asks for
     /// them with the `feed` event.
     public var before: Int?
+    /// Web pages on this Mac an `assistant` entry speaks of, absolute paths of
+    /// `.html` files (the release after 0.9.41): each a card under it — drawn
+    /// from the file, nothing fetched — that opens the page in a window of
+    /// uDeck's, or in the browser.
+    public var pages: [String]?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, role, text, detail, streaming, error, name, label, files, before
+        case id, role, text, detail, streaming, error, name, label, files, before, pages
     }
 
     public init(id: String, role: Role, text: String, detail: String? = nil, streaming: Bool? = nil,
                 error: Bool? = nil, name: String? = nil, label: String? = nil, files: [String]? = nil,
-                before: Int? = nil)
+                before: Int? = nil, pages: [String]? = nil)
     {
         self.before = before
+        self.pages = pages
         self.files = files
         self.id = id
         self.role = role
