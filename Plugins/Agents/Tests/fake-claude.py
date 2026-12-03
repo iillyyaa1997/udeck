@@ -172,15 +172,23 @@ def tokens(count):
          "usage": {"output_tokens": count}}, "parent_tool_use_id": None, "session_id": SESSION})
 
 
+def held():
+    """A test that looks at a passing step keeps it there, however late it looks: while `.fake-hold` is in the
+    session's folder."""
+    return os.path.exists(".fake-hold")
+
+
 def think(seconds):
     """Thinking as claude 2.1.332 streams it (measured 11-27): no text, an empty delta and the size so far
     about every second, the signature at the end."""
     out({"type": "stream_event", "event": {"type": "content_block_start", "index": 0,
          "content_block": {"type": "thinking", "thinking": "", "signature": ""}}, "parent_tool_use_id": None,
          "session_id": SESSION})
-    for second in range(seconds):
+    second = 0
+    while second < seconds or held():
         time.sleep(1)
-        out({"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 150 * (second + 1),
+        second += 1
+        out({"type": "system", "subtype": "thinking_tokens", "estimated_tokens": 150 * second,
              "estimated_tokens_delta": 150, "session_id": SESSION})
         out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0,
              "delta": {"type": "thinking_delta", "thinking": ""}}, "parent_tool_use_id": None, "session_id": SESSION})
@@ -534,6 +542,8 @@ def turn(text, pictures=0):
         out({"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10, "retry_delay_ms": 8000,
              "error_status": 529, "error": "overloaded_error", "session_id": SESSION})
         time.sleep(float(os.environ.get("FAKE_CLAUDE_RETRY", "1.5")))
+        while held():
+            time.sleep(0.02)
     calling()
     if "[think]" in text:
         think(int(os.environ.get("FAKE_CLAUDE_THINK", "3")))

@@ -248,13 +248,17 @@ struct AgentsLiveLineTests {
     func retrying() async throws {
         let (session, folder) = try await startFake()
         defer { try? FileManager.default.removeItem(at: folder) }
+        let hold = folder.appendingPathComponent(".fake-hold")
+        try Data().write(to: hold)
+        let sent = Date()
         session.send("[retry] Look at the folder")
         try await until("the retry") {
             if case .retrying = session.activity { true } else { false }
         }
         guard case .retrying(let status, _, let attempt, let next)? = session.activity else { return }
         #expect(status == 529 && attempt == 1)
-        #expect((next?.timeIntervalSinceNow ?? 0) > 5)
+        #expect((next?.timeIntervalSince(sent) ?? 0) >= 8)
+        try FileManager.default.removeItem(at: hold)
         try await until("going on") { session.activity != nil && !{ if case .retrying = session.activity { true } else { false } }() }
         try await until("the ask") { !session.asks.isEmpty }
         session.answer(try #require(session.asks.first), with: .deny)
@@ -289,13 +293,16 @@ struct AgentsLiveLineTests {
     func thinking() async throws {
         let (session, folder) = try await startFake()
         defer { try? FileManager.default.removeItem(at: folder) }
+        let hold = folder.appendingPathComponent(".fake-hold")
+        try Data().write(to: hold)
         session.send("[think] Look at the folder")
         try await until("thinking") { session.activity == .thinking }
         let began = session.activitySince
         try await until("its size") { session.tokens.thought >= 300 }
         #expect(session.activity == .thinking, "still the same step")
         #expect(session.activitySince == began, "the step's time runs from its start")
-        #expect(Date().timeIntervalSince(session.lastHeard) < 1.5, "heard every second while it thinks")
+        try await until("heard every second while it thinks") { Date().timeIntervalSince(session.lastHeard) < 1.5 }
+        try FileManager.default.removeItem(at: hold)
         try await until("the ask") { !session.asks.isEmpty }
         session.answer(try #require(session.asks.first), with: .deny)
         try await until("the turn's end") { session.state == .idle }
