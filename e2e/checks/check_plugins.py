@@ -8721,6 +8721,78 @@ def check_agents_field_history(machine, check_dir, lab):
     expect(press(up, "up in a text of one's own") == "my own", "↑ took away a text being written")
 
 
+def check_agents_drafts(machine, check_dir, lab):
+    """What is typed in a chat and not sent is that chat's: another chat's field is empty, ⌘Z in it brings none of it back, and each text is in its own chat after uDeck started again (the operator, 12-03: «У каждого чата своя память того что я печатал в чате»)."""
+    _look(machine, check_dir, lab, "drafts 0 first answer", True, {})
+    project = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip() + "/Workspace/udeck"
+    chat = "side.agents.item."
+
+    def says(step):
+        found = ui.walk(machine, step, ui.PANEL)
+        return next(w.value for w in found if w.role == "AXTextArea" and w.identifier == "row.input.message")
+
+    def chats(step):
+        return [w for w in ui.walk(machine, step, ui.PANEL) if w.identifier.startswith(chat) and w.frame]
+
+    def show(item, step):
+        machine.click(*_middle(item.frame), step)
+        machine.sleep(1.5)
+        return says(step)
+
+    first = {w.identifier for w in chats("the chats, one of them")}
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "half a thought", "typing in the first chat")
+    new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=20)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    machine.screenshot(check_dir, "drafts 1 another chat")
+    got = says("the new chat's field")
+    expect(got == "", f"the first chat's text is in the new chat's field: {got!r}")
+    field = ui.wait_for(machine, "row.input.message", "the new chat's field", ui.PANEL, seconds=10)
+    machine.click(*field.middle, "the new chat's field")
+    _key(machine, 6, "⌘Z in the new chat's field", using="command down")
+    got = says("after ⌘Z")
+    expect(got == "", f"⌘Z in the new chat brought the first one's text: {got!r}")
+    ui.type_text(machine, "for the new one", "typing in the new chat")
+
+    both = chats("the chats, both")
+    one = next((w for w in both if w.identifier in first), None)
+    two = next((w for w in both if w.identifier not in first), None)
+    expect(one is not None and two is not None, f"not two chats in the rail: {[w.identifier for w in both]}")
+    got = show(one, "back to the first chat")
+    machine.screenshot(check_dir, "drafts 2 back in the first")
+    expect(got == "half a thought", f"back in the first chat, its field says {got!r}")
+    got = show(two, "and to the new one")
+    expect(got == "for the new one", f"back in the new chat, its field says {got!r}")
+
+    # The stand-in writes no transcript, and a chat is continued from one.
+    session = machine.ssh.run("python3 -c 'import json,os; print([json.loads(l)[\"claude\"] for l in json.load(open("
+                              "os.path.expanduser(\"~/.udeck/agents/open.json\"))) if \"claude\" in l and json.loads(l).get(\"claude\")][0])'",
+                              "the first chat's session").stdout.strip()
+    said = {"type": "user", "sessionId": session, "cwd": project, "timestamp": "2026-12-03T10:00:00Z",
+            "message": {"role": "user", "content": "what came out today?"}}
+    machine.ssh.run(f"mkdir -p ~/.claude/projects/lab && printf '%s\\n' {shlex.quote(json.dumps(said))} > ~/.claude/projects/lab/{session}.jsonl",
+                    "its transcript")
+    app.quit_app(machine, "ending uDeck with two messages half typed")
+    mode = machine.ssh.run(f"stat -f %Lp {UDECK_HOME}/drafts.json", "who may read the texts").stdout.strip()
+    expect(mode == "600", f"drafts.json is readable to others: {mode}")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=40)
+    machine.sleep(3)
+    machine.screenshot(check_dir, "drafts 3 after a restart")
+    texts = {show(item, "a chat after the restart") for item in chats("the chats after the restart")}
+    machine.screenshot(check_dir, "drafts 4 the other after a restart")
+    expect(texts == {"half a thought", "for the new one"}, f"after uDeck started again the chats' fields say {texts}")
+
+
 def check_agents_offer_fresh(machine, check_dir, lab):
     """A chat's model offers a new one as its context fills: the strip over the field, the summary read before, «Не сейчас» puts it aside; taken, a new chat under the same name goes on from the summary (Q275 «1»)."""
     _look(machine, check_dir, lab, "offer 0 first answer", True, {"fresh_at": 20})
