@@ -700,15 +700,24 @@ struct SideBoardView: View {
     }
 
     var body: some View {
+        let columns = columns
         VStack(alignment: .leading, spacing: 8) {
             head
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
-                    SideBoardColumn(section: column.section, folded: column.folded, key: "\(index)", theme: theme,
-                                    pluginID: pluginID, unfolded: $unfolded, send: pressed)
+            // As wide as the card whatever the columns take: sixteen groups
+            // pushed the title, the search and ✕ past its edge, with no way to
+            // scroll to them (the operator, 12-03).
+            GeometryReader { room in
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: SideLayout.boardGap) {
+                        ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
+                            SideBoardColumn(section: column.section, folded: column.folded, key: "\(index)", theme: theme,
+                                            pluginID: pluginID, unfolded: $unfolded, send: pressed)
+                                .frame(width: SideLayout.boardColumn(of: columns.count, on: room.size.width))
+                        }
+                    }
+                    .frame(height: room.size.height, alignment: .topLeading)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

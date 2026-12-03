@@ -58,4 +58,13 @@ struct SideLayoutTests {
         #expect(SideLayout.filtered(side, query: "серт").first?.items.map(\.id) == ["1"])
         #expect(SideLayout.filtered(side, query: "нет такого").isEmpty)
     }
+
+    @Test("the board's columns share the card while each keeps 200 points; more of them are scrolled to")
+    func boardColumns() {
+        #expect(SideLayout.boardColumn(of: 1, on: 640) == 640)
+        #expect(SideLayout.boardColumn(of: 3, on: 640) == 208, "(640 − 2 gaps of 8) / 3")
+        #expect(SideLayout.boardColumn(of: 4, on: 640) == 200, "154 each would hide the names")
+        #expect(SideLayout.boardColumn(of: 16, on: 640) == 200)
+        #expect(SideLayout.boardColumn(of: 0, on: 640) == 200)
+    }
 }
