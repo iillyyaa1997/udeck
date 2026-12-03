@@ -157,8 +157,9 @@ public enum ContractFeatures {
     /// setting, a badge of parts and the menu it opens; 0.9.40 brings a card's
     /// side and what a group heading's mark means; 0.9.41 changes nothing in
     /// it; 0.9.42 brings a feed entry's pages; 0.9.43 an input's history and a
-    /// feed's ends held back; 0.9.44 changes nothing in it.
-    static let reviewedAt = "0.9.44"
+    /// feed's ends held back; 0.9.44 changes nothing in it; 0.9.45 says whose
+    /// the text in a field is.
+    static let reviewedAt = "0.9.45"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -291,7 +292,7 @@ public enum ContractFeatures {
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 42)), [.rowField(row: "feed", field: "pages")])
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 43)),
             [.rowField(row: "input", field: "history"), .rowField(row: "feed", field: "more"), .rowField(row: "feed", field: "after")])
-        add(.next, [.rowField(row: "input", field: "draft")])
+        add(.released(SemanticVersion(major: 0, minor: 9, patch: 45)), [.rowField(row: "input", field: "draft")])
 
         // A card's look — its feed's style, colours and text — and the
         // setting type for a colour (Q202, Q204, Q210): 0.9.39.

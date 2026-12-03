@@ -157,7 +157,7 @@ struct BarRowTests {
         }
         #expect(input.draft == "claude:1")
         #expect(card.withinDrawingLimits() == card)
-        #expect(ContractFeatures.release(of: .rowField(row: "input", field: "draft")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "input", field: "draft")) == .released(SemanticVersion(major: 0, minor: 9, patch: 45)))
     }
 
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")

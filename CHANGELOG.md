@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.45] — 2026-12-03
 
 - **What you type is not lost**: a message half typed is in its field again, its
   files with it, after uDeck starts again — as it does for every update. It is

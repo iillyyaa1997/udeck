@@ -606,7 +606,7 @@ knows nothing of what they are for.
   50 at most: ↑ in an empty field brings back the last one, again the one
   before it, ↓ the later ones and at the end the empty field. Give the one
   shown's own when one field serves several conversations.
-  `draft` (the uDeck release after 0.9.44) — whose the text in the field is, when
+  `draft` (uDeck 0.9.45 and later) — whose the text in the field is, when
   one field serves several conversations: an id that stays a conversation's own,
   after your plugin starts again too. What is typed and not sent stays with it:
   the field has another's text with another's id, and this one's again with this
