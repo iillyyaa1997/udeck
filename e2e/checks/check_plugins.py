@@ -8451,6 +8451,81 @@ def check_agents_feed_follows(machine, check_dir, lab):
     expect(shown(found, "Paragraph 3 of 3") is not None, "the person's own message did not take the feed down to the answer")
 
 
+# A chat of 700 turns, each a command with 6 KB of output: more than is read as it is opened.
+LONG_CHAT = """
+import json, pathlib, uuid
+home = pathlib.Path.home()
+session = "0f0f0f0f-1111-4222-8333-444444444444"
+folder = home / ".claude" / "projects" / "-lab-long"
+folder.mkdir(parents=True, exist_ok=True)
+def line(kind, content):
+    return json.dumps({"type": kind, "sessionId": session, "cwd": str(home / "Workspace" / "udeck"), "entrypoint": "cli",
+                       "message": {"role": kind, "content": content}, "timestamp": "2026-11-20T10:00:00Z"}) + "\\n"
+with open(folder / (session + ".jsonl"), "w") as f:
+    for n in range(700):
+        f.write(line("user", "question %d of the long chat" % n))
+        f.write(line("assistant", [{"type": "tool_use", "id": "t%d" % n, "name": "Bash", "input": {"command": "ls %d" % n}}]))
+        f.write(line("user", [{"type": "tool_result", "tool_use_id": "t%d" % n, "content": "a line of output\\n" * 360}]))
+        f.write(line("assistant", [{"type": "text", "text": "answer %d of the long chat, a sentence long enough to be read" % n}]))
+"""
+
+
+def check_agents_feed_whole_chat(machine, check_dir, lab):
+    """A saved chat of 700 turns opened: scrolled up it comes page by page to its first message, what is read staying where it was; the button down brings the newest back."""
+    _look(machine, check_dir, lab, "whole 0 first answer", True, {})
+    script = base64.b64encode(LONG_CHAT.encode()).decode()
+    app.quit_app(machine, "ending uDeck before the long chat is there")
+    machine.ssh.run(f"printf %s {script} | base64 -D | python3 - && ls -la ~/.claude/projects/-lab-long | tail -1", "a long chat")
+    app.launch(machine)
+    machine.sleep(5)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    menu = ui.wait_for(machine, "row.menu.session", "the chats' menu", ui.PANEL, seconds=20)
+    machine.click(*menu.middle, "the chats' menu")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.menu.session.h:0f0f0f0f-1111-4222-8333-444444444444", "the long chat", ui.PANEL, seconds=15)
+    machine.click(*option.middle, "the long chat")
+    machine.sleep(6)
+
+    def questions(step):
+        found = ui.walk(machine, step, ui.PANEL)
+        numbers = sorted({int(m.group(1)) for w in found if w.shown for m in [re.search(r"(?:question|answer) (\d+) of the long chat", w.value + w.title)] if m})
+        return numbers, found
+
+    shown, found = questions("the long chat, opened")
+    machine.screenshot(check_dir, "whole 1 opened")
+    expect(bool(shown) and shown[-1] == 699, f"the long chat does not open at its newest: {shown[-5:]}")
+    field = next(w for w in found if w.identifier == "row.input.message" and w.frame)
+    x, y = int(field.frame[0] + 200), int(field.frame[1] - 150)
+    began = machine.clock()
+    reached = []
+    for step in range(60):
+        for _ in range(12):
+            machine.scroll(x, y, 600, "the feed, up")
+        machine.sleep(0.5)
+        shown, _ = questions("the feed, further up")
+        reached.append(shown[0] if shown else None)
+        if shown and shown[0] == 0:
+            break
+    machine.screenshot(check_dir, "whole 2 the beginning")
+    lab.note(f"   up to {reached[-1]} in {machine.clock() - began:.0f} s: {reached}")
+    expect(reached[-1] == 0, f"the chat's first message is not reached: {reached}")
+    # What is read stays put as more is drawn around it: the numbers shown go on without a gap.
+    expect(shown == list(range(shown[0], shown[-1] + 1)), f"entries are missing or doubled at the beginning: {shown}")
+    for _ in range(40):
+        machine.scroll(x, y, -600, "the feed, down")
+    machine.sleep(1)
+    down, _ = questions("the feed, down again")
+    machine.screenshot(check_dir, "whole 3 down again")
+    expect(bool(down) and 0 < down[0] < 690, f"scrolled down from the beginning it shows {down}")
+    button = ui.wait_for(machine, "feed.toNewest", "the button to the newest", ui.PANEL, seconds=5)
+    machine.click(*button.middle, "to the newest")
+    machine.sleep(2)
+    last, _ = questions("the newest again")
+    machine.screenshot(check_dir, "whole 4 the newest")
+    expect(bool(last) and last[-1] == 699, f"the button does not bring the newest back: {last}")
+
+
 def check_agents_field_after_send(machine, check_dir, lab):
     """The field at the operator's text size 13.5, dark, the chats' rail on: its first line whole — typed, sent and emptied, past its height, sent, typed again (0.9.40 scrolled it to the clip's zero, 14 points under the text's top: the first line hidden but for 2 points, 12-03)."""
     _look(machine, check_dir, lab, "field 0 first answer", True, {}, extra={"textSize": 13.5})
