@@ -17,6 +17,11 @@ for what that promises.
   when the panel changes its size, and the cards have a row more.
 - **A new tab's name can be typed** again on macOS 27: the field took no keys, and
   the tab stayed «New tab».
+- **A chat scrolls up to its first message**: it stopped at the last 300
+  entries, and after Agents started again at less. Earlier ones are read from
+  the chat's file as you get to them, what you read staying where it is, and
+  let go once you are back at the newest. For plugins: a feed entry's `more`
+  and `after`.
 - **The notch says who waits for you**: its ears show the two letters of the
   chat that has waited longest, and how many wait. Point at the notch, or at
   an ear, for its question with the buttons — the peek is now tall enough for
