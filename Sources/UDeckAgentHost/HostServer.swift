@@ -17,7 +17,10 @@ public final class HostServer: NSObject, NSXPCListenerDelegate, @unchecked Senda
     /// What every message from uDeck must satisfy.
     public let peerRequirement: String
     public static let maxConnections = 16
-    public static let helloDeadline: Duration = .seconds(10)
+    /// A connection that says no hello for this long is cut. Not ten seconds:
+    /// on a Mac as busy as a CI runner starting a thousand tests, uDeck's own
+    /// hello took longer (12-03, the load 270; CI 47136538460).
+    public static let helloDeadline: Duration = .seconds(60)
     private let listener: NSXPCListener
     private let log: @Sendable (String) -> Void
     private let onQuit: @Sendable () -> Void

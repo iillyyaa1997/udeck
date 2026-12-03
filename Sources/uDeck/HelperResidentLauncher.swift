@@ -28,7 +28,10 @@ final class HelperResidentLauncher: ResidentLauncher {
         }
         do {
             try helper.registerIfNeeded()
-            let (client, hello) = try await helper.connectOrRestart(seconds: 10)
+            // Given up on, the helper is started again and every plugin with
+            // it: on a busy Mac it is slow, not dead. One of an older uDeck,
+            // which cuts the line at once, is still found out in no time.
+            let (client, hello) = try await helper.connectOrRestart(seconds: 30)
             DeckLog.plugins.notice("resident plugins run in the helper \(hello.info.version, privacy: .public), pid \(hello.info.pid)")
             self.client = client
             failedAt = nil
