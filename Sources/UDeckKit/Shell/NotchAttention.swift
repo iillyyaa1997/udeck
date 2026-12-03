@@ -11,8 +11,10 @@ import UDeckCore
 public final class NotchMarks {
     private let model: DeckModel
     private var windows: [String: DeckPanel] = [:]
-    /// How far an ear reaches past the notch, and how far a glow below it.
-    static let ear: CGFloat = 40
+    /// How far an ear reaches past the notch — with the letters of who waits,
+    /// and with a dot or a number alone — and how far a glow below it.
+    static let ear: CGFloat = 74
+    static let short: CGFloat = 40
     static let below: CGFloat = 10
 
     public init(model: DeckModel) {
@@ -62,7 +64,8 @@ struct NotchMarkView: View {
     var body: some View {
         let count = model.attention.count
         NotchMarkDrawing(count: count, choice: model.settings.notchAttention ?? .standard,
-                         dot: dot(count: count), ear: ear, below: below, identifier: "island.notch")
+                         dot: dot(count: count), chat: model.waitingChat, ear: ear, below: below,
+                         identifier: "island.notch")
     }
 
     /// The colour of the dot: waiting, or how things are.
@@ -82,6 +85,8 @@ struct NotchMarkDrawing: View {
     var count: Int
     var choice: NotchAttention
     var dot: Color
+    /// Who has waited longest, when its card says: its letters by the dot.
+    var chat: SideItem?
     var ear: CGFloat
     var below: CGFloat
     /// `island.notch` on the screen; the preview has its own, so a check of the
@@ -96,7 +101,7 @@ struct NotchMarkDrawing: View {
                 ears(count: count, notch: notch, width: geometry.size.width)
                     .accessibilityElement()
                     .accessibilityIdentifier("\(identifier).ears")
-                    .accessibilityLabel("\(count)")
+                    .accessibilityLabel(count > 0 ? (chat.map { $0.text + ", " } ?? "") + "\(count)" : "\(count)")
             case .glowAlongTheEdge where count > 0:
                 glow(notch: notch)
                     .accessibilityElement()
@@ -107,25 +112,34 @@ struct NotchMarkDrawing: View {
         }
     }
 
-    /// The notch continued sideways, black as it is: a dot on the left, how
-    /// many wait on the right.
+    /// The notch continued sideways, black as it is: a dot and who waits on
+    /// the left, how many wait on the right.
     private func ears(count: Int, notch: CGRect, width: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
-            UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9)
-                .fill(Color.black)
-                .frame(width: width, height: notch.height)
+        let chat = count > 0 ? chat : nil
+        let reach = chat == nil ? NotchMarks.short : ear
+        return HStack(spacing: 6) {
             Circle()
                 .fill(dot)
                 .frame(width: 9, height: 9)
                 .shadow(color: count > 0 ? NotchMarkView.waiting.opacity(0.8) : .clear, radius: 4)
-                .position(x: ear / 2 + 2, y: notch.height / 2)
+            if let chat {
+                Text(chat.square)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 17, height: 17)
+                    .background(RoundedRectangle(cornerRadius: 4.5).fill(chat.color.map(BarStyle.color) ?? .gray))
+            }
+            Spacer(minLength: 0)
             if count > 0 {
                 Text("\(count)")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(NotchMarkView.waiting)
-                    .position(x: width - ear / 2 - 2, y: notch.height / 2)
             }
         }
+        .padding(.horizontal, chat == nil ? 17 : 12)
+        .frame(width: notch.width + 2 * reach, height: notch.height)
+        .background(UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9).fill(Color.black))
+        .position(x: width / 2, y: notch.height / 2)
     }
 
     /// A glow along the notch's lower edge.

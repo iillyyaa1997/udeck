@@ -377,15 +377,26 @@ struct PeekView: View {
             // What waits for the person comes first, with its buttons: an
             // answer from the glance, after which the glance goes.
             if let first = model.attention.asks.first {
-                AskRowView(ask: first.ask, theme: theme) { event in
-                    model.residentEvent(first.plugin, event)
-                    shell.onCollapse()
+                VStack(alignment: .leading, spacing: 6) {
+                    // Who waits, as the ears and the side say it; its question
+                    // is then said without its name.
+                    let chat = model.waitingChat
+                    if let chat {
+                        HStack(spacing: 6) {
+                            SideSquare(item: chat, theme: theme, size: 20)
+                            Circle().fill(NotchMarkView.waiting).frame(width: 8, height: 8)
+                            Text(chat.text).font(theme.bodyFont.weight(.semibold)).foregroundStyle(theme.text).lineLimit(1)
+                        }
+                    }
+                    AskRowView(ask: chat?.ask ?? first.ask, theme: theme) { event in
+                        model.residentEvent(first.plugin, event)
+                        shell.onCollapse()
+                    }
                 }
                 // Its buttons keep their own ids (`row.ask.<id>`).
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("peek.attention")
-            }
-            if summary.placedPlugins == 0 {
+            } else if summary.placedPlugins == 0 {
                 Text(strings(.deckNothingPlaced))
                     .font(theme.titleFont)
                     .foregroundStyle(theme.text)
@@ -412,7 +423,11 @@ struct PeekView: View {
                     .foregroundStyle(theme.dim)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(theme.panelPadding)
+        // Clear of the island's mark on its lower edge.
+        .padding(.bottom, theme.islandIndicatorSize.height * 2)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shell.onPeekMeasured($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

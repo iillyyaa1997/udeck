@@ -21,6 +21,15 @@ struct SideLayoutTests {
         #expect(SideLayout.settled(200, widest: 10) == 42, "a card too narrow for more keeps the rail")
     }
 
+    @Test("the chat a question is from, by the question's id")
+    func asking() {
+        let ask = AskRow(id: "a1", title: "Wants to use Bash", buttons: [])
+        let side = CardSide(sections: [SideSection(title: "", items: [SideItem(id: "1", text: "One")]),
+                                       SideSection(title: "", items: [SideItem(id: "2", text: "Two", ask: ask)])])
+        #expect(SideLayout.asking("a1", on: side)?.id == "2")
+        #expect(SideLayout.asking("a2", on: side) == nil)
+    }
+
     @Test("a double-click: open to the last width, or 280 the first time; open, back to the rail")
     func toggled() {
         #expect(SideLayout.toggled(42, last: nil, widest: 400) == 280)

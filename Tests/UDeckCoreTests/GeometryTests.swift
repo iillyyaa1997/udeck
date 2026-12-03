@@ -106,6 +106,31 @@ struct PanelGeometryTests {
         #expect(strip.height == tuning.stripHeight)
     }
 
+    @Test("the notch's ears, while drawn, are the notch to the pointer")
+    func ears() throws {
+        var geometry = geometry(ScreenFixtures.builtInNotched)
+        let notch = try #require(ScreenFixtures.builtInNotched.notchRect)
+        let onTheEar = CGPoint(x: notch.minX - 30, y: notch.midY)
+        #expect(!geometry.isInTriggerZone(onTheEar), "no ears: the menu there is the menu")
+        geometry.ears = 74
+        #expect(geometry.isInTriggerZone(onTheEar))
+        #expect(geometry.isInTriggerZone(CGPoint(x: notch.maxX + 73, y: notch.midY)))
+        #expect(!geometry.isInTriggerZone(CGPoint(x: notch.minX - 75, y: notch.midY)))
+    }
+
+    @Test("the peek grows to what it shows, never past most of the screen")
+    func peekNeeds() {
+        var geometry = geometry(ScreenFixtures.builtInNotched)
+        let usual = geometry.peekFrame.height
+        geometry.peekNeeds = 60
+        #expect(geometry.peekFrame.height == usual)
+        geometry.peekNeeds = metrics.peekHeight + 70
+        #expect(geometry.peekFrame.height == usual + 70)
+        #expect(geometry.peekFrame.maxY == self.geometry(ScreenFixtures.builtInNotched).peekFrame.maxY)
+        geometry.peekNeeds = 5000
+        #expect(geometry.peekFrame.height < ScreenFixtures.builtInNotched.frame.height * 0.7)
+    }
+
     @Test("the strip never runs off the side of the screen")
     func stripClampedToScreen() {
         // A very wide side margin would otherwise push the strip out of bounds.

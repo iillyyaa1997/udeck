@@ -14,7 +14,12 @@ public struct PanelGeometry: Equatable, Sendable {
     /// The open panel's size chosen on this screen by dragging it (Q271 «1»),
     /// nil for what the metrics make of the screen.
     public let openSize: PanelSize?
-
+    /// How far the notch is drawn continued to each side — its ears, while
+    /// something waits: part of the notch to the pointer, as to the eye.
+    public var ears: CGFloat = 0
+    /// How tall what the peek shows is: a question with its buttons takes more
+    /// than `peekHeight`, and they were cut off (12-03).
+    public var peekNeeds: CGFloat = 0
 
     public init(screen: ScreenSnapshot, tuning: GestureTuning, metrics: PanelMetrics, openSize: PanelSize? = nil) {
         self.screen = screen
@@ -71,7 +76,7 @@ public struct PanelGeometry: Equatable, Sendable {
     public func isInTriggerZone(_ point: CGPoint) -> Bool {
         if containsPointer(point, in: triggerStrip) { return true }
         guard let notch = screen.notchRect else { return false }
-        return containsPointer(point, in: notch)
+        return containsPointer(point, in: notch.insetBy(dx: -ears, dy: 0))
     }
 
     /// True when the cursor is close enough to the top edge to count as pinned
@@ -174,7 +179,7 @@ public struct PanelGeometry: Equatable, Sendable {
     public var peekFrame: CGRect {
         hangingFrame(
             width: min(screen.frame.width * metrics.peekWidthFraction, metrics.peekMaxWidth),
-            height: metrics.peekHeight
+            height: max(metrics.peekHeight, min(peekNeeds, usableHeight * 0.6))
         )
     }
 

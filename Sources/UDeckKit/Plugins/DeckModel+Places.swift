@@ -198,4 +198,24 @@ extension DeckModel {
         }
         return (count, asks)
     }
+
+    /// The chat the first question is from — the one that has waited longest —
+    /// as its card's side has it: its letters, colour and name. None when the
+    /// plugin has no side.
+    public var waitingChat: SideItem? {
+        guard let first = attention.asks.first else { return nil }
+        let cards = snapshots.values.map { ($0.pluginID, $0.card) } + placeCards.values.map { ($0.pluginID, $0.card) }
+        return cards.lazy.filter { $0.0 == first.plugin }.compactMap { $0.1?.side }
+            .compactMap { SideLayout.asking(first.ask.id, on: $0) }.first?.bare
+    }
+
+    /// How far the notch's ears reach to each side now: nothing when none are
+    /// drawn; as wide as the letters of who waits, when said (Q272 «1»).
+    public var notchEars: CGFloat {
+        switch settings.notchAttention ?? .standard {
+        case .glowAlongTheEdge: 0
+        case .earsWhileWaiting where attention.count == 0: 0
+        case .earsWhileWaiting, .earsAlways: waitingChat == nil ? NotchMarks.short : NotchMarks.ear
+        }
+    }
 }

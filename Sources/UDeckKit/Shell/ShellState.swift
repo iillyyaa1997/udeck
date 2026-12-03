@@ -113,6 +113,8 @@ public final class ShellState {
     public var onInteract: () -> Void = {}
     /// A click where the panel has neither a card nor a button (`EmptySpaceClick`).
     public var onEmptySpace: () -> Void = {}
+    /// The peek's content measured this tall: it grows to show it whole.
+    public var onPeekMeasured: (CGFloat) -> Void = { _ in }
     public var onToggleFullscreen: () -> Void = {}
     public var onCollapse: () -> Void = {}
     public var onOpenSettings: () -> Void = {}

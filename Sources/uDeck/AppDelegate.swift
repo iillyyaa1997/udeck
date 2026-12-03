@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model?.panelIsVisible = phase.isVisible
             PageWindows.shared.panel(isOut: phase.isVisible)
         }
+        controller.notchEars = { [weak model] in model?.notchEars ?? 0 }
         // The open panel's size, dragged on a screen: kept for that screen.
         controller.onOpenSizeChosen = { [weak model] screen, size in
             guard let model else { return }

@@ -71,5 +71,10 @@ public enum SideLayout: Equatable, Sendable {
         }
     }
 
+    /// The chat on `side` whose question is `id`.
+    public static func asking(_ id: String, on side: CardSide) -> SideItem? {
+        side.sections.lazy.flatMap(\.items).first { $0.ask?.id == id }
+    }
+
     public static func key(_ section: SideSection, _ index: Int) -> String { "\(index)·" + section.title }
 }

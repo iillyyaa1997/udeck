@@ -2487,6 +2487,7 @@ struct IslandPreview: View {
                             .frame(width: Self.notch.width, height: Self.notch.height)
                         NotchMarkDrawing(count: waiting ? 1 : 0, choice: choice,
                                          dot: waiting ? NotchMarkView.waiting : NotchMarkView.fine,
+                                         chat: SideItem(id: "", text: "Agents", code: "Ag", color: .blue),
                                          ear: NotchMarks.ear, below: NotchMarks.below,
                                          identifier: "look.islandPreview.notch")
                             .frame(width: Self.notch.width + 2 * NotchMarks.ear,

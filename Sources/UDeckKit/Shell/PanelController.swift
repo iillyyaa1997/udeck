@@ -210,6 +210,9 @@ public final class PanelController {
     /// Where the windows on screen are read from (`WindowsOnScreen`).
     var readWindowsOnScreen: () -> [KeyboardHandback.Window] = WindowsOnScreen.read
 
+    /// How far the notch's ears reach now (`DeckModel.notchEars`).
+    public var notchEars: () -> CGFloat = { 0 }
+
     /// Told to whoever needs to react — the model stops polling when nobody is
     /// looking, and refreshes everything when somebody is.
     public var onPhaseChange: ((PanelPhase) -> Void)?
@@ -241,6 +244,11 @@ public final class PanelController {
         shell.onCollapse = { [weak self] in self?.close() }
         shell.onResize = { [weak self] handle, translation, ended in self?.resize(handle, by: translation, ended: ended) }
         shell.onResetSize = { [weak self] in self?.resetOpenSize() }
+        shell.onPeekMeasured = { [weak self] height in
+            guard let self, abs(height - peekNeeds) > 1 else { return }
+            peekNeeds = height
+            if state.phase == .peek { applyPhase(animated: true) }
+        }
     }
 
     public func start() {
@@ -551,10 +559,16 @@ public final class PanelController {
 
     private func geometry(for screen: ScreenSnapshot) -> PanelGeometry {
         let chosen = liveOpenSize?.screen == screen.keptID ? liveOpenSize?.size : settings.openPanelSizes?[screen.keptID]
-        return PanelGeometry(screen: screen, tuning: settings.gesture, metrics: settings.panel, openSize: chosen)
+        var geometry = PanelGeometry(screen: screen, tuning: settings.gesture, metrics: settings.panel, openSize: chosen)
+        geometry.ears = notchEars()
+        geometry.peekNeeds = peekNeeds
+        return geometry
     }
 
     // MARK: - Size
+
+    /// How tall what the peek shows is, as it was last measured.
+    private var peekNeeds: CGFloat = 0
 
     /// Told when a size is chosen for a screen by dragging, or nil when a
     /// double click puts it back: the settings keep it (Q271 «1»).
@@ -606,9 +620,7 @@ public final class PanelController {
         // usually different, and binding the trigger to the panel's screen would
         // make it unreachable.
         let screenUnderCursor = screens.screens.screen(containing: sample.location)
-        let gestureGeometry = screenUnderCursor.map {
-            PanelGeometry(screen: $0, tuning: settings.gesture, metrics: settings.panel)
-        }
+        let gestureGeometry = screenUnderCursor.map { geometry(for: $0) }
 
         // What is behind the panel decides half of which state it is in, and
         // the gesture has already worked it out for its own reasons.
