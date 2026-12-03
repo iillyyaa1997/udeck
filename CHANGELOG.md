@@ -10,6 +10,13 @@ for what that promises.
 
 ## [Unreleased]
 
+- **Each tab has a panel size of its own**: drag the open panel to what a tab
+  needs and that tab keeps it, on that display; another tab's is as you left
+  it. The tabs and the panel's buttons moved up beside the notch — on a screen
+  without one, the tabs to its middle — so that a tab stays under the pointer
+  when the panel changes its size, and the cards have a row more.
+- **A new tab's name can be typed** again on macOS 27: the field took no keys, and
+  the tab stayed «New tab».
 - **The notch says who waits for you**: its ears show the two letters of the
   chat that has waited longest, and how many wait. Point at the notch, or at
   an ear, for its question with the buttons — the peek is now tall enough for
