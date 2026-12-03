@@ -147,6 +147,19 @@ struct BarRowTests {
         #expect(ContractFeatures.release(of: .rowField(row: "input", field: "history")) == .released(SemanticVersion(major: 0, minor: 9, patch: 43)))
     }
 
+    @Test("whose a field's text is: read, kept by the drawing limits, a contract field of the next release")
+    func inputDraft() throws {
+        let json = #"{"rows":[{"input":{"id":"m","draft":"claude:1"}}]}"#
+        let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
+        guard case .input(let input) = card.rows[0] else {
+            Issue.record("not an input")
+            return
+        }
+        #expect(input.draft == "claude:1")
+        #expect(card.withinDrawingLimits() == card)
+        #expect(ContractFeatures.release(of: .rowField(row: "input", field: "draft")) == .next)
+    }
+
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")
     func feedFiles() throws {
         let json = #"{"rows":[{"feed":[{"id":"1","role":"user","text":"look","files":["/tmp/a.png","/tmp/b.txt"]}]}]}"#

@@ -284,7 +284,8 @@ extension Card {
                                        // One too long is left out: cut, it would be sent again cut.
                                        history: input.history.map {
                                            Array($0.filter { $0.count <= CardLimits.feedTextLength }.prefix(CardLimits.inputHistory))
-                                       }))
+                                       },
+                                       draft: input.draft.map(trim)))
 
             case .bar(let bar):
                 if bar.items.count > CardLimits.barItems { cut = true }

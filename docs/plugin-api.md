@@ -597,14 +597,21 @@ knows nothing of what they are for.
   `fill` (uDeck 0.9.19 and later) — `{ "id": "unsent-1", "text": "…" }` — puts
   text into the field once: after what is typed there already, on a line of
   its own, for the person to edit and send. A fill the field has had is not
-  put there again while uDeck runs, so a new fill takes a new `id`; keep it on
-  the card until the person sends from the field, and a uDeck that restarts
-  meanwhile puts it back. A uDeck before it ignores it — say
+  put there again, so a new fill takes a new `id`; keep it on the card until the
+  person sends from the field: a uDeck up to 0.9.44 that restarts meanwhile puts
+  it back, and one after it has the text still. A uDeck before it ignores it — say
   `"minUDeck": "0.9.19"` when the text must not be lost.
   `history` (uDeck 0.9.43 and later) — texts sent from the field before, newest first,
   50 at most: ↑ in an empty field brings back the last one, again the one
   before it, ↓ the later ones and at the end the empty field. Give the one
   shown's own when one field serves several conversations.
+  `draft` (the uDeck release after 0.9.44) — whose the text in the field is, when
+  one field serves several conversations: an id that stays a conversation's own,
+  after your plugin starts again too. What is typed and not sent stays with it:
+  the field has another's text with another's id, and this one's again with this
+  one's, wherever the card is shown. Without it, the text is the field's. Either
+  way uDeck keeps it, with its files, for 30 days, through a restart. A uDeck
+  before it ignores the field.
   `suggest` (uDeck 0.9.25 and later) — what the field suggests: commands,
   skills, files. A list opens over the field when the person types a tab's
   `trigger` — at the start of the text only for a tab that is `start`, after a

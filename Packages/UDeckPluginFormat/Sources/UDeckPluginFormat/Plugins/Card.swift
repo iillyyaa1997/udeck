@@ -334,16 +334,21 @@ public struct InputRow: Codable, Equatable, Sendable {
     /// What was sent from the field before, newest first (0.9.43): ↑ in an
     /// empty field brings it back, as a terminal does.
     public var history: [String]?
+    /// Whose the text in the field is (uDeck after 0.9.44): an id that stays a
+    /// conversation's own for as long as there is one. With another, the field
+    /// has what was typed for that one.
+    public var draft: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, placeholder, enabled, stop, pickers, files, fill, suggest, history
+        case id, placeholder, enabled, stop, pickers, files, fill, suggest, history, draft
     }
 
     public init(id: String, placeholder: String? = nil, enabled: Bool? = nil, stop: String? = nil,
                 pickers: [CardMenu]? = nil, files: Bool? = nil, fill: InputFill? = nil, suggest: InputSuggest? = nil,
-                history: [String]? = nil)
+                history: [String]? = nil, draft: String? = nil)
     {
         self.history = history
+        self.draft = draft
         self.id = id
         self.placeholder = placeholder
         self.enabled = enabled

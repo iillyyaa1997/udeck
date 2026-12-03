@@ -291,6 +291,7 @@ public enum ContractFeatures {
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 42)), [.rowField(row: "feed", field: "pages")])
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 43)),
             [.rowField(row: "input", field: "history"), .rowField(row: "feed", field: "more"), .rowField(row: "feed", field: "after")])
+        add(.next, [.rowField(row: "input", field: "draft")])
 
         // A card's look — its feed's style, colours and text — and the
         // setting type for a colour (Q202, Q204, Q210): 0.9.39.
