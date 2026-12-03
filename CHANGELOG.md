@@ -8,6 +8,15 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- Agents (installed separately): a chat that works by itself — it answers a
+  bot's messages or a mailbox — and has stopped listening after an error or a
+  restart is started again, and the chat says so. One asked to stop is left.
+- Agents (installed separately): a chat gets its name and its group again when
+  its account's own folder is signed out and another carries it: Haiku is asked
+  from that one.
+
 ## [0.9.43] — 2026-12-03
 
 - **Each tab has a panel size of its own**: drag the open panel to what a tab
@@ -49,9 +58,6 @@ for what that promises.
   time, Haiku gave 19 chats 16 groups. A new chat goes into one of them, and
   what you move stays moved. A worktree or a copy in a temporary folder counts
   as its repository.
-- Agents (installed separately): a chat that works by itself — it answers a
-  bot's messages or a mailbox — and has stopped listening after an error or a
-  restart is started again, and the chat says so. One asked to stop is left.
 
 ## [0.9.42] — 2026-12-03
 

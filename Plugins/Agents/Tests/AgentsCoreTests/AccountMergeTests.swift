@@ -150,6 +150,14 @@ struct AccountMergeTests {
         }
         #expect(session.items.contains { if case .note(_, let text) = $0 { text.hasPrefix("signin-folder:") } else { false } })
         #expect(app.signInState(try #require(app.accounts.last))?.wanted() == false, "no «Войти снова»: the account holds")
+
+        // A name or a group asked for under the account: from that folder too. Asked from the other — signed out
+        // on 12-03 — Haiku said nothing, and 20 chats were not sorted.
+        let logs = ["two", "twin"].map { home.appendingPathComponent(".claude-\($0)/fake-claude-log") }
+        for log in logs { try Data().write(to: log) }
+        _ = await app.nameByClaude("[name-me] hello", account: try #require(app.accounts.last), asksAgain: false)
+        let runs = try logs.map { try String(contentsOf: $0, encoding: .utf8).split(separator: "\n").filter { $0.contains("--no-session-persistence") }.count }
+        #expect(runs == [0, 1])
         await session.close()
     }
 }

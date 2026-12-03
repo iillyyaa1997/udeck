@@ -603,7 +603,9 @@ extension AgentsApp {
     /// or a transcript.
     func nameByClaude(_ excerpt: String, account: ChatAccount, instructions: String = namingInstructions,
                       asksAgain: Bool = true) async -> String? {
-        let environment = account.environment(from: await environment())
+        // From the account's folder whose sign-in holds: asked from one that is
+        // signed out, Haiku says nothing (12-03, three times at once).
+        let environment = runnable(account).environment(from: await environment())
         guard let (executable, prefix) = program("claude", setting: "UDECK_SETTING_CLAUDE", path: environment["PATH"] ?? "")
         else { return nil }
         let arguments = prefix + ClaudeOutbound.arguments(model: "haiku")
