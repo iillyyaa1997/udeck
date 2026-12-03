@@ -205,5 +205,15 @@ struct AgentsCardTests {
         #expect(CodexSession.tool(["id": "f1", "type": "fileChange", "changes": [["path": "/a/b/Notes.md"]]])?.summary == "Notes.md")
         #expect(CodexSession.tool(["id": "m1", "type": "agentMessage"]) == nil)
     }
-}
 
+    @Test("what was sent, for ↑ in the field: newest first, one after another the same once, long ones whole or not at all")
+    func sent() {
+        func user(_ text: String) -> FeedItem { .user(id: UUID(), text: text) }
+        let feed = [user("first"), .assistant(id: UUID(), text: "answer", streaming: false), user("second"), user("second"), user("")]
+        #expect(AgentsCard.sent(feed) == ["second", "first"])
+        let long = String(repeating: "x", count: 15_000)
+        #expect(AgentsCard.sent([user("a"), user(long + "1"), user(long)]) == [long], "no more than 20,000 characters")
+        #expect(AgentsCard.sent([user("a"), user(long + long)]) == [long + long], "the last always")
+        #expect(AgentsCard.sent((0..<40).map { user("\($0)") }).count == 30)
+    }
+}

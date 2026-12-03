@@ -216,7 +216,7 @@ enum AgentsCard {
         }
         if !held, let live = liveRow(session, app) { rows.append(["bar": live]) }
         if case .claude(let chat) = session.current, let panel = chat.mcp { rows += mcpRows(session, chat, panel, app) }
-        rows.append(["input": input(session, app, held: held)])
+        rows.append(["input": input(session, app, held: held, sent: sent(feed.map(\.item)))])
         return rows
     }
 
@@ -441,7 +441,21 @@ enum AgentsCard {
     /// the model and the effort in one menu on a narrow card. The model menu
     /// lists the other provider's models too: one of them takes the
     /// conversation over.
-    static func input(_ session: Conversation, _ app: AgentsApp, held: Bool) -> JSONValue {
+    /// What the person sent in a chat, newest first, for ↑ in its field (the
+    /// uDeck after 0.9.41): whole, 30 at most and 20,000 characters in all —
+    /// the card is sent five times a second — but always the last.
+    nonisolated static func sent(_ feed: [FeedItem]) -> [String] {
+        var sent: [String] = []
+        var length = 0
+        for case .user(_, let text) in feed.reversed() where !text.isEmpty && text != sent.last {
+            length += text.count
+            guard sent.isEmpty || (length <= 20_000 && sent.count < 30) else { break }
+            sent.append(text)
+        }
+        return sent
+    }
+
+    static func input(_ session: Conversation, _ app: AgentsApp, held: Bool, sent: [String] = []) -> JSONValue {
         let agent = session.current
         let placeholder = held ? app.t("Только просмотр — сессия идёт в другом месте", "View only — it runs elsewhere")
             : agent.isEnded ? stateWord(session, app)
@@ -458,6 +472,8 @@ enum AgentsCard {
         if agent.state == .working { input["stop"] = "stop" }
         // Files go with a message: pictures as pictures, the rest by path (uDeck 0.9.17).
         if !held, !agent.isEnded { input["files"] = true }
+        // ↑ in the empty field brings back what was sent (uDeck after 0.9.41).
+        if !held, !agent.isEnded, !sent.isEmpty { input["history"] = .array(sent.map { .string($0) }) }
         // Unsent messages put back to be edited: in the field until sent from it (uDeck 0.9.19).
         if let fill = session.fill { input["fill"] = ["id": .string(fill.id), "text": .string(fill.text)] }
         // Commands, skills and files on «/» and «@» (uDeck 0.9.25).
