@@ -375,7 +375,11 @@ What uDeck writes:
   entry: keep the entries you send starting where they start, adding new ones
   after them without dropping any above, or what is read moves under the
   eyes; `bottom` — back at the newest: send the newest alone again. Told once
-  for each place they reach, and only of the person's scrolling.
+  for each place they reach, and only of the person's scrolling. The next uDeck
+  adds `last`, the last entry drawn, and with it draws a feed whose newer
+  entries are held back too (an entry's `after`): `bottom` with a `last` that is
+  not your newest asks for what comes after it, and `bottom` without `last`
+  for the newest. An older uDeck never says `last`: send it none held back.
 
 #### Each thing in a place of its own
 
@@ -784,7 +788,10 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   they read once they scroll up (macOS 15 and later). A long conversation need
   not be sent whole: give the first entry you send `before` — how many earlier
   ones you hold back (uDeck 0.9.37 and later) — and the feed says so at its
-  top and asks for them with the `feed` event when it is scrolled there. Past
+  top and asks for them with the `feed` event when it is scrolled there. With
+  `more: true` there (the next uDeck), earlier ones are to be had though you do
+  not know how many; `after` on the last entry you send says how many newer ones
+  you hold back while the person reads further up. Past
   its limit of 300 entries uDeck keeps the newest and counts the ones it left
   out in `before`. A feed whose entries are all new — another conversation
   shown — starts again at its newest entry.

@@ -237,7 +237,11 @@ extension Card {
                                      files: $0.files.map { Array($0.prefix(CardLimits.feedFiles).map(trim)) },
                                      pages: $0.pages.map { Array($0.prefix(CardLimits.feedPages).map(trim)) })
                 }
-                if !kept.isEmpty { kept[0].before = held }
+                if !kept.isEmpty {
+                    kept[0].before = held
+                    kept[0].more = entries.first?.more
+                    kept[kept.count - 1].after = entries.last?.after.map { max(0, $0) }
+                }
                 return .feed(kept)
 
             case .ask(let ask):

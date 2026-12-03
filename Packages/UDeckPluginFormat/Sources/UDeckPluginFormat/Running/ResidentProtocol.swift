@@ -247,7 +247,11 @@ public enum ResidentEvent: Equatable, Sendable {
     /// entry drawn, says `before` that some come before it: send them — away
     /// from its newest entry — keep what is drawn where it is, adding new
     /// entries after it without dropping any — or back to the newest.
-    case feed(at: FeedEdge, first: String?)
+    /// `last`, the last entry drawn (the release after 0.9.42), says this uDeck
+    /// draws a feed whose newer entries are held back (`FeedEntry.after`): at
+    /// the `bottom` of such a one it asks for what comes after `last`, and
+    /// without `last` for the newest.
+    case feed(at: FeedEdge, first: String?, last: String? = nil)
     /// An option of a menu was dragged onto a group that takes it (0.9.37):
     /// the row, the menu, the option and the group's name.
     case drop(row: String, menu: String, option: String, group: String)
@@ -288,6 +292,7 @@ public enum ResidentEvent: Equatable, Sendable {
         var row: String?
         var text: String?
         var path: String?
+        var last: String?
         var menu: String?
         var option: String?
         var action: String?
@@ -331,9 +336,10 @@ public enum ResidentEvent: Equatable, Sendable {
             wire.settings = values
         case .preview(let group):
             wire = Wire(event: "preview", id: group)
-        case .feed(let at, let first):
+        case .feed(let at, let first, let last):
             wire = Wire(event: "feed", id: first)
             wire.at = at.rawValue
+            wire.last = last
         case .drop(let row, let menu, let option, let group):
             wire = Wire(event: "drop", id: group, row: row, menu: menu, option: option)
         case .move(let row, let menu, let group, let before):

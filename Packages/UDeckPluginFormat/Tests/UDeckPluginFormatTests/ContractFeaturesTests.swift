@@ -181,8 +181,9 @@ struct ContractFeaturesTests {
             + SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
         // 0.9.42: an answer's pages.
         let pages: Set<ContractFeature> = [.rowField(row: "feed", field: "pages")]
-        // The next release: a field's history.
-        let coming: Set<ContractFeature> = [.rowField(row: "input", field: "history")]
+        // The next release: a field's history, a feed's ends held back.
+        let coming: Set<ContractFeature> = [.rowField(row: "input", field: "history"), .rowField(row: "feed", field: "more"),
+                                           .rowField(row: "feed", field: "after")]
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
             case _ where coming.contains(feature):

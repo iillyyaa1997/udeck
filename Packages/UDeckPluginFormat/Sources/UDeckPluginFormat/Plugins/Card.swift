@@ -243,15 +243,23 @@ public struct FeedEntry: Codable, Equatable, Sendable {
     /// from the file, nothing fetched — that opens the page in a window of
     /// uDeck's, or in the browser.
     public var pages: [String]?
+    /// On the feed's first entry, with or without `before`: earlier ones are
+    /// there to be asked for, nobody knows how many (the release after 0.9.42).
+    public var more: Bool?
+    /// On the feed's last entry: how many newer ones are held back below it —
+    /// the person reads further up (the release after 0.9.42).
+    public var after: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, role, text, detail, streaming, error, name, label, files, before, pages
+        case id, role, text, detail, streaming, error, name, label, files, before, pages, more, after
     }
 
     public init(id: String, role: Role, text: String, detail: String? = nil, streaming: Bool? = nil,
                 error: Bool? = nil, name: String? = nil, label: String? = nil, files: [String]? = nil,
-                before: Int? = nil, pages: [String]? = nil)
+                before: Int? = nil, pages: [String]? = nil, more: Bool? = nil, after: Int? = nil)
     {
+        self.more = more
+        self.after = after
         self.before = before
         self.pages = pages
         self.files = files

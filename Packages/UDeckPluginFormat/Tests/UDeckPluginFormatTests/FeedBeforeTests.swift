@@ -29,6 +29,7 @@ struct FeedBeforeTests {
     @Test("the feed event says where it was scrolled to, and the first entry drawn")
     func event() {
         #expect(ResidentEvent.feed(at: .top, first: "a").line == #"{"at":"top","event":"feed","id":"a"}"#)
+        #expect(ResidentEvent.feed(at: .bottom, first: "a", last: "z").line == #"{"at":"bottom","event":"feed","id":"a","last":"z"}"#)
         #expect(ResidentEvent.feed(at: .bottom, first: nil).line == #"{"at":"bottom","event":"feed"}"#)
     }
 
