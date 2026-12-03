@@ -10,7 +10,7 @@ public enum GridRows {
     /// rows than fit are shrunk, down to `smallest` of the theme's — a layout
     /// taller still scrolls, as every layout did before.
     public static func height(available: CGFloat, rows: Int, nominal: CGFloat, spacing: CGFloat,
-                              smallest: CGFloat = 0.6) -> CGFloat {
+                              smallest: CGFloat = 0.5) -> CGFloat {
         guard available > 0, nominal > 0 else { return nominal }
         let fitting = max(1, Int(((available + spacing) / (nominal + spacing)).rounded(.down)))
         let shown = max(1, rows, fitting)
