@@ -85,7 +85,7 @@ struct MessageEditor: NSViewRepresentable {
         if view.string != text, !view.hasMarkedText() {
             view.string = text
             view.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
-            view.scrollRangeToVisible(view.selectedRange())
+            context.coordinator.keepCaretInView(view)
         }
         view.needsDisplay = true
     }
@@ -147,14 +147,21 @@ struct MessageEditor: NSViewRepresentable {
         /// line scrolled the text up by a line, and the field, grown a moment
         /// later, brought it back — the jump seen on every line typed. Past
         /// `maxLines` the field stands still and the caret is scrolled to.
-        private func keepCaretInView(_ view: EditorTextView) {
-            guard let layout = view.layoutManager, let container = view.textContainer,
-                  let clip = view.enclosingScrollView?.contentView else { return }
+        /// The same when the text is put in from outside — sent and emptied.
+        ///
+        /// The text's top is the text's own zero, not the clip's: in the panel
+        /// the text view sits 14 points above its clip's origin, and scrolled
+        /// to the clip's zero (0.9.40) the first line showed but its lowest 2
+        /// points, the field seemed not to grow and had a scroller (the
+        /// operator, 12-03; lab 47014777741: the text 14 points above its
+        /// scroll area, the clip at -14 once AppKit had put it at the top).
+        func keepCaretInView(_ view: EditorTextView) {
+            guard let layout = view.layoutManager, let container = view.textContainer else { return }
             layout.ensureLayout(for: container)
             let line = layout.defaultLineHeight(for: parent.font)
             let used = layout.usedRect(for: container).height
             if used <= line * CGFloat(max(1, parent.maxLines)) + 0.5 {
-                if clip.bounds.origin.y != 0 { clip.scroll(to: .zero) }
+                if view.visibleRect.minY != 0 { view.scroll(.zero) }
             } else {
                 view.scrollRangeToVisible(view.selectedRange())
             }
