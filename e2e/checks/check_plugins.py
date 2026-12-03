@@ -8286,3 +8286,130 @@ def _the_newest_entry(machine, lab, label, seconds):
             entry = next((w for w in newest if w.shown), newest[-1])
             return entry
         machine.sleep(1)
+
+
+
+
+_KEY = """
+tell application "System Events" to tell process %(process)s
+  set frontmost to true
+  key code KEYCODE USING
+end tell
+return "pressed"
+"""
+
+
+def _key(machine, code, step, using=""):
+    script = ui._applescript(_KEY, process=ui.PROCESS).replace("KEYCODE", str(code)).replace(
+        "USING", (" using {" + using + "}") if using else "")
+    ui.ask(machine, script, step)
+
+
+from pathlib import Path as _Path  # noqa: E402
+AGENTS_ROOT = _Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agents"
+
+
+
+
+def _look(machine, check_dir, lab, name, dark, values, width=8, extra=None):
+    """Agents with the stand-in CLI, uDeck dark or light, Agents' look settings `values`; one rich answer drawn."""
+    _prepare(machine, check_dir, lab, main="c1", launch=False)
+    root = shlex.quote(str(AGENTS_ROOT))
+    machine.ssh.run(f"cd {root} && swift build -c release 2>&1 | tail -3", "building the Agents plugin", seconds=900)
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    fake, project = f"{home}/lab-chat/fake-claude.py", f"{home}/Workspace/udeck"
+    machine.ssh.run(
+        f"mkdir -p {UDECK_HOME}/plugins/agents {shlex.quote(project)} ~/lab-chat"
+        f" && cp {root}/agents/manifest.json {root}/agents/manifest.ru.json {UDECK_HOME}/plugins/agents/ && cp {root}/.build/release/agents {UDECK_HOME}/plugins/agents/agents"
+        f" && sed -i '' '/minUDeck/d' {UDECK_HOME}/plugins/agents/manifest.json"
+        f" && cp {root}/Tests/fake-claude.py {shlex.quote(fake)} && printf '# Notes\\n' > {shlex.quote(project)}/notes.md",
+        "installing the Agents plugin, the stand-in CLI and a project")
+    _write(machine, SETTINGS, {"language": "ru", "theme": {"source": "manual", "manualIsDark": dark}, **(extra or {})}, "uDeck in Russian")
+    _write(machine, PLUGIN_SETTINGS, {"version": 1, "disabled": [], "values": {"agents": {"claude": fake, "name_chats": False, **values}}},
+           "Agents' look")
+    tab = str(uuid.uuid4()).upper()
+    _write(machine, LAYOUT, {"version": 1, "columns": 12, "selectedTabID": tab, "tabs": [{"id": tab, "name": "Работа", "windows": [
+        {"id": str(uuid.uuid4()).upper(), "pluginID": "agents", "column": 0, "row": 0, "width": width, "height": 11}]}]}, "placing Agents")
+    app.launch(machine)
+    machine.sleep(4)
+    _open_the_panel(machine, "opening the panel")
+    machine.sleep(2)
+    allow = ui.wait_for(machine, "consent.agents.allow", "waiting for Agents to ask", ui.PANEL, seconds=20)
+    machine.click(*allow.middle, "allowing Agents")
+    new = ui.wait_for(machine, "row.button.new", "waiting for the card", ui.PANEL, seconds=40)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    ui.type_text(machine, "[rich] what came out today?", "asking for a rich answer")
+    ui.press_return(machine, "sending it")
+    machine.sleep(6)
+    machine.screenshot(check_dir, f"look {name}")
+
+
+
+
+
+def _lines(machine, words, step):
+    for index, word in enumerate(words):
+        if index:
+            _key(machine, 36, step + ": a new line", using="shift down")
+        ui.type_text(machine, word, step)
+
+
+def _field_top(machine, step):
+    """The text's top and its scroll area's: one when the text fits the field."""
+    found = ui.walk(machine, step, ui.PANEL)
+    text = next((w for w in found if w.role == "AXTextArea" and w.identifier == "row.input.message" and w.frame), None)
+    if text is None:
+        raise LabError(step, "no field")
+    areas = [w for w in found if w.role == "AXScrollArea" and w.frame and abs(w.frame[0] - text.frame[0]) < 1
+             and w.frame[1] <= text.frame[1] + text.frame[3] and w.frame[1] + w.frame[3] >= text.frame[1]]
+    area = min(areas, key=lambda w: w.frame[2] * w.frame[3]) if areas else None
+    print(f"field top {step}: text {text.frame} area {area.frame if area else None}")
+    return text.frame, area.frame if area else None
+
+
+def check_agents_field_after_send(machine, check_dir, lab):
+    """The field at the operator's text size 13.5, dark, the chats' rail on: its first line whole — typed, sent and emptied, past its height, sent, typed again (0.9.40 scrolled it to the clip's zero, 14 points under the text's top: the first line hidden but for 2 points, 12-03)."""
+    _look(machine, check_dir, lab, "field 0 first answer", True, {}, extra={"textSize": 13.5})
+    field = ui.wait_for(machine, "row.input.message", "the field", ui.PANEL, seconds=30)
+    machine.click(*field.middle, "the field")
+    machine.screenshot(check_dir, "field 1 empty")
+    tops = []
+    _lines(machine, ["[hang] one", "two", "three", "four", "five"], "five lines")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "field 2 five lines")
+    tops.append(("five lines", _field_top(machine, "five lines")))
+    ui.press_return(machine, "sending them")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "field 3 after sending five")
+    tops.append(("after sending five", _field_top(machine, "after sending five")))
+    _lines(machine, ["a%d" % i for i in range(1, 11)], "ten lines")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "field 4 ten lines")
+    ui.press_return(machine, "sending them")
+    machine.sleep(2)
+    machine.screenshot(check_dir, "field 5 after sending ten")
+    tops.append(("after sending ten", _field_top(machine, "after sending ten")))
+    _lines(machine, ["b1", "b2", "b3"], "three lines again")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "field 6 three lines again")
+    tops.append(("three lines again", _field_top(machine, "three lines again")))
+    for _ in range(3):
+        _key(machine, 51, "deleting a line's end")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "field 7 two lines after deleting")
+    tops.append(("two lines after deleting", _field_top(machine, "two lines after deleting")))
+    wrong = [(step, text, area) for step, (text, area) in tops if area is None or abs(text[1] - area[1]) > 1]
+    if wrong:
+        raise CheckFailed(f"the field's first line: the text's top is not its field's: {wrong}")
+    grown = dict(tops)["three lines again"]
+    if grown[1] is None or grown[1][3] < 3 * 14:
+        raise CheckFailed(f"the field's height: three lines in a field {grown[1]} tall")
+
