@@ -41,6 +41,9 @@ public struct ChatNames: Sendable, Equatable, Codable {
         /// A Codex thread's model has been given uDeck's words: at its start,
         /// or once, at a resume, into its history.
         public var told: Bool?
+        /// Whose what is typed into its field is (`Conversation.draft`), when
+        /// not by its own key: a chat begun here had a field before an id.
+        public var draft: String?
 
         public init(name: String? = nil, byPerson: Bool = false, at: Date = Date(), code: String? = nil,
                     born: Date? = nil, sound: ChatSound? = nil) {
@@ -62,6 +65,7 @@ public struct ChatNames: Sendable, Equatable, Codable {
             born = try c.decodeIfPresent(Date.self, forKey: .born)
             sound = (try? c.decodeIfPresent(ChatSound.self, forKey: .sound)) ?? nil
             told = (try? c.decodeIfPresent(Bool.self, forKey: .told)) ?? nil
+            draft = (try? c.decodeIfPresent(String.self, forKey: .draft)) ?? nil
         }
 
         /// The name with where it came from, if there is one.
@@ -115,6 +119,7 @@ public struct ChatNames: Sendable, Equatable, Codable {
         var entry = Entry(name: name, byPerson: byPerson, code: entries[key]?.code, born: entries[key]?.born,
                           sound: entries[key]?.sound)
         entry.told = entries[key]?.told
+        entry.draft = entries[key]?.draft
         entries[key] = entry
         prune()
     }
@@ -132,6 +137,14 @@ public struct ChatNames: Sendable, Equatable, Codable {
     public mutating func told(_ key: String) {
         var entry = entries[key] ?? Entry()
         entry.told = true
+        entries[key] = entry
+        prune()
+    }
+
+    /// Whose what is typed into its field is.
+    public mutating func draft(_ key: String, _ draft: String) {
+        var entry = entries[key] ?? Entry()
+        entry.draft = draft
         entries[key] = entry
         prune()
     }

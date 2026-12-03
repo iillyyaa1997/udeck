@@ -293,7 +293,11 @@ public final class Conversation: Identifiable {
         let noteID = UUID()
     }
 
-    public let id = UUID()
+    public let id: UUID
+    /// Whose what is typed into the field is (`InputRow.draft`): the chat's for
+    /// as long as there is one — as it gets a session id, changes it, or is
+    /// continued after a restart or from the history.
+    @ObservationIgnored var draft: String
     public let folder: URL
     public private(set) var agents: [Provider: Agent] = [:]
     public private(set) var active: Provider
@@ -313,7 +317,9 @@ public final class Conversation: Identifiable {
     /// What came before the feed in memory, as far as the person scrolled up.
     var earlier = EarlierFeed()
 
-    public init(_ agent: Agent) {
+    public init(_ agent: Agent, id: UUID = UUID()) {
+        self.id = id
+        draft = id.uuidString
         folder = agent.folder
         active = agent.provider
         segments = [Segment(provider: agent.provider, start: 0, end: nil, handoff: nil)]

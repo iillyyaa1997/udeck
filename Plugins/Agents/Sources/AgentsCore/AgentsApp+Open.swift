@@ -19,12 +19,13 @@ extension AgentsApp {
     }
 
     /// The open conversations, on disk when they change — once those of the
-    /// last run have come back, so that a start does not write them away.
+    /// last run have come back, so that a start does not write them away — nor
+    /// a stop, which ends them.
     func keepOpen() {
-        guard openRestored else { return }
+        guard openRestored, !shuttingDown else { return }
         let lines = conversations.filter { !$0.current.isEnded || $0.claude?.sessionID != nil || $0.codex?.threadID != nil }
             .map { Kept.of($0) }
-            .filter { line in Kept(line).map { $0.claude != nil || $0.codex != nil } ?? false }
+            .filter { line in Kept(line).map { $0.claude != nil || $0.codex != nil || $0.new == true } ?? false }
         guard lines != openLines else { return }
         openLines = lines
         let file = Self.openFile(home: home)
@@ -58,6 +59,39 @@ extension AgentsApp {
         openRestored = true
         keepOpen()
         render()
+    }
+
+    /// A chat nothing was sent in yet, open in the last run: begun again as the
+    /// same one, so that what was typed there is in its field. Only one that
+    /// was open: a place keeps what it showed after it is closed too.
+    func restoreNew(_ kept: Kept) {
+        guard let id = kept.id, !openRestored,
+              Self.loadOpen(home: home).contains(where: { Kept($0).map { $0.id == id && $0.new == true } ?? false }) else { return }
+        log.say("restore new \(id)")
+        let session = ChatSession(folder: URL(fileURLWithPath: kept.folder ?? home.path, isDirectory: true),
+                                  account: accounts.first { $0.name == kept.account } ?? account)
+        session.chosenModel = kept.model
+        session.effort = kept.effort
+        session.chrome = kept.chrome
+        adopt(.claude(session), id: id)
+        startedHere.insert(id)
+        Task {
+            await startClaude(session, resume: nil)
+            render()
+        }
+    }
+
+    /// The fields' texts, found again by a chat's session once it has an id.
+    func keepDrafts() {
+        var changed = false
+        for conversation in conversations {
+            for key in conversation.agents.values.compactMap(\.nameKey)
+            where key != conversation.draft && names.entries[key]?.draft != conversation.draft {
+                names.draft(key, conversation.draft)
+                changed = true
+            }
+        }
+        if changed { names.save(home: home) }
     }
 
     /// The effort the card says: the one chosen here, or else the one the CLI

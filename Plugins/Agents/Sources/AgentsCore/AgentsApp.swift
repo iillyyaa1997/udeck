@@ -452,6 +452,8 @@ public final class AgentsApp {
                 await startCodex(session)
                 render()
             }
+        } else if kept.new == true {
+            restoreNew(kept)
         }
     }
 
@@ -700,8 +702,9 @@ public final class AgentsApp {
     }
 
     @discardableResult
-    private func adopt(_ agent: Agent) -> Conversation {
-        let conversation = Conversation(agent)
+    func adopt(_ agent: Agent, id: UUID = UUID()) -> Conversation {
+        let conversation = Conversation(agent, id: id)
+        if let key = agent.nameKey { conversation.draft = names.entries[key]?.draft ?? key }
         watch(agent, in: conversation)
         conversations.append(conversation)
         selection = conversation.id
@@ -1099,7 +1102,8 @@ public final class AgentsApp {
         // All at once: uDeck's helper gives the plugin a few seconds. A
         // `claude` under a keeper goes on, for the next Agents (11-29).
         let closing = conversations.flatMap { $0.agents.values }.compactMap { agent -> Task<Void, Never>? in
-            if case .claude(let session) = agent, session.kept != nil {
+            // One with no session yet is no one's to attach to.
+            if case .claude(let session) = agent, session.kept != nil, session.sessionID != nil {
                 session.detach()
                 return nil
             }
@@ -1111,6 +1115,7 @@ public final class AgentsApp {
     public func render() {
         if Date().timeIntervalSince(historyRead) > 30 { refreshHistory() }
         keepUnsent()
+        keepDrafts()
         keepOpen()
         updateKeepAwake()
         noteStates()

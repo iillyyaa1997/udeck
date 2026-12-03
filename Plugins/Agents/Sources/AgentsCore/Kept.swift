@@ -20,6 +20,9 @@ struct Kept: Equatable {
     var effort: String?
     /// Whether it drove Chrome.
     var chrome: Bool?
+    /// A Claude chat nothing was sent in yet: it has no session to continue,
+    /// and may have a message half typed.
+    var new: Bool?
 
     static let limit = 1024
 
@@ -50,6 +53,7 @@ struct Kept: Equatable {
         model = value["model"]?.string.flatMap { Self.isModel($0) ? $0 : nil }
         effort = value["effort"]?.string.flatMap { Self.isName($0) ? $0 : nil }
         chrome = value["chrome"]?.bool
+        new = value["new"]?.bool
         guard id != nil || claude != nil || codex != nil else { return nil }
     }
 
@@ -68,8 +72,10 @@ struct Kept: Equatable {
     @MainActor static func of(_ conversation: Conversation) -> String {
         var kept = Kept(id: conversation.id, folder: conversation.folder.path,
                         title: String(conversation.title.prefix(80)))
-        if let session = conversation.claude, let id = session.sessionID {
-            kept.claude = id
+        if let session = conversation.claude,
+           session.sessionID != nil || (!session.isEnded && conversation.agents.count == 1) {
+            kept.claude = session.sessionID
+            if session.sessionID == nil { kept.new = true }
             kept.account = session.account.name
             kept.model = session.chosenModel
             kept.effort = session.effort
@@ -91,6 +97,7 @@ struct Kept: Equatable {
             if let model = kept.model { object["model"] = .string(model) }
             if let effort = kept.effort { object["effort"] = .string(effort) }
             if let chrome = kept.chrome { object["chrome"] = .bool(chrome) }
+            if let new = kept.new { object["new"] = .bool(new) }
             return (try? JSONValue.object(object).encodedLine()) ?? "{}"
         }
         // The title goes first, then the folder: the session is what counts.

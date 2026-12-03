@@ -479,6 +479,8 @@ enum AgentsCard {
             "placeholder": .string(placeholder),
             "enabled": .bool(!agent.isEnded && !held),
         ]
+        // What is typed is this chat's own (uDeck after 0.9.44).
+        input["draft"] = .string(session.draft)
         if agent.state == .working { input["stop"] = "stop" }
         // Files go with a message: pictures as pictures, the rest by path (uDeck 0.9.17).
         if !held, !agent.isEnded { input["files"] = true }
