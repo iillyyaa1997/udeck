@@ -8885,9 +8885,9 @@ def check_panel_resize(machine, check_dir, lab):
         raise CheckFailed(f"the double click left the bottom at {back[1]}, not {bottom[1]}")
 
     def card_dragged(dx, dy, step):
-        """The card's corner, under its field's, dragged: the card as the layout keeps it, and the field over the panel's bottom."""
+        """The card's corner dragged, down at the panel's bottom as it is: the card as the layout keeps it, and the field over that bottom."""
         field = next(w.frame for w in ui.walk(machine, step, ui.PANEL) if w.identifier == "row.input.message" and w.frame)
-        x, y = int(field[0] + field[2] + 4), int(field[1] + field[3] + 4)
+        x, y = int(field[0] + field[2] + 12), int(_handle_frame(machine, "bottom", step)[1] - 9)
         machine.drag(x, y, x + dx, y + dy, step)
         machine.sleep(1.5)
         machine.screenshot(check_dir, f"resize 5 {step}")
