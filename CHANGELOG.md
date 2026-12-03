@@ -8,6 +8,16 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **What you type is not lost**: a message half typed is in its field again, its
+  files with it, after uDeck starts again — as it does for every update. It is
+  kept for 30 days in `~/.udeck/drafts.json`, which no other user can read. For
+  plugins: an input's `draft` says whose the text is.
+- Agents (installed separately): each chat has the text you typed in it, and
+  another chat's field has none of it. A chat you sent nothing in yet is there
+  again after a restart.
+
 ## [0.9.44] — 2026-12-03
 
 - **A chat grows with the panel**: its card goes down to the panel's bottom,
