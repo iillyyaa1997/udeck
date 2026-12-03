@@ -157,8 +157,8 @@ public enum ContractFeatures {
     /// setting, a badge of parts and the menu it opens; 0.9.40 brings a card's
     /// side and what a group heading's mark means; 0.9.41 changes nothing in
     /// it; 0.9.42 brings a feed entry's pages; 0.9.43 an input's history and a
-    /// feed's ends held back.
-    static let reviewedAt = "0.9.43"
+    /// feed's ends held back; 0.9.44 changes nothing in it.
+    static let reviewedAt = "0.9.44"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 

@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.44] — 2026-12-03
 
 - **A chat grows with the panel**: dragged lower, the panel was empty under a
   card of ten rows. A card that goes most of the way down the panel is drawn
