@@ -47,7 +47,7 @@ public enum RestartHold: String, Sendable, Equatable, CaseIterable {
 }
 
 /// Whether the panel, out, holds a restart into an update: while somebody is
-/// at the Mac.
+/// at the Mac, or has a place in it to come back to.
 ///
 /// Left out by a person who went away, it held 0.9.43 for hours on 2026-12-03:
 /// they came back to the uDeck of the day before. With nobody there the restart
@@ -56,10 +56,15 @@ public enum PanelUse {
     /// A quarter of an hour with nothing touched: longer than an answer is read.
     public static let awayAfter: TimeInterval = 900
 
-    /// - Parameter sinceAnyInput: how long since any input on this Mac at all;
-    ///   nil, not to be had, is somebody there.
-    public static func inUse(out: Bool, sinceAnyInput: TimeInterval?) -> Bool {
-        out && (sinceAnyInput ?? 0) < awayAfter
+    /// - Parameters:
+    ///   - sinceAnyInput: how long since any input on this Mac at all; nil, not
+    ///     to be had, is somebody there.
+    ///   - sinceWake: how long since the Mac, or its screen, woke up: somebody
+    ///     opened it, who has touched nothing yet. Nil: it has not slept.
+    ///   - reading: a conversation is scrolled up from its newest words — a
+    ///     long answer left half read, whose place a restart would lose.
+    public static func inUse(out: Bool, sinceAnyInput: TimeInterval?, sinceWake: TimeInterval? = nil, reading: Bool = false) -> Bool {
+        out && (reading || min(sinceAnyInput ?? 0, sinceWake ?? .infinity) < awayAfter)
     }
 }
 

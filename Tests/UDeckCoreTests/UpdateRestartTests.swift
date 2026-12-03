@@ -94,6 +94,10 @@ struct UpdateRestartTests {
         #expect(PanelUse.inUse(out: true, sinceAnyInput: nil), "no idle time to be had: somebody may be there")
         #expect(!PanelUse.inUse(out: true, sinceAnyInput: 900))
         #expect(!PanelUse.inUse(out: false, sinceAnyInput: 0))
+        #expect(PanelUse.inUse(out: true, sinceAnyInput: 7200, sinceWake: 20), "the lid just opened, nothing touched yet")
+        #expect(!PanelUse.inUse(out: true, sinceAnyInput: 7200, sinceWake: 3600), "woken by itself in the night")
+        #expect(PanelUse.inUse(out: true, sinceAnyInput: 7200, reading: true), "a long answer left half read")
+        #expect(!PanelUse.inUse(out: false, sinceAnyInput: 7200, reading: true))
     }
 
     @Test("out and held, the panel comes back after the restart, as large as it was; a peek does not")

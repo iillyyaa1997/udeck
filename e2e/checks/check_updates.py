@@ -860,6 +860,46 @@ def check_from_the_menu(machine, check_dir, lab, pair):
         feed.stop()
 
 
+@pairs.takes(pairs.FROM_THE_MENU)
+def check_panel_out(machine, check_dir, lab, pair):
+    """uDeck restarts into an update with the panel out: the one that came back has it out again, as it was left.
+
+    The update is pressed in uDeck's menu, as `check_from_the_menu` presses it:
+    one put in by itself goes ahead with the panel out only when nobody has
+    touched the Mac for a quarter of an hour (`PanelUse`), and the restart is
+    the same. A start as any other leaves the panel away.
+    """
+
+    def out(step):
+        return any(control.identifier.startswith("panel.") for control in ui.walk(machine, step, ui.PANEL))
+
+    feed = updates.Feed(machine, lab.note)
+    try:
+        offered = _prepare(machine, check_dir, lab, feed, pair)
+        panel.park_in_the_middle(machine)
+        panel.press_the_chord(machine, config.HOTKEY_KEY_CODE, "bringing the panel out")
+        machine.sleep(3)
+        if not out("the panel before the update"):
+            raise LabError("bringing the panel out", "the shortcut did not bring it out")
+        before = app.running_pids(machine, "reading uDeck's pids before the menu item is pressed")
+        ui.press_menu_item(machine, MENU_CHECK_AND_INSTALL, "pressing Check and Update uDeck with the panel out")
+        deadline = machine.clock() + INSTALL_SECONDS
+        version = _the_version_once_it_is(machine, offered.keys, deadline)
+        after = _wait_for_the_relaunch(machine, before, deadline)
+        machine.sleep(6)
+        _evidence(machine, check_dir, "after the update with the panel out", lab)
+        expect(version == offered.keys and bool(after - before),
+               f"the update pressed with the panel out is not in: {version} on the disk, {offered.keys} offered")
+        expect(out("the panel after the update"), "the panel was out when uDeck restarted into the update, and is not after it")
+        app.quit_app(machine, "ending uDeck")
+        app.launch(machine)
+        machine.sleep(6)
+        expect(not out("the panel after a start as any other"), "the panel came out at a start nobody asked it at")
+    finally:
+        feed.collect_log(check_dir)
+        feed.stop()
+
+
 @pairs.takes(pairs.INSTALLS_BY_ITSELF)
 def check_notice_shows(machine, check_dir, lab, pair):
     """uDeck's notice about a found version shows as a banner, with macOS's question answered Allow on the way.

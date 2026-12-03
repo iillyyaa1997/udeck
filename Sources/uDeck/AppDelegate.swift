@@ -234,6 +234,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Settings → Plugins → Official catalogue switches it off.
         model.startCatalogueSchedule()
 
+        // Somebody opened the lid, or came back to their session: they are at
+        // the Mac before they touch it (`PanelUse`).
+        for woken in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: woken, object: nil, queue: .main) { [weak model] _ in
+                MainActor.assumeIsolated { model?.wokenAt = Date() }
+            }
+        }
+
         appearanceObserver = NSApp.observe(\.effectiveAppearance) { [weak model] _, _ in
             MainActor.assumeIsolated { model?.refreshTheme() }
         }

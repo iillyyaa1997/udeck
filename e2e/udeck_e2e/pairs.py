@@ -256,7 +256,7 @@ class InstallsByItself(Rule):
 
 @dataclass(frozen=True)
 class FromTheMenu(Rule):
-    """`updates.from-the-menu`: **Check and Update uDeck** in uDeck's menu, which a uDeck has only since 0.9.12."""
+    """`updates.from-the-menu`, `updates.panel-out`: **Check and Update uDeck** in uDeck's menu, which a uDeck has only since 0.9.12."""
 
     def refusal(self, pair: Pair) -> str | None:
         if pair.from_.is_checkout and pair.to.is_checkout:

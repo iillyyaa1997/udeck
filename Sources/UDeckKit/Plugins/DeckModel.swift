@@ -93,7 +93,8 @@ public final class DeckModel {
     public func restartHold(settingsInUse: Bool) -> RestartHold? {
         let idle = personIdle()
         return RestartHold.first(
-            panelOut: PanelUse.inUse(out: panelIsVisible, sinceAnyInput: idle.isFinite && idle >= 0 ? idle : nil),
+            panelOut: PanelUse.inUse(out: panelIsVisible, sinceAnyInput: idle.isFinite && idle >= 0 ? idle : nil,
+                                     sinceWake: wokenAt.map { Date().timeIntervalSince($0) }, reading: FeedReading.shared.isAbove),
             settingsInUse: settingsInUse,
             signIn: signIns.values.contains(where: \.isUnderWay),
             // Between two of **Update all**'s copies nothing runs, and the
@@ -458,6 +459,8 @@ public final class DeckModel {
     /// Whether a window of uDeck's own — a card's window, a mini window — is
     /// seen on the screen now: the shell's to say.
     @ObservationIgnored public var placeOnScreen: (UUID) -> Bool = { _ in false }
+    /// When the Mac, or its screen, last woke up.
+    @ObservationIgnored public var wokenAt: Date?
     /// Seconds since the person last pressed a key or moved the pointer.
     @ObservationIgnored public var personIdle: () -> TimeInterval = {
         CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0) ?? .null)

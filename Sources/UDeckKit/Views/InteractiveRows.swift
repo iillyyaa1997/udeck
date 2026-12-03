@@ -112,6 +112,8 @@ struct FeedRowView: View {
                 window.settle(in: items, following: following)
                 appeared(proxy)
             }
+            .onChange(of: following, initial: true) { _, now in FeedReading.shared.reads(scroll, above: !now) }
+            .onDisappear { FeedReading.shared.reads(scroll, above: false) }
     }
 
     /// The entries in their scroll view, as drawn: kept out of `body`, whose

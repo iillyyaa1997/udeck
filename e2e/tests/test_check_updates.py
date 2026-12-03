@@ -1659,6 +1659,7 @@ def test_every_update_check_says_which_pairs_it_takes():
     rules = {name: pairs.rule_of(getattr(checks, name)) for name in dir(checks) if name.startswith("check_")}
     assert rules == {
         "check_from_the_menu": pairs.FROM_THE_MENU,
+        "check_panel_out": pairs.FROM_THE_MENU,
         "check_sparkle": pairs.THE_WHOLE_UPDATE,
         "check_wrong_key": pairs.THE_WRONG_KEY,
         "check_it_looks_by_itself": pairs.ONLY_THIS_CHECKOUT,
