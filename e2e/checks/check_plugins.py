@@ -8948,19 +8948,28 @@ def check_limits_list(machine, check_dir, lab):
     the chat's first with «этот чат», its 5 hours and week left on a line each with the figure on the right, a line
     between accounts — drawn in the card's own text, never the monospaced caption over the bar he found ugly."""
     _look(machine, check_dir, lab, "limits 0 open", True, {})
-    found = [w for w in ui.walk(machine, "the badges", ui.PANEL) if w.frame]
-    badge = next((w for w in found if w.identifier == "row.status.badge.details"
-                  and "Лимит" in " ".join(filter(None, [w.title, w.description, w.value]))), None)
-    if badge is None:
-        said = [(w.identifier, w.title or w.description or w.value) for w in found if w.identifier.startswith("row.status")]
-        raise CheckFailed(f"no «Лимит» badge among the status badges: {said}")
-    machine.click(*_middle(badge.frame), "the «Лимит» badge")
-    machine.sleep(1.5)
-    machine.screenshot(check_dir, "limits 1 the list")
-    inside = [w for w in ui.walk(machine, "the list", ui.PANEL) if w.frame]
-    words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
+    badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
+                     if w.frame and w.identifier == "row.status.badge.details"), key=lambda w: w.frame[0])
+    if len(badges) < 2:
+        raise CheckFailed(f"{len(badges)} badges with a list among the status badges, not the context's and «Лимит»")
+    # Which is «Лимит»: the one whose list says «этот чат» (their labels may read alike).
+    words = ""
+    for index, badge in enumerate(badges):
+        machine.click(*_middle(badge.frame), f"the status badge {index + 1} of {len(badges)}")
+        machine.sleep(1.5)
+        inside = [w for w in ui.walk(machine, f"the list of badge {index + 1}", ui.PANEL) if w.frame]
+        words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
+        if "этот чат" in words:
+            machine.screenshot(check_dir, "limits 1 the list")
+            break
+        machine.click(*_middle(badge.frame), f"the status badge {index + 1} closed")
+        machine.sleep(1)
+    else:
+        machine.click(*_middle(badges[-1].frame), "the last status badge again, for the picture")
+        machine.sleep(1.5)
+        machine.screenshot(check_dir, "limits 1 no list found")
     print("limits list:", words[:600])
-    expect("этот чат" in words, f"the chat's account has no «этот чат» in the list: {words[:300]}")
+    expect("этот чат" in words, f"no badge's list says «этот чат»: {words[:300]}")
     expect("5 часов" in words and "Неделя" in words, f"the list has no 5 hours and week: {words[:300]}")
 
 
