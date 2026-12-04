@@ -18,6 +18,11 @@ for what that promises.
   account's reset — and one waiting when the plugin starts again goes on
   waiting. A chat waited a day for Monday's reset while the other account had
   room since the night.
+- Agents (installed separately): a chat says «Пауза» no more once it has gone
+  on — written in, or moved to another account. A message written while uDeck
+  compacts a chat in a pause stops the compaction and goes at once; and no chat
+  is compacted while its offer of a new chat waits for you. A chat of 874k
+  tokens compacted for half an hour with a message waiting behind it.
 
 ## [0.9.45] — 2026-12-03
 

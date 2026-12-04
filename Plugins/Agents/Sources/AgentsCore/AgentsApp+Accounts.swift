@@ -78,6 +78,8 @@ extension AgentsApp {
         let until = resets ?? limits[from.name]?.fiveHour?.resetsAt ?? now.addingTimeInterval(3600)
         limits[from.name, default: AccountLimits()].limitedUntil = until
         if autoAccount, let target = accountAfterLimit(from: from, until: until, leavingOut: true, now: now) {
+            // A pause of before is over: it goes on now.
+            endPause(conversation)
             session.account = target
             restartClaude(conversation, saying: "limit-move:\(from.name)|\(target.name)|\(Int(until.timeIntervalSince1970))") {
                 session.sendAgainAfterLimit(stopped)
@@ -156,18 +158,20 @@ extension AgentsApp {
                 let nap = min(max(1, wake.timeIntervalSinceNow + Self.afterReset), Self.lookAgain)
                 try? await Task.sleep(for: .seconds(nap))
                 // The plugin stopping: the pause stays on disk for the next.
-                guard !Task.isCancelled, let self, !shuttingDown, conversations.contains(where: { $0.id == id }) else { return }
+                // Ended meanwhile — written in, gone on elsewhere — nothing of it is left to do.
+                guard !Task.isCancelled, let self, !shuttingDown, pausedUntil[id] != nil,
+                      conversations.contains(where: { $0.id == id }) else { return }
                 switch session.state {
                 case .starting: continue
                 case .idle: break
                 // A message of the person's, or the CLI's own turn: the pause
                 // is over — stopped at the limit again, it waits again.
                 case .working, .ended:
-                    endPause(conversation)
+                    endPause(conversation, cancelling: false)
                     return
                 }
                 if let target = accountAfterLimit(from: from, until: until) {
-                    endPause(conversation)
+                    endPause(conversation, cancelling: false)
                     if target != session.account {
                         session.account = target
                         restartClaude(conversation, saying: "account:" + target.name) { session.sendAgain(stopped) }
@@ -187,11 +191,24 @@ extension AgentsApp {
         }
     }
 
-    /// The pause of `conversation` is over: it went on, or was written in.
-    func endPause(_ conversation: Conversation) {
-        waitingForLimit[conversation.id] = nil
+    /// The pause of `conversation` is over: it went on, or was written in —
+    /// its wait stopped, unless it is the wait itself that ends it.
+    func endPause(_ conversation: Conversation, cancelling: Bool = true) {
+        let wait = waitingForLimit.removeValue(forKey: conversation.id)
+        if cancelling { wait?.cancel() }
         pausedUntil[conversation.id] = nil
         if let key = conversation.first.nameKey { setPaused(key, nil) }
+    }
+
+    /// A chat waiting at a limit that began a turn — the person wrote in it,
+    /// or the CLI began one for a task's notice — waits no more: stopped at
+    /// a limit again, it waits again. 12-04: one went on under another
+    /// account when the person wrote, and still said «Пауза: лимит,
+    /// продолжит сам в Пн 00:00» — the operator: «А почему сейчас?»
+    func endPausesGoneOn() {
+        for conversation in conversations where pausedUntil[conversation.id] != nil {
+            if case .working = conversation.current.state { endPause(conversation) }
+        }
     }
 
     /// A chat that waited at a limit when this plugin stopped waits again —

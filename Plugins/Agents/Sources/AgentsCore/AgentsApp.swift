@@ -1122,6 +1122,7 @@ public final class AgentsApp {
 
     public func render() {
         if Date().timeIntervalSince(historyRead) > 30 { refreshHistory() }
+        endPausesGoneOn()
         keepUnsent()
         keepDrafts()
         keepOpen()

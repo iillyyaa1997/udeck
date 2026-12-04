@@ -409,6 +409,43 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("a chat waiting at a limit that the person writes in, going on elsewhere, is paused no more — nothing of before sent again (12-04: «А почему сейчас?»)")
+    func writtenInWhilePaused() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["pers2", "pers3"] { try Data().write(to: home.appendingPathComponent(".claude-\(name)/fake-limited")) }
+        let (look, after) = (AgentsApp.lookAgain, AgentsApp.afterReset)
+        AgentsApp.lookAgain = 1
+        AgentsApp.afterReset = 0.2
+        defer { AgentsApp.lookAgain = look; AgentsApp.afterReset = after }
+        let usage = home.appendingPathComponent(".claude/fake-usage.json")
+        try Self.week(100, resets: Date().addingTimeInterval(3600)).write(to: usage, atomically: true, encoding: .utf8)
+        let app = app(home)
+        app.limits["main"] = AccountLimits(week: UsageWindow(used: 1.0, resetsAt: Date().addingTimeInterval(3600)))
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.send("Look at the folder")
+        try await until("the pause") { app.pausedUntil[conversation.id] != nil }
+        // The main account has room again, not yet looked at: the person writes.
+        try Self.week(10, resets: Date().addingTimeInterval(7 * 86_400)).write(to: usage, atomically: true, encoding: .utf8)
+        app.limits["main"] = AccountLimits(week: UsageWindow(used: 0.1, resetsAt: nil))
+        conversation.send("Go on")
+        try await until("going on under main") { claude.account.name == "main" && !claude.asks.isEmpty }
+        #expect(app.pausedUntil[conversation.id] == nil, "no pause said once it went on")
+        #expect(app.waitingForLimit[conversation.id] == nil)
+        #expect(PausedStore.load(home: home).entries.isEmpty)
+        claude.answer(claude.asks[0], with: .allow)
+        try await until("the turn's end") { claude.state == .idle }
+        // A wait of before, had it been left, would send its message again now.
+        try await Task.sleep(for: .seconds(3))
+        let before = claude.items.filter { if case .user(_, "Look at the folder") = $0 { true } else { false } }
+        #expect(before.count == 1)
+        #expect(claude.state == .idle && claude.asks.isEmpty)
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a chat waiting at a limit when the plugin stopped waits again when it starts, and goes on by itself where there is room")
     func waitsAgainAfterAStart() async throws {
         let home = try home()
