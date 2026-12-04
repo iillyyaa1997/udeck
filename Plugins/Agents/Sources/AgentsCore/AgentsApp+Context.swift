@@ -85,6 +85,7 @@ extension AgentsApp {
         // person decides — compacted meanwhile, its turn was the compaction's
         // for half an hour (12-04).
         if let offer = conversation.freshOffer, !offer.declined { return }
+        if let stopped = conversation.claude?.pauseCompactStopped, Date().timeIntervalSince(stopped) < 1800 { return }
         guard conversation.active == .claude, let session = conversation.claude,
               let window = session.context?.window, let tokens = session.contextTokens,
               let percent = Self.compactsInThePause(look: settings.context, idle: session.state == .idle,

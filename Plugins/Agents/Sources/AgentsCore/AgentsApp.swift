@@ -721,9 +721,16 @@ public final class AgentsApp {
         if let key = agent.nameKey, let kept = unsent.entries[key], agent.unsentMessages.isEmpty {
             agent.restoreUnsent(kept.texts)
         }
-        // Waiting at a limit when this plugin stopped: waiting again.
+        // Waiting at a limit when this plugin stopped: waiting again, coming
+        // back as it starts. Opened later from the history — it may have gone
+        // on elsewhere meanwhile — what it stopped at is the person's to send.
         if let key = agent.nameKey, let entry = paused.entries[key], case .claude(let session) = agent {
-            waitAgain(conversation, session, entry)
+            if openRestored {
+                if let stopped = entry.stopped { session.restoreUnsent([stopped]) }
+                setPaused(key, nil)
+            } else {
+                waitAgain(conversation, session, entry)
+            }
         }
         return conversation
     }

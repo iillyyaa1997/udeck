@@ -195,6 +195,10 @@ public final class ChatSession: Identifiable {
     /// chat of 874k tokens compacted for half an hour, «1 пробуй» waiting
     /// behind it — the operator: «А еще у меня заела сессия».
     @ObservationIgnored public var compactingInThePause = false
+    /// When the person last stopped it so: none is begun in a pause again for
+    /// a while — each would be a call on the whole context, stopped again by
+    /// the next message (the peer's reading, 12-04).
+    @ObservationIgnored public var pauseCompactStopped: Date?
     /// Told when what identifies the session changes (Claude's id, the title),
     /// for whoever keeps it on disk.
     @ObservationIgnored public var onRecord: (() -> Void)?
@@ -471,6 +475,7 @@ public final class ChatSession: Identifiable {
             // drop it with what is queued — it goes once the stop is done.
             waitingMessages.append(WaitingMessage(id: id, text: text))
             outgoing[id] = (told, images)
+            pauseCompactStopped = Date()
             stop(.now)
             return
         }
@@ -529,14 +534,17 @@ public final class ChatSession: Identifiable {
     /// one hung in a compaction for 45 minutes, ■ pressed many times — the
     /// operator: «■ не работает».
     @ObservationIgnored public var onHung: (() -> Void)?
-    static var stopAnswer: Duration = .seconds(10)
+    static var stopAnswer: Duration = .seconds(30)
     static var stopAgainAfter: TimeInterval = 5
     @ObservationIgnored private var stopAsked: Date?
 
     private func stop(_ reason: Stop) {
         guard let connection, state == .working else { return }
+        // Hung only when nothing at all has come from it since the stop was
+        // asked: a busy Mac answers late, and starting it again would end its
+        // background tasks (the peer's reading, 12-04).
         if stopping != nil {
-            if let asked = stopAsked, Date().timeIntervalSince(asked) >= Self.stopAgainAfter { onHung?() }
+            if let asked = stopAsked, Date().timeIntervalSince(asked) >= Self.stopAgainAfter, lastHeard < asked { onHung?() }
             return
         }
         stopping = reason
@@ -550,7 +558,7 @@ public final class ChatSession: Identifiable {
                 _ = try await connection.request({ ClaudeOutbound.interrupt(id: $0, cancelQueued: true) }, timeout: Self.stopAnswer)
             } catch {
                 // No answer, and the turn goes on: the program hangs.
-                if generation == asked, stopping != nil, state == .working { onHung?() }
+                if generation == asked, stopping != nil, state == .working, let at = stopAsked, lastHeard < at { onHung?() }
             }
         }
     }

@@ -529,7 +529,21 @@ struct AgentsAccountsTests {
         #expect(PausedStore.load(home: home).entries.isEmpty)
         again.answer(again.asks[0], with: .allow)
         try await until("the turn's end") { again.state == .idle }
+        // Paused again and opened from the history after the start: not waiting — its message is unsent.
+        second.setPaused(try #require(restored.first.nameKey),
+                         PausedStore.Entry(account: "pers2", until: Date().addingTimeInterval(3600), stopped: "Look again",
+                                           told: nil, at: Date()))
+        second.openRestored = true
         for agent in restored.agents.values { await agent.close() }
+        let entries = second.paused
+        second.forget(restored.id)
+        second.paused = entries
+        entries.save(home: home)
+        second.restore(keep)
+        let reopened = try #require(second.conversations.first?.claude)
+        #expect(reopened.unsentMessages.map(\.text) == ["Look again"], "its message is the person's to send")
+        #expect(second.pausedUntil.isEmpty && PausedStore.load(home: home).entries.isEmpty, "not waiting")
+        for conversation in second.conversations { for agent in conversation.agents.values { await agent.close() } }
     }
 
     @Test("an account no session runs on is asked for its limits by a short run that sends nothing")

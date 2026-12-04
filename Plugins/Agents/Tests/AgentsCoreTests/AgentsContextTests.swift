@@ -252,6 +252,11 @@ struct AgentsContextTests {
         conversation.freshOffer = FreshOffer(summary: "Всё нужное", why: "", turns: 3)
         app.compactInThePause(conversation)
         #expect(!session.compactedInThePause, "not compacted: the offer waits")
+        // One the person stopped: none again for half an hour.
+        conversation.freshOffer = nil
+        session.pauseCompactStopped = Date().addingTimeInterval(-600)
+        app.compactInThePause(conversation)
+        #expect(!session.compactedInThePause, "not compacted again: the person stopped the last one")
     }
 
     @Test("Settings is told what the context group does, and the settings event changes it at once")
