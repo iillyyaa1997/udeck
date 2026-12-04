@@ -285,7 +285,7 @@ struct BarRowTests {
         #expect(ContractFeatures.release(of: .row("bar")) == .released(SemanticVersion(major: 0, minor: 9, patch: 4)))
     }
 
-    @Test("a meter on one line and a line over a bar: read, kept by the drawing limits, in a badge's list too, next release's")
+    @Test("a meter on one line and a line over a bar: read, kept by the drawing limits, in a badge's list too, 0.9.47's")
     func limitsList() throws {
         let json = #"{"rows":[{"bar":{"id":"s","items":[{"badge":{"text":"Лимит 70%","details":[{"bar":{"id":"a","divider":true,"items":[{"title":{"text":"pers2"}}]}},{"meter":{"value":0.7,"label":"5 часов","caption":"70%","inline":true}}]}}]}},{"meter":{"value":0.5,"inline":true}},{"bar":{"id":"b","items":[],"divider":"yes"}}]}"#
         let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
@@ -300,7 +300,7 @@ struct BarRowTests {
         #expect(card.withinDrawingLimits() == card)
         let again = try JSONDecoder().decode(Card.self, from: JSONEncoder().encode(card))
         #expect(again == card)
-        #expect(ContractFeatures.release(of: .rowField(row: "meter", field: "inline")) == .next)
-        #expect(ContractFeatures.release(of: .rowField(row: "bar", field: "divider")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "meter", field: "inline")) == .released(SemanticVersion(major: 0, minor: 9, patch: 47)))
+        #expect(ContractFeatures.release(of: .rowField(row: "bar", field: "divider")) == .released(SemanticVersion(major: 0, minor: 9, patch: 47)))
     }
 }

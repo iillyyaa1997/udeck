@@ -456,7 +456,7 @@ extension BarItem: Codable {
 public struct BarRow: Codable, Equatable, Sendable {
     public var id: String
     public var items: [BarItem]
-    /// A thin line over it, from what comes before (after 0.9.46): one of
+    /// A thin line over it, from what comes before (0.9.47): one of
     /// several like groups — an account's heading in a list of accounts.
     public var divider: Bool?
 

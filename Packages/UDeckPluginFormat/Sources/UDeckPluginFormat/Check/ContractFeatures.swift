@@ -158,8 +158,9 @@ public enum ContractFeatures {
     /// side and what a group heading's mark means; 0.9.41 changes nothing in
     /// it; 0.9.42 brings a feed entry's pages; 0.9.43 an input's history and a
     /// feed's ends held back; 0.9.44 changes nothing in it; 0.9.45 says whose
-    /// the text in a field is; 0.9.46 changes nothing in it.
-    static let reviewedAt = "0.9.46"
+    /// the text in a field is; 0.9.46 changes nothing in it; 0.9.47 draws a
+    /// meter on one line and a line over a bar.
+    static let reviewedAt = "0.9.47"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -317,7 +318,7 @@ public enum ContractFeatures {
 
         // A meter on one line in the card's own text, and a line over a bar:
         // a list of accounts and their limits (12-04, the operator's «1»).
-        add(.next, [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")])
+        add(.released(SemanticVersion(major: 0, minor: 9, patch: 47)), [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

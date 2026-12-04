@@ -47,7 +47,7 @@ public struct MeterRow: Codable, Equatable, Sendable {
     /// with its label and note. `value` is then the parts together.
     public var parts: [MeterPart]?
     /// The label, the bar and the caption on one line, in the card's own
-    /// text (after 0.9.46): «5 часов ▬▬▬▬ 70%» — a list of like measures, as
+    /// text (0.9.47): «5 часов ▬▬▬▬ 70%» — a list of like measures, as
     /// an account's limits, whose numbers line up on the right.
     public var inline: Bool?
 

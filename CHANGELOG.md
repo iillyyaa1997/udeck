@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.47] — 2026-12-05
 
 - **A list of like measures lines up**: a meter can be drawn on one line, in
   the card's own text — its label, the bar, the figure on the right — and a
