@@ -1674,6 +1674,9 @@ struct DetailedBadge: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityIdentifier("row.\(row).badge.details")
+        // Said by what it shows: two of them in a row read alike, «» and «»
+        // (12-04, the lab could not tell «Лимит» from the context).
+        .accessibilityLabel(badge.text)
         .popover(isPresented: $open, arrowEdge: .bottom) {
             ScrollView {
                 draw(rows)
