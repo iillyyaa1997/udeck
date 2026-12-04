@@ -155,7 +155,8 @@ extension AgentsApp {
                 guard let wake = self?.pausedUntil[id] else { return }
                 let nap = min(max(1, wake.timeIntervalSinceNow + Self.afterReset), Self.lookAgain)
                 try? await Task.sleep(for: .seconds(nap))
-                guard !Task.isCancelled, let self, conversations.contains(where: { $0.id == id }) else { return }
+                // The plugin stopping: the pause stays on disk for the next.
+                guard !Task.isCancelled, let self, !shuttingDown, conversations.contains(where: { $0.id == id }) else { return }
                 switch session.state {
                 case .starting: continue
                 case .idle: break
