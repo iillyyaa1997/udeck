@@ -8910,6 +8910,31 @@ def check_panel_resize(machine, check_dir, lab):
             print("resize log:", line.split("] ", 1)[-1][:200])
 
 
+def check_field_menu_room(machine, check_dir, lab):
+    """The chat's settings by its field, in a panel dragged down near the screen's foot: the menu opens over the field and
+    a row's list — the models — shows its options whole, not an empty strip (the operator, 12-04: «Почему у меня тут пусто?»)."""
+    _look(machine, check_dir, lab, "menu 0 open", True, {})
+    x, y = _middle(_handle_frame(machine, "bottom", "the handles"))
+    machine.drag(x, y, x, y + 300, "the panel 300 points lower, its foot near the screen's")
+    machine.sleep(1.5)
+    found = [w for w in ui.walk(machine, "the field", ui.PANEL) if w.frame]
+    field = next(w.frame for w in found if w.identifier == "row.input.message")
+    pill = next(w for w in found if w.identifier == "row.menu.panel")
+    machine.click(*_middle(pill.frame), "the chat's settings")
+    machine.sleep(1)
+    model = ui.wait_for(machine, "row.menu.model", "the model's row", ui.PANEL, seconds=10)
+    machine.click(*model.middle, "the model's row, its list opened")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "menu 1 the models")
+    options = [w for w in ui.walk(machine, "the models", ui.PANEL)
+               if w.identifier.startswith("row.menu.model.claude:") and not w.identifier.endswith(".button") and w.frame]
+    print("menu field:", field, "options:", [(w.identifier, w.frame) for w in options][:6])
+    expect(options, "the model's list has no options to see")
+    shown = [w for w in options if w.frame[3] >= 10]
+    expect(len(shown) == len(options), f"options squeezed to nothing: {[(w.identifier, w.frame) for w in options]}")
+    expect(all(w.frame[1] + w.frame[3] <= field[1] for w in shown), f"the list is not over the field at {field}: {[w.frame for w in shown]}")
+
+
 def check_panel_tabs(machine, check_dir, lab):
     """Q280 «3»: the tabs stand in the band over the cards, beside the notch; each has a panel size of its own — one dragged, another's is as it was; another tab pressed, the panel takes its size and the tab stays under the pointer; kept when uDeck is started again."""
     _look(machine, check_dir, lab, "tabs 0 open", True, {})
