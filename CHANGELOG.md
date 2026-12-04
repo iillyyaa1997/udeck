@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.46] — 2026-12-04
 
 - **A chat's settings open over its field**: since a chat goes down to the
   panel's bottom (0.9.44) the menu under the field had no room left, and a

@@ -158,8 +158,8 @@ public enum ContractFeatures {
     /// side and what a group heading's mark means; 0.9.41 changes nothing in
     /// it; 0.9.42 brings a feed entry's pages; 0.9.43 an input's history and a
     /// feed's ends held back; 0.9.44 changes nothing in it; 0.9.45 says whose
-    /// the text in a field is.
-    static let reviewedAt = "0.9.45"
+    /// the text in a field is; 0.9.46 changes nothing in it.
+    static let reviewedAt = "0.9.46"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
