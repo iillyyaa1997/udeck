@@ -10,6 +10,9 @@ for what that promises.
 
 ## [Unreleased]
 
+- **A chat's settings open over its field**: since a chat goes down to the
+  panel's bottom (0.9.44) the menu under the field had no room left, and a
+  setting's list — the models — opened as an empty strip.
 - Agents (installed separately): a chat stopped at an account's limit goes on
   as soon as any account it may run under has room again — not at its own
   account's reset — and one waiting when the plugin starts again goes on

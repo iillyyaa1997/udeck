@@ -1273,7 +1273,7 @@ struct InputRowView: View {
                 // By id: a picker pinned before another must not take the
                 // other's state — its popover open (11-28, the lab).
                 ForEach(Array(pickers.enumerated()), id: \.element.id) { index, picker in
-                    MenuPill(menu: picker, row: input.id, theme: theme, send: send, openSettings: openSettings)
+                    MenuPill(menu: picker, row: input.id, theme: theme, send: send, openSettings: openSettings, opensUp: true)
                         .layoutPriority(Double(-index))
                 }
                 Spacer(minLength: 4)
@@ -1759,6 +1759,11 @@ struct MenuPill: View {
     var plain = false
     /// The plugin's own settings, on a group: the link at a panel's foot.
     var openSettings: ((String) -> Void)? = nil
+    /// Its popover opens over it, not under it: a field's pickers, at a card's
+    /// foot — the card goes down to the panel's bottom since 0.9.44, and under
+    /// it the popover had no room left: a row's list opened as an empty strip
+    /// (the operator, 12-04: «Почему у меня тут пусто?»).
+    var opensUp = false
     @State private var open = false
     /// When its popover last closed: a click on the picker while it is open
     /// closes it as the button goes down, and the same click, let go, must
@@ -1794,7 +1799,7 @@ struct MenuPill: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("row.menu.\(menu.id)")
         .onChange(of: open) { _, now in if !now { closedAt = ProcessInfo.processInfo.systemUptime } }
-        .popover(isPresented: $open, arrowEdge: .bottom) {
+        .popover(isPresented: $open, arrowEdge: opensUp ? .top : .bottom) {
             MenuPanel(menu: menu, rows: panel, row: row, theme: theme, send: send) { group in
                 open = false
                 openSettings?(group)
@@ -1824,7 +1829,7 @@ struct MenuPill: View {
         .fixedSize(horizontal: plain, vertical: true)
         .accessibilityIdentifier("row.menu.\(menu.id)")
         .onChange(of: open) { _, now in if !now { closedAt = ProcessInfo.processInfo.systemUptime } }
-        .popover(isPresented: $open, arrowEdge: .bottom) {
+        .popover(isPresented: $open, arrowEdge: opensUp ? .top : .bottom) {
             OptionList(options: menu.options, selected: menu.selected, note: menu.note, prefix: "row.menu.\(menu.id)",
                        theme: theme, press: { send(.press(id: $0)) }, headings: menu.groups,
                        act: { open = false; send(.press(id: $0)) },
