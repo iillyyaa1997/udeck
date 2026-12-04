@@ -109,4 +109,15 @@ struct AccountPickerTests {
                                         windows: [], liveSessions: 0, order: 0)
         #expect(AccountPicker.exclusion(of: out, now: Self.now, allowPaid: true) == .signedOut)
     }
+
+    @Test("for a chat stopped at a limit the pace is left out: an account it spends before its reset still has room for it")
+    func noForecastForAStoppedChat() {
+        let pers = Self.operatorsAccounts[0]
+        #expect(AccountPicker.exclusion(of: pers, now: Self.now, allowPaid: false) == .runsOut(window: "week"))
+        #expect(AccountPicker.exclusion(of: pers, now: Self.now, allowPaid: false, forecasting: false) == nil)
+        #expect(AccountPicker.pick([pers], mode: .auto, now: Self.now) == nil)
+        #expect(AccountPicker.pick([pers], mode: .burnFirst, now: Self.now, forecasting: false)?.account == "pers")
+        #expect(AccountPicker.exclusion(of: Self.operatorsAccounts[1], now: Self.now, allowPaid: false, forecasting: false)
+            == .exhausted(window: "week"), "a spent one stays out")
+    }
 }

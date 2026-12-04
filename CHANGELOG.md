@@ -8,6 +8,14 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- Agents (installed separately): a chat stopped at an account's limit goes on
+  as soon as any account it may run under has room again — not at its own
+  account's reset — and one waiting when the plugin starts again goes on
+  waiting. A chat waited a day for Monday's reset while the other account had
+  room since the night.
+
 ## [0.9.45] — 2026-12-03
 
 - **What you type is not lost**: a message half typed is in its field again, its

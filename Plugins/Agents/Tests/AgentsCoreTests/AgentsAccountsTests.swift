@@ -326,6 +326,133 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    /// What the stand-in says of an account's week, `used` percent of it.
+    static func week(_ used: Int, resets: Date) -> String {
+        let at = ISO8601DateFormatter().string(from: resets)
+        return #"{"five_hour":{"utilization":10,"resets_at":"\#(at)"},"seven_day":{"utilization":\#(used),"resets_at":"\#(at)"}}"#
+    }
+
+    @Test("a window whose reset has passed since it was seen is spent no more")
+    func windowPastItsReset() {
+        let now = Date()
+        let limits = AccountLimits(fiveHour: UsageWindow(used: 0.2, resetsAt: now.addingTimeInterval(600)),
+                                   week: UsageWindow(used: 1.0, resetsAt: now.addingTimeInterval(-60)))
+        #expect(limits.windows(now: now).first { $0.isWeekly }?.used == 0)
+        #expect(limits.windows(now: now.addingTimeInterval(-120)).first { $0.isWeekly }?.used == 1.0)
+        #expect(limits.windows(now: now).first { !$0.isWeekly }?.used == 0.2)
+    }
+
+    @Test("a chat stopped at a limit wakes when an account it may go on under has room again — the soonest, not its own's reset (12-04)")
+    func wakesAtTheSoonestRoom() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = app(home)
+        let now = Date()
+        let main = app.accounts[0], pers2 = app.accounts[1]
+        // As on 12-03: the account it ran on spent until Monday, the other
+        // one's week until the night; pers3 spent for a day; solo shares nothing.
+        let monday = now.addingTimeInterval(3 * 86_400), night = now.addingTimeInterval(7 * 3600)
+        app.limits["pers2"] = AccountLimits(limitedUntil: monday)
+        app.limits["main"] = AccountLimits(fiveHour: UsageWindow(used: 0.3, resetsAt: now.addingTimeInterval(3600)),
+                                           week: UsageWindow(used: 1.0, resetsAt: night))
+        app.limits["pers3"] = AccountLimits(fiveHour: UsageWindow(used: 1.0, resetsAt: now.addingTimeInterval(4 * 3600)),
+                                            week: UsageWindow(used: 1.0, resetsAt: now.addingTimeInterval(86_400)))
+        app.limits["solo"] = AccountLimits(week: UsageWindow(used: 0.1, resetsAt: nil))
+        #expect(app.wakeAfterLimit(from: pers2, until: monday, now: now) == night)
+        #expect(app.accountAfterLimit(from: pers2, until: monday, now: now) == nil)
+        #expect(app.accountAfterLimit(from: pers2, until: monday, now: night.addingTimeInterval(1)) == main,
+                "its week reset since it was seen: room again")
+        // An account with nothing known spent: it may go on now.
+        app.limits["pers3"] = nil
+        #expect(app.wakeAfterLimit(from: pers2, until: monday, now: now) == now)
+        // An account chosen by hand: its own reset.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
+        await app.handle(#"{"event":"choose","row":"message","menu":"account","option":"pers2"}"#)
+        #expect(!app.autoAccount)
+        #expect(app.wakeAfterLimit(from: pers2, until: monday, now: now) == monday)
+        #expect(app.accountAfterLimit(from: pers2, until: monday, now: monday) == pers2)
+    }
+
+    @Test("stopped where no account has room, a chat goes on by itself as soon as one has — not at its own account's reset (12-04)")
+    func goesOnWhenOneHasRoom() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["pers2", "pers3"] { try Data().write(to: home.appendingPathComponent(".claude-\(name)/fake-limited")) }
+        let (look, after) = (AgentsApp.lookAgain, AgentsApp.afterReset)
+        AgentsApp.lookAgain = 1
+        AgentsApp.afterReset = 0.2
+        defer { AgentsApp.lookAgain = look; AgentsApp.afterReset = after }
+        // The main account's week spent, for a few seconds more — as it says
+        // to whoever asks, and as the plugin knows.
+        let frees = Date().addingTimeInterval(6)
+        try Self.week(100, resets: frees).write(to: home.appendingPathComponent(".claude/fake-usage.json"), atomically: true, encoding: .utf8)
+        let app = app(home)
+        app.limits["main"] = AccountLimits(week: UsageWindow(used: 1.0, resetsAt: frees))
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.send("Look at the folder")
+        // pers2 refuses, then pers3 it went on under: nothing has room.
+        try await until("the pause") { app.pausedUntil[conversation.id] != nil }
+        let wake = try #require(app.pausedUntil[conversation.id])
+        #expect(wake <= frees.addingTimeInterval(1), "when main has room, not in the hour the mirrors reset")
+        let key = try #require(conversation.first.nameKey)
+        #expect(PausedStore.load(home: home).entries[key]?.stopped == "Look at the folder")
+        try await until("going on under main") { claude.account.name == "main" && !claude.asks.isEmpty }
+        #expect(app.pausedUntil[conversation.id] == nil)
+        #expect(PausedStore.load(home: home).entries.isEmpty)
+        let users = claude.items.filter { if case .user(_, "Look at the folder") = $0 { true } else { false } }
+        #expect(users.count == 1)
+        claude.answer(claude.asks[0], with: .allow)
+        try await until("the turn's end") { claude.state == .idle }
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
+    @Test("a chat waiting at a limit when the plugin stopped waits again when it starts, and goes on by itself where there is room")
+    func waitsAgainAfterAStart() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["pers2", "pers3"] { try Data().write(to: home.appendingPathComponent(".claude-\(name)/fake-limited")) }
+        let (look, after) = (AgentsApp.lookAgain, AgentsApp.afterReset)
+        AgentsApp.lookAgain = 1
+        AgentsApp.afterReset = 0.2
+        defer { AgentsApp.lookAgain = look; AgentsApp.afterReset = after }
+        let usage = home.appendingPathComponent(".claude/fake-usage.json")
+        try Self.week(100, resets: Date().addingTimeInterval(3600)).write(to: usage, atomically: true, encoding: .utf8)
+        let first = app(home)
+        first.limits["main"] = AccountLimits(week: UsageWindow(used: 1.0, resetsAt: Date().addingTimeInterval(3600)))
+        await first.newConversation(in: home, provider: .claude)
+        let conversation = try #require(first.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.send("Look at the folder")
+        try await until("the pause") { first.pausedUntil[conversation.id] != nil }
+        let sessionID = try #require(claude.sessionID)
+        let keep = Kept.of(conversation)
+        for agent in conversation.agents.values { await agent.close() }
+        // Its transcript, where the plugin started again looks for it.
+        let folder = home.appendingPathComponent(".claude/projects/-tmp")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try (#"{"type":"user","sessionId":"\#(sessionID)","cwd":"\#(home.path)","message":{"role":"user","content":"Look at the folder"},"timestamp":"2026-12-04T10:00:00Z"}"#
+            + "\n").write(to: folder.appendingPathComponent("\(sessionID).jsonl"), atomically: true, encoding: .utf8)
+        // Started again: the main account's week has reset meanwhile.
+        try Self.week(10, resets: Date().addingTimeInterval(7 * 86_400)).write(to: usage, atomically: true, encoding: .utf8)
+        let second = app(home)
+        second.limits["main"] = AccountLimits(week: UsageWindow(used: 0.1, resetsAt: nil))
+        second.limits["pers2"] = AccountLimits(limitedUntil: Date().addingTimeInterval(3600))
+        second.restore(keep)
+        let restored = try #require(second.conversations.first)
+        let again = try #require(restored.claude)
+        #expect(second.pausedUntil[restored.id] != nil, "waiting again")
+        try await until("going on under main") { again.account.name == "main" && !again.asks.isEmpty }
+        #expect(second.pausedUntil[restored.id] == nil)
+        #expect(PausedStore.load(home: home).entries.isEmpty)
+        again.answer(again.asks[0], with: .allow)
+        try await until("the turn's end") { again.state == .idle }
+        for agent in restored.agents.values { await agent.close() }
+    }
+
     @Test("an account no session runs on is asked for its limits by a short run that sends nothing")
     func probe() async throws {
         let home = try home()

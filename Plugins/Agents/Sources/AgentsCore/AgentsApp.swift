@@ -133,6 +133,8 @@ public final class AgentsApp {
     var names: ChatNames
     /// Messages a Stop left unsent, kept on disk by session.
     var unsent: UnsentStore
+    /// The chats waiting at a limit, kept for a start of this plugin.
+    var paused: PausedStore
     /// What of the session's panel stands beside it under the field (11-28).
     var pins: PanelPins
     /// What it decided as it started and stopped (`AgentsLog`).
@@ -190,6 +192,7 @@ public final class AgentsApp {
         account = accounts[0]
         names = ChatNames.load(home: home)
         unsent = UnsentStore.load(home: home)
+        paused = PausedStore.load(home: home)
         pins = PanelPins.load(home: home)
         recentCommands = RecentCommands.load(home: home)
         knownModels[.claude] = Self.claudeAliases
@@ -382,6 +385,7 @@ public final class AgentsApp {
     /// Takes the conversation off the list: a place that showed it shows
     /// another one not shown elsewhere, or none.
     func forget(_ id: UUID) {
+        if let key = conversations.first(where: { $0.id == id })?.first.nameKey { setPaused(key, nil) }
         conversations.removeAll { $0.id == id }
         heldBack[id] = nil
         groupTallies[id] = nil
@@ -712,6 +716,10 @@ public final class AgentsApp {
         // Left unsent when it was open before: back, to be sent or edited.
         if let key = agent.nameKey, let kept = unsent.entries[key], agent.unsentMessages.isEmpty {
             agent.restoreUnsent(kept.texts)
+        }
+        // Waiting at a limit when this plugin stopped: waiting again.
+        if let key = agent.nameKey, let entry = paused.entries[key], case .claude(let session) = agent {
+            waitAgain(conversation, session, entry)
         }
         return conversation
     }

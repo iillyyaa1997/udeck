@@ -82,14 +82,19 @@ public struct AccountLimits: Sendable, Equatable {
     }
 
     /// The windows as the picker weighs them, a limit refused at as a window
-    /// spent until it resets.
+    /// spent until it resets. One whose reset has passed since it was seen is
+    /// spent no more: it was taken for spent until the account was asked
+    /// again, a quarter of an hour, or until a session's turn said so.
     func windows(now: Date) -> [AccountPicker.Window] {
+        func used(_ window: UsageWindow) -> Double {
+            (window.resetsAt.map { $0 <= now } ?? false) ? 0 : window.used
+        }
         var windows: [AccountPicker.Window] = []
         if let fiveHour {
-            windows.append(.init(name: "5h", used: fiveHour.used, resetsAt: fiveHour.resetsAt, usePerHour: nil, isWeekly: false))
+            windows.append(.init(name: "5h", used: used(fiveHour), resetsAt: fiveHour.resetsAt, usePerHour: nil, isWeekly: false))
         }
         if let week {
-            windows.append(.init(name: "week", used: week.used, resetsAt: week.resetsAt, usePerHour: nil, isWeekly: true))
+            windows.append(.init(name: "week", used: used(week), resetsAt: week.resetsAt, usePerHour: nil, isWeekly: true))
         }
         if isLimited(at: now) {
             windows.append(.init(name: "limit", used: 1, resetsAt: limitedUntil, usePerHour: nil, isWeekly: false))

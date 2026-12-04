@@ -28,13 +28,13 @@ extension AgentsApp {
     /// and, for a session going on elsewhere, any account its sessions are
     /// not shared with.
     func autoPick(excluding excluded: Set<String> = [], sharingWith source: ChatAccount? = nil,
-                  now: Date = Date()) -> (account: ChatAccount, pick: AccountPicker.Pick)? {
+                  now: Date = Date(), forecasting: Bool = true) -> (account: ChatAccount, pick: AccountPicker.Pick)? {
         let candidates = pickerAccounts(now: now).filter { candidate in
             guard !excluded.contains(candidate.name) else { return false }
             guard let source, let account = accounts.first(where: { $0.name == candidate.name }) else { return true }
             return sharesSessions(source, account)
         }
-        guard let pick = AccountPicker.pick(candidates, mode: accountMode.picker, now: now),
+        guard let pick = AccountPicker.pick(candidates, mode: accountMode.picker, now: now, forecasting: forecasting),
               let account = accounts.first(where: { $0.name == pick.account }) else { return nil }
         return (account, pick)
     }
@@ -64,9 +64,9 @@ extension AgentsApp {
     /// A turn of `session` stopped at its account's limit. With «Авто» on it
     /// goes on under the account with the most left whose sessions it shares,
     /// sending again the message it stopped at and those that waited behind
-    /// it; with none — or with an account chosen by hand — it waits, goes on
-    /// with the one it stopped at when a limit resets, and the ones behind it
-    /// are the person's to send (unsent).
+    /// it; with none — or with an account chosen by hand — it waits
+    /// (`waitForAnAccount`), and the ones behind it are the person's to send
+    /// (unsent).
     func reachedTheLimit(_ conversation: Conversation, _ session: ChatSession, resets: Date?) {
         let now = Date()
         let from = session.account
@@ -77,7 +77,7 @@ extension AgentsApp {
         let stopped = session.turnByCLI ? nil : session.lastSent
         let until = resets ?? limits[from.name]?.fiveHour?.resetsAt ?? now.addingTimeInterval(3600)
         limits[from.name, default: AccountLimits()].limitedUntil = until
-        if autoAccount, let target = autoPick(excluding: [from.name], sharingWith: from, now: now)?.account {
+        if autoAccount, let target = accountAfterLimit(from: from, until: until, leavingOut: true, now: now) {
             session.account = target
             restartClaude(conversation, saying: "limit-move:\(from.name)|\(target.name)|\(Int(until.timeIntervalSince1970))") {
                 session.sendAgainAfterLimit(stopped)
@@ -85,12 +85,9 @@ extension AgentsApp {
             refreshOtherLimits()
             return
         }
-        // Nothing to go to now: on again at the first reset that frees one.
+        // Nothing to go to now: on again as soon as an account has room.
         session.keepHeldAsUnsent()
-        let candidates = autoAccount ? accounts.filter { sharesSessions(from, $0) } : [from]
-        let wake = candidates.compactMap { candidate -> Date? in
-            candidate == from ? until : limits[candidate.name]?.limitedUntil
-        }.filter { $0 > now }.min() ?? until
+        let wake = wakeAfterLimit(from: from, until: until, now: now)
         session.note((autoAccount ? "limit-wait:" : "limit-stop:") + "\(from.name)|\(Int(wake.timeIntervalSince1970))")
         // Paused, said with uDeck's own sound for it (Q264 «1»), where the
         // chat is shown: a turn stopped at a limit is no «Готово» —
@@ -100,24 +97,120 @@ extension AgentsApp {
                body: t("Ждёт сброса лимита до ", "Waits for the limit to reset at ") + AgentsCard.time(wake, self, now: now)
                    + t(" — тогда продолжит сам", " — it goes on then"),
                sound: "pause")
-        waitingForLimit[conversation.id]?.cancel()
-        pausedUntil[conversation.id] = wake
-        waitingForLimit[conversation.id] = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(30, wake.timeIntervalSince(Date()) + 30)))
-            guard !Task.isCancelled, let self else { return }
-            waitingForLimit[conversation.id] = nil
-            pausedUntil[conversation.id] = nil
-            guard conversations.contains(where: { $0.id == conversation.id }), session.state == .idle else { return }
-            let target = autoAccount ? (autoPick(sharingWith: session.account)?.account ?? session.account) : session.account
-            if target != session.account {
-                session.account = target
-                restartClaude(conversation, saying: "account:" + target.name) { session.sendAgain(stopped) }
-            } else {
-                limits[target.name]?.limitedUntil = nil
-                session.sendAgain(stopped)
+        waitForAnAccount(conversation, session, stopped: stopped, from: from, until: until)
+    }
+
+    /// The account a chat stopped at `from`'s limit goes on under now, if
+    /// any: with «Авто» one its sessions are shared with that has room, even
+    /// one the pace spends before its reset — a chat standing still spends
+    /// nothing; by hand, its own once its limit reset. `leavingOut` `from`,
+    /// the moment it stopped there.
+    func accountAfterLimit(from: ChatAccount, until: Date, leavingOut: Bool = false, now: Date = Date()) -> ChatAccount? {
+        guard autoAccount else { return now >= until ? from : nil }
+        return autoPick(excluding: leavingOut ? [from.name] : [], sharingWith: from, now: now, forecasting: false)?.account
+    }
+
+    /// When a chat stopped at `from`'s limit may go on: when that one resets,
+    /// or with «Авто» sooner — when another account its sessions are shared
+    /// with has room again, the last reset of what that one has spent. 12-04:
+    /// one stopped at 21:17 said Monday 00:00, its own account's reset, and
+    /// waited the whole day; the other account had room again in the night.
+    func wakeAfterLimit(from: ChatAccount, until: Date, now: Date) -> Date {
+        var wake = until
+        if autoAccount {
+            for account in accounts where account != from && sharesSessions(from, account) {
+                let spent = (limits[account.name]?.windows(now: now) ?? []).filter { $0.used >= 0.999 }
+                if spent.isEmpty {
+                    wake = now
+                } else if spent.allSatisfy({ $0.resetsAt != nil }), let resets = spent.compactMap(\.resetsAt).max() {
+                    wake = min(wake, resets)
+                }
             }
-            render()
         }
+        return max(wake, now)
+    }
+
+    /// How often a chat waiting at a limit looks again whether an account can
+    /// take it: what is known of the accounts' limits changes as they are
+    /// asked and other chats' turns say it. And how long after a reset it
+    /// waits for the reset to be one.
+    static var lookAgain: TimeInterval = 300
+    static var afterReset: TimeInterval = 30
+
+    /// `session`, stopped at `from`'s limit, waits until an account can take
+    /// it — `accountAfterLimit`, looked at again at `wakeAfterLimit` and every
+    /// `lookAgain` — and goes on there with the message it `stopped` at. Kept
+    /// on disk (`PausedStore`): this plugin started again, it waits again.
+    func waitForAnAccount(_ conversation: Conversation, _ session: ChatSession, stopped: ChatSession.Sent?,
+                          from: ChatAccount, until: Date) {
+        let id = conversation.id
+        waitingForLimit[id]?.cancel()
+        pausedUntil[id] = wakeAfterLimit(from: from, until: until, now: Date())
+        if let key = conversation.first.nameKey {
+            setPaused(key, PausedStore.Entry(account: from.name, until: until, stopped: stopped?.text,
+                                             told: stopped?.payload, at: Date()))
+        }
+        waitingForLimit[id] = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let wake = self?.pausedUntil[id] else { return }
+                let nap = min(max(1, wake.timeIntervalSinceNow + Self.afterReset), Self.lookAgain)
+                try? await Task.sleep(for: .seconds(nap))
+                guard !Task.isCancelled, let self, conversations.contains(where: { $0.id == id }) else { return }
+                switch session.state {
+                case .starting: continue
+                case .idle: break
+                // A message of the person's, or the CLI's own turn: the pause
+                // is over — stopped at the limit again, it waits again.
+                case .working, .ended:
+                    endPause(conversation)
+                    return
+                }
+                if let target = accountAfterLimit(from: from, until: until) {
+                    endPause(conversation)
+                    if target != session.account {
+                        session.account = target
+                        restartClaude(conversation, saying: "account:" + target.name) { session.sendAgain(stopped) }
+                    } else {
+                        limits[target.name]?.limitedUntil = nil
+                        session.sendAgain(stopped)
+                    }
+                    render()
+                    return
+                }
+                let next = wakeAfterLimit(from: from, until: until, now: Date())
+                if next != wake {
+                    pausedUntil[id] = next
+                    render()
+                }
+            }
+        }
+    }
+
+    /// The pause of `conversation` is over: it went on, or was written in.
+    func endPause(_ conversation: Conversation) {
+        waitingForLimit[conversation.id] = nil
+        pausedUntil[conversation.id] = nil
+        if let key = conversation.first.nameKey { setPaused(key, nil) }
+    }
+
+    /// A chat that waited at a limit when this plugin stopped waits again —
+    /// its own account taken for spent until it resets, as it was.
+    func waitAgain(_ conversation: Conversation, _ session: ChatSession, _ entry: PausedStore.Entry) {
+        let from = accounts.first { $0.name == entry.account } ?? session.account
+        if entry.until > Date(), (limits[from.name]?.limitedUntil ?? .distantPast) < entry.until {
+            limits[from.name, default: AccountLimits()].limitedUntil = entry.until
+        }
+        let stopped = entry.stopped.map { (text: $0, payload: entry.told, images: [(mediaType: String, base64: String)]()) }
+        log.say("waits at the limit again: \(conversation.title), \(from.name) until \(entry.until)")
+        waitForAnAccount(conversation, session, stopped: stopped, from: from, until: entry.until)
+    }
+
+    func setPaused(_ key: String, _ entry: PausedStore.Entry?) {
+        var store = paused
+        store.set(key, entry)
+        guard store != paused else { return }
+        paused = store
+        store.save(home: home)
     }
 
     // MARK: - Probes

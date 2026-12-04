@@ -99,13 +99,16 @@ public enum AccountPicker {
         case runsOut(window: String)
     }
 
-    public static func exclusion(of account: Account, now: Date, allowPaid: Bool) -> Exclusion? {
+    /// - Parameter forecasting: whether an account the current pace spends
+    ///   before its reset is left out — not for a chat stopped at a limit,
+    ///   which spends nothing standing still.
+    public static func exclusion(of account: Account, now: Date, allowPaid: Bool, forecasting: Bool = true) -> Exclusion? {
         if !account.signedIn { return .signedOut }
         if account.kind == .apiKey && !allowPaid { return .paidNotAllowed }
         for window in account.windows {
             let left = 1 - window.used
             if left <= 0.001 { return .exhausted(window: window.name) }
-            if let forecast = forecast(window, now: now), forecast > left { return .runsOut(window: window.name) }
+            if forecasting, let forecast = forecast(window, now: now), forecast > left { return .runsOut(window: window.name) }
         }
         return nil
     }
@@ -124,8 +127,9 @@ public enum AccountPicker {
         account.windows.first(where: \.isWeekly)
     }
 
-    public static func pick(_ accounts: [Account], mode: Mode, now: Date, allowPaid: Bool = false) -> Pick? {
-        let eligible = accounts.filter { exclusion(of: $0, now: now, allowPaid: allowPaid) == nil }
+    public static func pick(_ accounts: [Account], mode: Mode, now: Date, allowPaid: Bool = false,
+                            forecasting: Bool = true) -> Pick? {
+        let eligible = accounts.filter { exclusion(of: $0, now: now, allowPaid: allowPaid, forecasting: forecasting) == nil }
         guard !eligible.isEmpty else { return nil }
         let estimated = eligible.contains { account in account.windows.contains { $0.usePerHour == nil } }
 
@@ -154,7 +158,7 @@ public enum AccountPicker {
                 return Pick(account: account.name, reason: .burnsSoonest(left: 1 - week.used, resetsAt: resets),
                             estimated: estimated)
             }
-            return pick(accounts, mode: .auto, now: now, allowPaid: allowPaid)
+            return pick(accounts, mode: .auto, now: now, allowPaid: allowPaid, forecasting: forecasting)
         case .spareMain:
             let others = eligible.filter { !$0.isMain }
             if let best = others.sorted(by: autoOrder).first {
