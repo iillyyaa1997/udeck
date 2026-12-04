@@ -132,6 +132,13 @@
       "help": "Written while the chat waits for a command or an agent that has run 15 seconds or more, a message sends that command to the background, as Ctrl+B in the terminal: it goes on and its result comes when it ends, nothing is stopped, and the message is read at once"
     },
     {
+      "key": "limits_badge",
+      "type": "bool",
+      "label": "Show how much of the limits is left",
+      "default": true,
+      "help": "«Limit 92%» beside the context in each chat: what is left of its account, the lesser of the 5 hours and the week. A click shows every account, when its limits reset and how long the week lasts at the pace of the last hour"
+    },
+    {
       "key": "editor",
       "type": "enum",
       "default": "system",

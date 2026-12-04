@@ -488,6 +488,54 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("what is left of the chat's account beside its context: the lesser window, toned; a click lists every account, the chat's first (12-04)")
+    func limitsLeft() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = app(home)
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        let now = Date()
+        let mine = claude.account.name
+        app.limits = [:]
+        #expect(AgentsCard.limitsBadge(claude, app, now: now) == nil, "nothing until a limit is known")
+        app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.3, resetsAt: now.addingTimeInterval(7200)),
+                                         week: UsageWindow(used: 0.08, resetsAt: now.addingTimeInterval(3 * 86_400)))
+        var badge = try #require(AgentsCard.limitsBadge(claude, app, now: now))
+        #expect(badge["text"]?.string == "Лимит 70%", "the 5 hours, the fuller window")
+        #expect(badge["tone"]?.string == "info")
+        #expect(badge["fill"]?.number == 0.7)
+        let details = try #require(badge["details"]?.array)
+        #expect(details.first?["text"]?.string?.hasSuffix(" · этот чат") == true, "the chat's account first")
+        let meters = details.compactMap { $0["meter"] }
+        #expect(meters.first?["label"]?.string == "5 часов")
+        #expect(meters.first?["caption"]?.string?.hasPrefix("осталось 70% · сброс") == true)
+        #expect(meters.dropFirst().first?["caption"]?.string?.hasPrefix("осталось 92%") == true)
+        // Little left: yellow, then red; a window past its reset counts as whole again.
+        app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.99, resetsAt: now.addingTimeInterval(-60)),
+                                         week: UsageWindow(used: 0.7, resetsAt: now.addingTimeInterval(86_400)))
+        badge = try #require(AgentsCard.limitsBadge(claude, app, now: now))
+        #expect(badge["text"]?.string == "Лимит 30%" && badge["tone"]?.string == "warn")
+        app.limits[mine]?.week = UsageWindow(used: 0.9, resetsAt: now.addingTimeInterval(86_400))
+        #expect(AgentsCard.limitsBadge(claude, app, now: now)?["tone"]?.string == "crit")
+        // At its limit: until when.
+        app.limits[mine]?.limitedUntil = now.addingTimeInterval(3600)
+        #expect(AgentsCard.limitsBadge(claude, app, now: now)?["text"]?.string?.hasPrefix("Лимит до ") == true)
+        // The account menu says what is left too.
+        app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.3, resetsAt: nil), week: UsageWindow(used: 0.08, resetsAt: nil))
+        #expect(AgentsCard.limitsText(claude.account, app, now: now) == "Осталось: 5 ч 70% · неделя 92%")
+        // Switched off: none.
+        setenv("UDECK_SETTING_LIMITS_BADGE", "false", 1)
+        defer { unsetenv("UDECK_SETTING_LIMITS_BADGE") }
+        let off = AgentsApp(home: home) { _ in }
+        off.limits[mine] = app.limits[mine]
+        #expect(AgentsCard.limitsBadge(claude, off, now: now) == nil)
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a chat waiting at a limit when the plugin stopped waits again when it starts, and goes on by itself where there is room")
     func waitsAgainAfterAStart() async throws {
         let home = try home()
@@ -572,7 +620,8 @@ struct AgentsAccountsTests {
         let options = try #require(menu["options"]?.array)
         #expect(options.compactMap { $0["id"]?.string } == ["auto", "main", "pers2", "pers3", "solo"])
         #expect(options[0]["note"]?.string?.hasPrefix("Сейчас ") == true)
-        #expect(options[2]["note"]?.string == "5 ч 64% · неделя 12%")
+        // What is left, as the badge says it (12-04): 64% and 12% used.
+        #expect(options[2]["note"]?.string == "Осталось: 5 ч 36% · неделя 88%")
         for agent in conversation.agents.values { await agent.close() }
     }
 }

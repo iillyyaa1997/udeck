@@ -406,6 +406,8 @@ enum AgentsCard {
         if let facts = ContextCard.facts(session, app), let badge = ContextCard.badge(facts, app.settings.context, app) {
             items.append(["badge": badge])
         }
+        // What is left of the chat's account's limits (12-04, the operator's «1»).
+        if case .claude(let chat) = session.current, let limits = limitsBadge(chat, app) { items.append(["badge": limits]) }
         if let cup = app.keepAwakeBadge() { items.append(["badge": cup]) }
         // A server down: said, and a click opens `/mcp`'s list (11-28).
         if case .claude(let chat) = session.current, let alert = mcpAlert(chat, app) { items.append(alert) }
@@ -418,6 +420,79 @@ enum AgentsCard {
             items.append(["badge": ["text": .string(session.folder.lastPathComponent), "icon": "folder"]])
         }
         return ["bar": ["id": "status", "items": .array(items)]]
+    }
+
+    /// What is left of the chat's account (12-04, the operator: «мне не
+    /// нравится что я не вижу сколько у меня лимитов осталось», and «1» on
+    /// the page of places): «Лимит 92%» beside the context — the lesser of
+    /// the 5 hours and the week left — blue, yellow under 40%, red under 15%;
+    /// a click shows every account's two windows left, when each resets, and
+    /// how fast this account's week goes. Nothing until a limit is known.
+    static func limitsBadge(_ chat: ChatSession, _ app: AgentsApp, now: Date = Date()) -> JSONValue? {
+        guard app.settings.bool("limits_badge", true), let limits = app.limits[chat.account.name],
+              let left = leftOf(limits, now: now) else { return nil }
+        let text: String
+        if limits.isLimited(at: now), let until = limits.limitedUntil {
+            text = app.t("Лимит до ", "Limit until ") + time(until, app, now: now)
+        } else {
+            text = app.t("Лимит ", "Limit ") + percent(left)
+        }
+        return ["text": .string(text), "tone": .string(left < 0.15 ? "crit" : left < 0.4 ? "warn" : "info"),
+                "fill": .number(left), "shorter": [.string(percent(left))],
+                "details": .array(limitsDetails(chat, app, now: now))]
+    }
+
+    /// What is left of an account, the fuller window counting; 0 at its limit,
+    /// nil while nothing of it is known.
+    static func leftOf(_ limits: AccountLimits, now: Date) -> Double? {
+        let windows = limits.windows(now: now).filter { $0.name != "limit" }
+        guard !windows.isEmpty || limits.isLimited(at: now) else { return nil }
+        if limits.isLimited(at: now) { return 0 }
+        return max(0, 1 - (windows.map(\.used).max() ?? 0))
+    }
+
+    /// The badge's list: each account, the chat's first, its 5 hours and week
+    /// left with their resets, and for the chat's how long its week lasts at
+    /// the pace of the last hour.
+    static func limitsDetails(_ chat: ChatSession, _ app: AgentsApp, now: Date) -> [JSONValue] {
+        var rows: [JSONValue] = []
+        let accounts = app.accounts.filter { $0.name == chat.account.name } + app.accounts.filter { $0.name != chat.account.name }
+        for account in accounts {
+            let mine = account.name == chat.account.name
+            rows.append(["text": .string(accountName(account, app) + (mine ? app.t(" · этот чат", " · this chat") : ""))])
+            guard let limits = app.limits[account.name], leftOf(limits, now: now) != nil else {
+                rows.append(["text": .string(app.t("Пока не известно", "Not known yet"))])
+                continue
+            }
+            for window in limits.windows(now: now) where window.name != "limit" {
+                let left = max(0, 1 - window.used)
+                var caption = app.t("осталось ", "left ") + percent(left)
+                if let resets = window.resetsAt, resets > now { caption += app.t(" · сброс ", " · resets ") + when(resets, app, now: now) }
+                rows.append(["meter": ["value": .number(left), "label": .string(window.isWeekly ? app.t("Неделя", "Week") : app.t("5 часов", "5 hours")),
+                                       "caption": .string(caption), "state": .string(left < 0.15 ? "crit" : left < 0.4 ? "warn" : "ok")]])
+            }
+            if limits.isLimited(at: now), let until = limits.limitedUntil {
+                rows.append(["text": .string(app.t("Упёрлась в лимит до ", "At its limit until ") + time(until, app, now: now))])
+            } else if mine, let rate = limits.weekPerHour(now: now), rate > 0.001, let week = limits.week {
+                let hours = (1 - week.used) / rate
+                var said = app.t("Тратится \(paceShare(rate, app))% недели в час", "\(paceShare(rate, app))% of the week an hour")
+                if let resets = week.resetsAt, now.addingTimeInterval(hours * 3600) >= resets {
+                    said += app.t(" — хватит до сброса", " — lasts until it resets")
+                } else {
+                    said += app.t(" — хватит на ", " — lasts ") + ContextCard.until(now.addingTimeInterval(hours * 3600), app)
+                }
+                rows.append(["text": .string(said)])
+            }
+        }
+        return rows
+    }
+
+    /// A share of the week an hour, as a person reads it: «0.4», «3».
+    static func paceShare(_ rate: Double, _ app: AgentsApp) -> String {
+        let percent = rate * 100
+        guard percent < 1 else { return "\(Int(percent.rounded()))" }
+        let tenth = String(format: "%.1f", percent)
+        return app.t(tenth.replacingOccurrences(of: ".", with: ","), tenth)
     }
 
     /// Codex's own limits for the account it runs on, as the Claude accounts'
@@ -674,18 +749,21 @@ enum AgentsCard {
         return app.t("Сейчас ", "Now ") + name + ": " + why + (pick.estimated && app.limits.isEmpty ? app.t(" (оценка)", " (a guess)") : "")
     }
 
-    /// An account's limits in a line: «5 ч 92% · неделя 71% · сброс в 18:40».
+    /// What is left of an account in a line: «Осталось: 5 ч 8% · неделя 29% ·
+    /// сброс в 18:40» — left, as the badge says it (12-04), not used.
     static func limitsText(_ account: ChatAccount, _ app: AgentsApp, now: Date) -> String {
         guard let limits = app.limits[account.name] else { return app.t("Лимиты ещё не известны", "Limits not known yet") }
         var parts: [String] = []
-        if let five = limits.fiveHour { parts.append(app.t("5 ч ", "5 h ") + percent(five.used)) }
-        if let week = limits.week { parts.append(app.t("неделя ", "week ") + percent(week.used)) }
+        let windows = limits.windows(now: now)
+        if let five = windows.first(where: { $0.name == "5h" }) { parts.append(app.t("5 ч ", "5 h ") + percent(1 - five.used)) }
+        if let week = windows.first(where: { $0.name == "week" }) { parts.append(app.t("неделя ", "week ") + percent(1 - week.used)) }
         if limits.isLimited(at: now), let until = limits.limitedUntil {
             parts.append(app.t("лимит до ", "limit until ") + time(until, app, now: now))
         } else if let five = limits.fiveHour, five.used >= 0.8, let resets = five.resetsAt {
             parts.append(app.t("сброс ", "resets ") + when(resets, app, now: now))
         }
-        return parts.isEmpty ? app.t("Лимиты ещё не известны", "Limits not known yet") : parts.joined(separator: " · ").capitalFirst
+        return parts.isEmpty ? app.t("Лимиты ещё не известны", "Limits not known yet")
+            : app.t("Осталось: ", "Left: ") + parts.joined(separator: " · ")
     }
 
     static func percent(_ fraction: Double) -> String { "\(Int((max(0, min(1, fraction)) * 100).rounded()))%" }

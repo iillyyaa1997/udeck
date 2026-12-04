@@ -18,6 +18,12 @@ for what that promises.
 - Agents (installed separately): a link an answer writes to a file by its bare
   path — `[1-машины.png](/Users/…/1-машины.png)` — opens the file. It was drawn
   blue and a click did nothing.
+- Agents (installed separately): **how much of the limits is left**, beside the
+  context in each chat — «Лимит 92%», the lesser of its account's 5 hours and
+  week, yellow under 40% and red under 15%. A click shows every account, the
+  chat's first: both windows left, when each resets, and how long the week
+  lasts at the pace of the last hour. The account menu says what is left too,
+  not what is used. A setting hides it.
 
 ## [0.9.46] — 2026-12-04
 
