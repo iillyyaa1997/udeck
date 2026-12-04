@@ -81,6 +81,10 @@ extension AgentsApp {
     /// the share the person chose — not again within five minutes of the last
     /// compaction, whose result also ends a turn.
     func compactInThePause(_ conversation: Conversation) {
+        // The chat offered to go on in a new one, with its own summary: the
+        // person decides — compacted meanwhile, its turn was the compaction's
+        // for half an hour (12-04).
+        if let offer = conversation.freshOffer, !offer.declined { return }
         guard conversation.active == .claude, let session = conversation.claude,
               let window = session.context?.window, let tokens = session.contextTokens,
               let percent = Self.compactsInThePause(look: settings.context, idle: session.state == .idle,
@@ -92,6 +96,7 @@ extension AgentsApp {
         session.note("pause-compact:\(percent)")
         conversation.send("/compact")
         session.compactedInThePause = true
+        session.compactingInThePause = session.state == .working
     }
 
     /// Whether to compact now, and at what fill: on, idle, nothing waiting,

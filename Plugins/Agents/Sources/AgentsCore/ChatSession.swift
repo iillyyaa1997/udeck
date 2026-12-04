@@ -190,6 +190,11 @@ public final class ChatSession: Identifiable {
     /// person writes — stopped, it would come back with the very next turn's
     /// end, and Stop could not stop it (the operator: «не отменяется»).
     @ObservationIgnored public var compactedInThePause = false
+    /// The turn under way is that compaction: a message of the person's does
+    /// not wait for it — it is stopped, and the message goes at once. 12-04: a
+    /// chat of 874k tokens compacted for half an hour, «1 пробуй» waiting
+    /// behind it — the operator: «А еще у меня заела сессия».
+    @ObservationIgnored public var compactingInThePause = false
     /// Told when what identifies the session changes (Claude's id, the title),
     /// for whoever keeps it on disk.
     @ObservationIgnored public var onRecord: (() -> Void)?
@@ -234,7 +239,7 @@ public final class ChatSession: Identifiable {
     /// lost, «not sent: the session has ended».
     public private(set) var startingMessages: [WaitingMessage] = []
     /// Why the running turn is being stopped, until its result comes.
-    @ObservationIgnored private var stopping: Stop?
+    @ObservationIgnored private(set) var stopping: Stop?
     /// Messages that waited behind a turn stopped at the limit: sent after
     /// it where the session goes on, or unsent when it cannot go on now.
     @ObservationIgnored private var heldAtLimit: [WaitingMessage] = []
@@ -461,6 +466,14 @@ public final class ChatSession: Identifiable {
         }
         guard let connection else { return }
         let waits = state == .working && !again
+        if waits, compactingInThePause {
+            // Not given to the CLI behind the compaction: stopped, it would
+            // drop it with what is queued — it goes once the stop is done.
+            waitingMessages.append(WaitingMessage(id: id, text: text))
+            outgoing[id] = (told, images)
+            stop(.now)
+            return
+        }
         if waits {
             waitingMessages.append(WaitingMessage(id: id, text: text))
             outgoing[id] = (told, images)
@@ -763,6 +776,7 @@ public final class ChatSession: Identifiable {
             if stopped == .person, !limit { note("stopped") }
             // A message the CLI has not taken yet starts the next turn: the
             // session works on until it has.
+            compactingInThePause = false
             if unconfirmed.isEmpty, !isEnded {
                 state = .idle
                 turnStartedAt = nil

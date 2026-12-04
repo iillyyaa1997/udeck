@@ -213,6 +213,47 @@ struct AgentsContextTests {
         #expect(!session.compactedInThePause)
     }
 
+    @Test("a message written while uDeck compacts the chat in a pause does not wait for it: the compaction is stopped, the message goes (12-04)")
+    func writtenWhileCompactingInThePause() async throws {
+        let folder = testHome("udeck-chat")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let process = try AgentProcess(executable: URL(fileURLWithPath: "/usr/bin/python3"),
+                                       arguments: [fakeClaude.path, "--replay-user-messages"],
+                                       environment: ["PATH": "/usr/bin:/bin", "FAKE_CLAUDE_DELAY": "0", "FAKE_CLAUDE_COMPACT": "3"],
+                                       directory: folder)
+        let session = ChatSession(folder: folder, account: ChatAccount(name: "main", configDir: nil))
+        await session.start(channel: process)
+        try await until("idle") { session.state == .idle }
+        // As the plugin begins it in a pause.
+        session.send("/compact")
+        session.compactingInThePause = session.state == .working
+        #expect(session.compactingInThePause)
+        session.send("1 пробуй")
+        #expect(session.stopping == .now, "the compaction is stopped for it")
+        #expect(session.waitingMessages.map(\.text) == ["1 пробуй"])
+        try await until("the message's turn") {
+            for ask in session.asks { session.answer(ask, with: .allow) }
+            return session.items.contains { if case .user(_, "1 пробуй") = $0 { true } else { false } }
+                && session.state == .idle && session.asks.isEmpty
+        }
+        #expect(!session.compactingInThePause)
+        #expect(session.items.filter { if case .user(_, "1 пробуй") = $0 { true } else { false } }.count == 1)
+        await session.close()
+    }
+
+    @Test("no compaction in a pause while the chat's offer of a new one waits for the person")
+    func noCompactionWhileOffered() async throws {
+        let home = testHome("agents-pause-offer")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = AgentsApp(home: home) { _ in }
+        let session = ChatSession(folder: home, account: app.account)
+        let conversation = Conversation(.claude(session))
+        conversation.freshOffer = FreshOffer(summary: "Всё нужное", why: "", turns: 3)
+        app.compactInThePause(conversation)
+        #expect(!session.compactedInThePause, "not compacted: the offer waits")
+    }
+
     @Test("Settings is told what the context group does, and the settings event changes it at once")
     func previewAndSettings() async throws {
         final class Said { var lines: [String] = [] }
