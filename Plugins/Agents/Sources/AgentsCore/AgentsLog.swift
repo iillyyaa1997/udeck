@@ -18,8 +18,12 @@ public struct AgentsLog: Sendable {
                                      attributes: [.posixPermissions: 0o700])
         if let size = (try? manager.attributesOfItem(atPath: file.path))?[.size] as? Int, size > Self.most,
            let data = try? Data(contentsOf: file) {
-            // The newer half is kept.
-            try? data.suffix(Self.most / 2).write(to: file, options: .atomic)
+            // The newer half is kept, from a line's start: cut anywhere, it
+            // began in the middle of a letter, and a reader of UTF-8 took the
+            // whole log for broken (12-04, the install's watchdog).
+            let half = data.suffix(Self.most / 2)
+            let kept = half.firstIndex(of: UInt8(ascii: "\n")).map { half[half.index(after: $0)...] } ?? half
+            try? Data(kept).write(to: file, options: .atomic)
         }
         let line = ISO8601DateFormatter().string(from: Date()) + " " + text + "\n"
         if let handle = try? FileHandle(forWritingTo: file) {
