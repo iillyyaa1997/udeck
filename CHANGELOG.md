@@ -15,6 +15,9 @@ for what that promises.
   Ctrl+B in the terminal: it goes on and its result comes when it ends, nothing
   is stopped, and the message is read at once. The chat says so. A setting
   turns it off. A message waited behind a command until it ended.
+- Agents (installed separately): a link an answer writes to a file by its bare
+  path — `[1-машины.png](/Users/…/1-машины.png)` — opens the file. It was drawn
+  blue and a click did nothing.
 
 ## [0.9.46] — 2026-12-04
 

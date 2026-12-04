@@ -35,7 +35,7 @@ struct AgentsPathLinksTests {
             == "Правка в [`Sources/Views/MessageEditor.swift:12:3`](\(base)Sources/Views/MessageEditor.swift#L12)")
         let fenced = "```\ncat notes.md\n```"
         #expect(PathLinks.linkNow(fenced, folder: folder) == fenced)
-        let written = "[заметки](notes.md) и https://example.com/a.b"
+        let written = "[сайт](https://example.com/a.b) и https://example.com/a.b, [нет такого](nothing.md)"
         #expect(PathLinks.linkNow(written, folder: folder) == written)
         let absolute = folder.appendingPathComponent("notes.md").path
         #expect(PathLinks.linkNow("Журнал: \(absolute).", folder: URL(fileURLWithPath: "/"))
@@ -61,6 +61,30 @@ struct AgentsPathLinksTests {
         let linked = PathLinks.linkNow(text, folder: folder)
         #expect(PathLinks.pagesNow(linked, folder: folder) == [root + "/report.html", root + "/Отчёт за день.htm"])
         #expect(PathLinks.pages("без страниц", folder: folder).isEmpty)
+    }
+
+    @Test("a link written to a file by its bare path gets the file's link: absolute, encoded, from the folder, with a line (12-04)")
+    func written() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try "png".write(to: folder.appendingPathComponent("1-машины.png"), atomically: true, encoding: .utf8)
+        let base = URL(fileURLWithPath: folder.standardizedFileURL.path).absoluteString
+        let picture = folder.appendingPathComponent("1-машины.png").path
+        let encoded = try #require(picture.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed))
+        let file = URL(fileURLWithPath: picture).absoluteString
+        #expect(PathLinks.linkNow("- [1-машины.png](\(picture)) — список машин", folder: URL(fileURLWithPath: "/"))
+            == "- [1-машины.png](\(file)) — список машин")
+        #expect(PathLinks.linkNow("[снимок](\(encoded))", folder: URL(fileURLWithPath: "/")) == "[снимок](\(file))")
+        #expect(PathLinks.linkNow("[снимок](<\(picture)>)", folder: URL(fileURLWithPath: "/")) == "[снимок](\(file))")
+        #expect(PathLinks.linkNow("[заметки](notes.md)", folder: folder) == "[заметки](\(base)notes.md)")
+        #expect(PathLinks.linkNow("[строка](Sources/Views/MessageEditor.swift#L12)", folder: folder)
+            == "[строка](\(base)Sources/Views/MessageEditor.swift#L12)")
+        // And a bare path that reaches a click anyway opens the file.
+        let resolved = folder.appendingPathComponent("1-машины.png").standardizedFileURL.path
+        #expect(FileOpener.command(encoded, keys: [], editor: "system")! == ("/usr/bin/open", [resolved]))
+        #expect(FileOpener.command(picture, keys: ["command"], editor: "system")! == ("/usr/bin/open", ["-R", resolved]))
+        #expect(FileOpener.command("/no/such/file.png", keys: [], editor: "system") == nil)
+        #expect(FileOpener.command("notes.md", keys: [], editor: "system") == nil, "a relative one is not guessed at a click")
     }
 
     @Test("a click: the editor at the line, ⌘ Finder, ⌥ Quick Look, a folder in Finder")

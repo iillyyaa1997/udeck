@@ -78,10 +78,17 @@ enum PathLinks {
         var index = line.startIndex
         while index < line.endIndex {
             let character = line[index]
-            // A link already written: as it is, up to its closing bracket.
+            // A link already written: as it is, up to its closing bracket —
+            // but one to a file by its bare path, `[1-машины.png](/Users/…)`,
+            // gets the file's `file:` link: without a scheme a click opened
+            // nothing (12-04, the operator: «горит синим, а открыть не могу»).
             if character == "[", let close = line[index...].range(of: "](") {
                 if let end = line[close.upperBound...].firstIndex(of: ")") {
-                    result += line[index...end]
+                    if let url = writtenFileURL(String(line[close.upperBound..<end]), folder: folder) {
+                        result += line[index..<close.upperBound] + url + ")"
+                    } else {
+                        result += line[index...end]
+                    }
                     index = line.index(after: end)
                     continue
                 }
@@ -129,6 +136,23 @@ enum PathLinks {
         if core.hasSuffix(":") { core.removeLast(); after = ":" + after }
         guard !core.isEmpty, let url = fileURL(String(core), folder: folder) else { return word }
         return before + "[" + core + "](" + url + ")" + after
+    }
+
+    /// A written link's target that is a path to what exists — absolute,
+    /// from home, or from the session's folder, its letters maybe
+    /// percent-encoded, in angle brackets or not, with `#L12` or not — as
+    /// its `file:` link; nil for a site, a mail, an anchor or no such file.
+    nonisolated static func writtenFileURL(_ target: String, folder: URL) -> String? {
+        var path = target.trimmingCharacters(in: .whitespaces)
+        if path.hasPrefix("<"), path.hasSuffix(">") { path = String(path.dropFirst().dropLast()) }
+        guard !path.isEmpty, !path.contains("://"), !path.hasPrefix("#"), !path.lowercased().hasPrefix("mailto:") else { return nil }
+        var fragment = ""
+        if let hash = path.lastIndex(of: "#") {
+            fragment = String(path[hash...])
+            path = String(path[..<hash])
+        }
+        guard let link = fileURL(path.removingPercentEncoding ?? path, folder: folder) else { return nil }
+        return link.contains("#") || !fragment.hasPrefix("#L") ? link : link + fragment
     }
 
     /// The `file:` link for a path that exists, with its line — `path:154`,
