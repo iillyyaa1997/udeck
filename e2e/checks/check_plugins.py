@@ -8943,6 +8943,27 @@ def check_field_menu_room(machine, check_dir, lab):
         machine.sleep(1)
 
 
+def check_limits_list(machine, check_dir, lab):
+    """«Лимит N%» beside the context, and its list on a click (12-04, the operator's «1» twice): each account a heading,
+    the chat's first with «этот чат», its 5 hours and week left on a line each with the figure on the right, a line
+    between accounts — drawn in the card's own text, never the monospaced caption over the bar he found ugly."""
+    _look(machine, check_dir, lab, "limits 0 open", True, {})
+    found = [w for w in ui.walk(machine, "the badges", ui.PANEL) if w.frame]
+    badge = next((w for w in found if w.identifier == "row.status.badge.details"
+                  and "Лимит" in " ".join(filter(None, [w.title, w.description, w.value]))), None)
+    if badge is None:
+        said = [(w.identifier, w.title or w.description or w.value) for w in found if w.identifier.startswith("row.status")]
+        raise CheckFailed(f"no «Лимит» badge among the status badges: {said}")
+    machine.click(*_middle(badge.frame), "the «Лимит» badge")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "limits 1 the list")
+    inside = [w for w in ui.walk(machine, "the list", ui.PANEL) if w.frame]
+    words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
+    print("limits list:", words[:600])
+    expect("этот чат" in words, f"the chat's account has no «этот чат» in the list: {words[:300]}")
+    expect("5 часов" in words and "Неделя" in words, f"the list has no 5 hours and week: {words[:300]}")
+
+
 def check_panel_tabs(machine, check_dir, lab):
     """Q280 «3»: the tabs stand in the band over the cards, beside the notch; each has a panel size of its own — one dragged, another's is as it was; another tab pressed, the panel takes its size and the tab stays under the pointer; kept when uDeck is started again."""
     _look(machine, check_dir, lab, "tabs 0 open", True, {})
