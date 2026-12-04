@@ -451,40 +451,70 @@ enum AgentsCard {
         return max(0, 1 - (windows.map(\.used).max() ?? 0))
     }
 
-    /// The badge's list: each account, the chat's first, its 5 hours and week
-    /// left with their resets, and for the chat's how long its week lasts at
-    /// the pace of the last hour.
+    /// The badge's list, as drawn on the page of variants (12-04, «1»): each
+    /// account a heading — the chat's first, «этот чат» beside it — then its
+    /// 5 hours and week left, each on a line of its own with the figure on
+    /// the right, and one line of when the week resets and, for the chat's,
+    /// whether it lasts; a thin line between accounts; Codex last; an account
+    /// nothing is known of is left out.
     static func limitsDetails(_ chat: ChatSession, _ app: AgentsApp, now: Date) -> [JSONValue] {
-        var rows: [JSONValue] = []
+        var groups: [[JSONValue]] = []
         let accounts = app.accounts.filter { $0.name == chat.account.name } + app.accounts.filter { $0.name != chat.account.name }
         for account in accounts {
+            guard let limits = app.limits[account.name], leftOf(limits, now: now) != nil else { continue }
             let mine = account.name == chat.account.name
-            rows.append(["text": .string(accountName(account, app) + (mine ? app.t(" · этот чат", " · this chat") : ""))])
-            guard let limits = app.limits[account.name], leftOf(limits, now: now) != nil else {
-                rows.append(["text": .string(app.t("Пока не известно", "Not known yet"))])
-                continue
-            }
+            var heading: [JSONValue] = [["title": ["text": .string(accountName(account, app))]]]
+            if mine { heading.append(["tag": .string(app.t("этот чат", "this chat"))]) }
+            var rows: [JSONValue] = [["bar": ["id": .string("limits-" + account.name), "items": .array(heading)]]]
+            var week: AccountPicker.Window?
             for window in limits.windows(now: now) where window.name != "limit" {
-                let left = max(0, 1 - window.used)
-                var caption = app.t("осталось ", "left ") + percent(left)
-                if let resets = window.resetsAt, resets > now { caption += app.t(" · сброс ", " · resets ") + when(resets, app, now: now) }
-                rows.append(["meter": ["value": .number(left), "label": .string(window.isWeekly ? app.t("Неделя", "Week") : app.t("5 часов", "5 hours")),
-                                       "caption": .string(caption), "state": .string(left < 0.15 ? "crit" : left < 0.4 ? "warn" : "ok")]])
+                rows.append(limitMeter(window.isWeekly ? app.t("Неделя", "Week") : app.t("5 часов", "5 hours"), used: window.used))
+                if window.isWeekly { week = window }
             }
+            var said: [String] = []
             if limits.isLimited(at: now), let until = limits.limitedUntil {
-                rows.append(["text": .string(app.t("Упёрлась в лимит до ", "At its limit until ") + time(until, app, now: now))])
-            } else if mine, let rate = limits.weekPerHour(now: now), rate > 0.001, let week = limits.week {
-                let hours = (1 - week.used) / rate
-                var said = app.t("Тратится \(paceShare(rate, app))% недели в час", "\(paceShare(rate, app))% of the week an hour")
-                if let resets = week.resetsAt, now.addingTimeInterval(hours * 3600) >= resets {
-                    said += app.t(" — хватит до сброса", " — lasts until it resets")
-                } else {
-                    said += app.t(" — хватит на ", " — lasts ") + ContextCard.until(now.addingTimeInterval(hours * 3600), app)
-                }
-                rows.append(["text": .string(said)])
+                said.append(app.t("Упёрлась в лимит до ", "At its limit until ") + time(until, app, now: now))
+            } else if let resets = week?.resetsAt, resets > now {
+                said.append(app.t("Неделя сбросится ", "The week resets ") + when(resets, app, now: now))
             }
+            if mine, !limits.isLimited(at: now), let rate = limits.weekPerHour(now: now), rate > 0.001, let used = week?.used {
+                let lasts = now.addingTimeInterval((1 - used) / rate * 3600)
+                said.append(week?.resetsAt.map { lasts >= $0 } == true ? app.t("при нынешней скорости хватит до сброса", "at this pace it lasts until then")
+                    : app.t("при нынешней скорости хватит на ", "at this pace it lasts ") + ContextCard.until(lasts, app))
+            }
+            if !said.isEmpty { rows.append(["text": .string(said.joined(separator: " · "))]) }
+            groups.append(rows)
         }
-        return rows
+        if let codex = app.conversations.lazy.compactMap({ $0.codex?.rateLimits }).first ?? app.codexLimits, codex.primary != nil || codex.secondary != nil {
+            let plan = codex.planType.map { " · " + $0.capitalFirst } ?? ""
+            var rows: [JSONValue] = [["bar": ["id": "limits-codex", "items": [["title": ["text": .string("Codex" + plan)]]]]]]
+            var weekResets: Date?
+            for window in [codex.primary, codex.secondary].compactMap({ $0 }) {
+                let used = (window.usage.resetsAt.map { $0 <= now } ?? false) ? 0 : window.usage.used
+                let label = window.minutes == 7 * 24 * 60 ? app.t("Неделя", "Week")
+                    : window.minutes == 300 ? app.t("5 часов", "5 hours") : windowName(window.minutes, app).capitalFirst
+                rows.append(limitMeter(label, used: used))
+                if window.minutes == 7 * 24 * 60 { weekResets = window.usage.resetsAt }
+            }
+            if let resets = weekResets, resets > now {
+                rows.append(["text": .string(app.t("Неделя сбросится ", "The week resets ") + when(resets, app, now: now))])
+            }
+            groups.append(rows)
+        }
+        guard !groups.isEmpty else { return [["text": .string(app.t("Лимиты пока не известны", "Limits not known yet"))]] }
+        // A thin line over each heading but the first.
+        return groups.enumerated().flatMap { index, rows -> [JSONValue] in
+            guard index > 0, var first = rows.first?["bar"]?.object else { return rows }
+            first["divider"] = true
+            return [["bar": .object(first)]] + rows.dropFirst()
+        }
+    }
+
+    /// One window left, on a line: «5 часов ▬▬▬▬ 70%».
+    static func limitMeter(_ label: String, used: Double) -> JSONValue {
+        let left = max(0, min(1, 1 - used))
+        return ["meter": ["value": .number(left), "label": .string(label), "caption": .string(percent(left)), "inline": true,
+                          "state": .string(left < 0.15 ? "crit" : left < 0.4 ? "warn" : "ok")]]
     }
 
     /// A share of the week an hour, as a person reads it: «0.4», «3».

@@ -236,7 +236,10 @@ extension AgentsApp {
     /// Starts asking accounts without a session for their limits: now, and
     /// every quarter of an hour.
     func watchLimits() {
-        guard probeLoop == nil, accounts.count > 1 else { return }
+        // Another account to know of: a second Claude one, or Codex (12-04).
+        guard probeLoop == nil,
+              accounts.count > 1 || FileManager.default.fileExists(atPath: home.appendingPathComponent(".codex/auth.json").path)
+        else { return }
         probeLoop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshOtherLimits(force: false)
@@ -254,8 +257,17 @@ extension AgentsApp {
     func refreshOtherLimits(force: Bool) async {
         let now = Date()
         for account in accounts {
-            let busy = conversations.contains { $0.claude?.account == account && !($0.claude?.isEnded ?? true) }
-            guard !busy, !probing.contains(account.name) else { continue }
+            let live = conversations.compactMap(\.claude).filter { $0.account.name == account.name && !$0.isEnded }
+            if let session = live.first(where: { $0.state == .idle }) ?? live.first {
+                // A session runs on it: asked of the session, which costs nothing
+                // — its limits were known only after a turn of its, and after an
+                // Agents restart a chat quiet for hours left them unknown (12-04:
+                // «pers2 · Пока не известно»).
+                let seen = limits[account.name]?.seenAt
+                if force || seen == nil || now.timeIntervalSince(seen ?? now) >= 10 * 60 { session.refreshUsage() }
+                continue
+            }
+            guard !probing.contains(account.name) else { continue }
             if !force, let at = probedAt[account.name], now.timeIntervalSince(at) < 10 * 60 { continue }
             probing.insert(account.name)
             probedAt[account.name] = now
@@ -265,6 +277,38 @@ extension AgentsApp {
             }
             probing.remove(account.name)
         }
+        await refreshCodexLimits(force: force)
+    }
+
+    /// Codex's limits for the badge's list (12-04, the operator: «А где
+    /// кодекс?»): what a Codex chat was told last, else asked of a short
+    /// `codex app-server` — a handshake and `account/rateLimits/read`, no
+    /// thread, nothing spent (measured 12-04: the 5 hours, the week, the
+    /// plan) — at most every ten minutes, for someone signed in to Codex here.
+    func refreshCodexLimits(force: Bool) async {
+        let now = Date()
+        if let told = conversations.lazy.compactMap({ $0.codex?.rateLimits }).first {
+            codexLimits = told
+            codexLimitsAt = now
+            return
+        }
+        guard !codexProbing, FileManager.default.fileExists(atPath: home.appendingPathComponent(".codex/auth.json").path)
+        else { return }
+        if !force, let at = codexLimitsAt, now.timeIntervalSince(at) < 10 * 60 { return }
+        codexProbing = true
+        defer { codexProbing = false }
+        codexLimitsAt = now
+        let environment = await environment()
+        guard let (executable, prefix) = program("codex", setting: "UDECK_SETTING_CODEX", path: environment["PATH"] ?? ""),
+              let connection = try? CodexConnection(executable: executable, arguments: prefix + ["app-server"],
+                                                    environment: environment, directory: FileManager.default.temporaryDirectory)
+        else { return }
+        await connection.start()
+        defer { Task { _ = await connection.close(grace: .seconds(2)) } }
+        guard (try? await connection.handshake(client: "udeck-agents", version: "0.1.0")) != nil,
+              let answer = try? await connection.request("account/rateLimits/read", [:], timeout: .seconds(15)) else { return }
+        codexLimits = CodexRateLimits(answer["rateLimits"] ?? .null)
+        render()
     }
 
     /// An account's limits, asked of a short run of `claude` under it:
@@ -272,7 +316,9 @@ extension AgentsApp {
     /// user's settings — their hooks would run for it — and without a
     /// transcript, in a folder of its own.
     func probe(_ account: ChatAccount) async -> ClaudeUsage? {
-        let environment = account.environment(from: await environment())
+        // From the folder of its that is signed in: its own may be signed out
+        // while another holds (12-04: pers2 asked from .claude-pers2, signed out).
+        let environment = runnable(account).environment(from: await environment())
         guard let (executable, prefix) = program("claude", setting: "UDECK_SETTING_CLAUDE", path: environment["PATH"] ?? "")
         else { return nil }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("agents-probe", isDirectory: true)

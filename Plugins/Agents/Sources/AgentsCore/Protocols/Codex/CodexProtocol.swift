@@ -179,10 +179,13 @@ public struct CodexRateLimits: Sendable, Equatable {
 
     public let primary: Window?
     public let secondary: Window?
+    /// The account's plan, «plus» (measured 12-04).
+    public let planType: String?
 
     public init(_ limits: JSONValue) {
         primary = Self.window(limits["primary"])
         secondary = Self.window(limits["secondary"])
+        planType = limits["planType"]?.string
     }
 
     private static func window(_ raw: JSONValue?) -> Window? {

@@ -508,12 +508,30 @@ struct AgentsAccountsTests {
         #expect(badge["text"]?.string == "Лимит 70%", "the 5 hours, the fuller window")
         #expect(badge["tone"]?.string == "info")
         #expect(badge["fill"]?.number == 0.7)
-        let details = try #require(badge["details"]?.array)
-        #expect(details.first?["text"]?.string?.hasSuffix(" · этот чат") == true, "the chat's account first")
+        var details = try #require(badge["details"]?.array)
+        // As drawn on the page of variants (12-04, «1»): a heading, the chat's
+        // account first with «этот чат», two meters on a line each, one line
+        // of the week's reset; an account nothing is known of left out.
+        let heading = try #require(details.first?["bar"]?["items"]?.array)
+        #expect(heading.first?["title"]?["text"]?.string == AgentsCard.accountName(claude.account, app))
+        #expect(heading.dropFirst().first?["tag"]?.string == "этот чат")
+        #expect(details.first?["bar"]?["divider"] == nil, "no line over the first")
         let meters = details.compactMap { $0["meter"] }
-        #expect(meters.first?["label"]?.string == "5 часов")
-        #expect(meters.first?["caption"]?.string?.hasPrefix("осталось 70% · сброс") == true)
-        #expect(meters.dropFirst().first?["caption"]?.string?.hasPrefix("осталось 92%") == true)
+        #expect(meters.map { $0["label"]?.string } == ["5 часов", "Неделя"])
+        #expect(meters.map { $0["caption"]?.string } == ["70%", "92%"])
+        #expect(meters.allSatisfy { $0["inline"]?.bool == true })
+        #expect(details.last?["text"]?.string?.hasPrefix("Неделя сбросится ") == true)
+        // Codex, read without a Codex chat: last, a line over it, its plan.
+        app.codexLimits = CodexRateLimits(["primary": ["usedPercent": 5, "windowDurationMins": 300, "resetsAt": .number(now.timeIntervalSince1970 + 3600)],
+                                           "secondary": ["usedPercent": 19, "windowDurationMins": 10080,
+                                                         "resetsAt": .number(now.timeIntervalSince1970 + 86_400)],
+                                           "planType": "plus"])
+        details = try #require(AgentsCard.limitsBadge(claude, app, now: now)?["details"]?.array)
+        let codex = try #require(details.firstIndex { $0["bar"]?["id"]?.string == "limits-codex" })
+        #expect(details[codex]["bar"]?["divider"]?.bool == true)
+        #expect(details[codex]["bar"]?["items"]?.array?.first?["title"]?["text"]?.string == "Codex · Plus")
+        #expect(details[(codex + 1)...].compactMap { $0["meter"]?["caption"]?.string } == ["95%", "81%"])
+        app.codexLimits = nil
         // Little left: yellow, then red; a window past its reset counts as whole again.
         app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.99, resetsAt: now.addingTimeInterval(-60)),
                                          week: UsageWindow(used: 0.7, resetsAt: now.addingTimeInterval(86_400)))

@@ -119,6 +119,11 @@ public final class AgentsApp {
     /// probes running.
     var probedAt: [String: Date] = [:]
     var probing: Set<String> = []
+    /// Codex's limits as last read, for the limits badge's list (12-04), and
+    /// when they were asked for.
+    var codexLimits: CodexRateLimits?
+    var codexLimitsAt: Date?
+    var codexProbing = false
     var probeLoop: Task<Void, Never>?
     /// The Mac kept awake while an agent works, and the look for a sleep.
     public let keepAwake: KeepAwake
