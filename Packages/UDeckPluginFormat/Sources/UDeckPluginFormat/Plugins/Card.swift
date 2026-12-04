@@ -46,17 +46,22 @@ public struct MeterRow: Codable, Equatable, Sendable {
     /// whole bar, drawn one after the other in its tone, and said under it
     /// with its label and note. `value` is then the parts together.
     public var parts: [MeterPart]?
+    /// The label, the bar and the caption on one line, in the card's own
+    /// text (after 0.9.46): «5 часов ▬▬▬▬ 70%» — a list of like measures, as
+    /// an account's limits, whose numbers line up on the right.
+    public var inline: Bool?
 
     public init(value: Double, label: String? = nil, caption: String? = nil, state: CardState? = nil,
-                parts: [MeterPart]? = nil) {
+                parts: [MeterPart]? = nil, inline: Bool? = nil) {
         self.value = min(max(value, 0), 1)
         self.label = label
         self.caption = caption
         self.state = state
         self.parts = parts.flatMap { $0.isEmpty ? nil : $0 }
+        self.inline = inline
     }
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case value, label, caption, state, parts }
+    enum CodingKeys: String, CodingKey, CaseIterable { case value, label, caption, state, parts, inline }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -65,7 +70,8 @@ public struct MeterRow: Codable, Equatable, Sendable {
             label: try c.decodeIfPresent(String.self, forKey: .label),
             caption: try c.decodeIfPresent(String.self, forKey: .caption),
             state: try c.decodeIfPresent(CardState.self, forKey: .state),
-            parts: try c.decodeIfPresent([MeterPart].self, forKey: .parts)
+            parts: try c.decodeIfPresent([MeterPart].self, forKey: .parts),
+            inline: try? c.decodeIfPresent(Bool.self, forKey: .inline)
         )
     }
 }

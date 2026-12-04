@@ -145,6 +145,33 @@ struct CardBodyView: View {
         case .meter(let meter) where meter.parts != nil:
             PartedMeter(meter: meter, theme: theme)
 
+        case .meter(let meter) where meter.inline == true:
+            // On one line, in the card's own text: the label, the bar, and the
+            // caption lined up on the right — a list of like measures, as an
+            // account's limits (12-04: «Очень не красиво» of mono captions
+            // over the bars).
+            HStack(spacing: 9) {
+                if let label = meter.label {
+                    Text(label).font(theme.smallFont).foregroundStyle(theme.muted).lineLimit(1)
+                        .frame(width: 58, alignment: .leading)
+                }
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(theme.recess)
+                        Capsule()
+                            .fill(meter.state.map(theme.color(for:)) ?? theme.accent)
+                            .frame(width: max(0, geometry.size.width * meter.value))
+                    }
+                }
+                .frame(height: 5)
+                if let caption = meter.caption {
+                    Text(caption).font(theme.smallFont.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(theme.text).lineLimit(1)
+                        .frame(minWidth: 36, alignment: .trailing)
+                }
+            }
+            .frame(height: 18)
+
         case .meter(let meter):
             VStack(alignment: .leading, spacing: 4) {
                 if meter.label != nil || meter.caption != nil {

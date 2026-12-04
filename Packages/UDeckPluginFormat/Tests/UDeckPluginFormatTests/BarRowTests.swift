@@ -284,4 +284,23 @@ struct BarRowTests {
         #expect(used.contains(.barIcon("plus")))
         #expect(ContractFeatures.release(of: .row("bar")) == .released(SemanticVersion(major: 0, minor: 9, patch: 4)))
     }
+
+    @Test("a meter on one line and a line over a bar: read, kept by the drawing limits, in a badge's list too, next release's")
+    func limitsList() throws {
+        let json = #"{"rows":[{"bar":{"id":"s","items":[{"badge":{"text":"Лимит 70%","details":[{"bar":{"id":"a","divider":true,"items":[{"title":{"text":"pers2"}}]}},{"meter":{"value":0.7,"label":"5 часов","caption":"70%","inline":true}}]}}]}},{"meter":{"value":0.5,"inline":true}},{"bar":{"id":"b","items":[],"divider":"yes"}}]}"#
+        let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
+        guard case .bar(let bar) = card.rows[0], case .badge(let badge) = bar.items[0], let details = badge.details,
+              case .bar(let heading) = details[0], case .meter(let inside) = details[1],
+              case .meter(let meter) = card.rows[1], case .bar(let odd) = card.rows[2] else {
+            Issue.record("not read as written")
+            return
+        }
+        #expect(heading.divider == true && inside.inline == true && meter.inline == true)
+        #expect(odd.divider == nil, "a divider that is not a yes or no is none, the row kept")
+        #expect(card.withinDrawingLimits() == card)
+        let again = try JSONDecoder().decode(Card.self, from: JSONEncoder().encode(card))
+        #expect(again == card)
+        #expect(ContractFeatures.release(of: .rowField(row: "meter", field: "inline")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "bar", field: "divider")) == .next)
+    }
 }

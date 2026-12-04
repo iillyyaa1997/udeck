@@ -10,6 +10,11 @@ for what that promises.
 
 ## [Unreleased]
 
+- **A list of like measures lines up**: a meter can be drawn on one line, in
+  the card's own text — its label, the bar, the figure on the right — and a
+  bar can have a thin line over it, to start one of several groups. For
+  plugins: `meter.inline`, `bar.divider`. Agents draws the list of its
+  accounts' limits with them.
 - Agents (installed separately): a message written while a chat waits for a
   long command — 15 seconds or more — sends the command to the background, as
   Ctrl+B in the terminal: it goes on and its result comes when it ends, nothing

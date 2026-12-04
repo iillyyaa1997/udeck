@@ -456,11 +456,21 @@ extension BarItem: Codable {
 public struct BarRow: Codable, Equatable, Sendable {
     public var id: String
     public var items: [BarItem]
+    /// A thin line over it, from what comes before (after 0.9.46): one of
+    /// several like groups — an account's heading in a list of accounts.
+    public var divider: Bool?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case id, items }
+    enum CodingKeys: String, CodingKey, CaseIterable { case id, items, divider }
 
-    public init(id: String, items: [BarItem]) {
+    public init(id: String, items: [BarItem], divider: Bool? = nil) {
         self.id = id
         self.items = items
+        self.divider = divider
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), items: try c.decode([BarItem].self, forKey: .items),
+                  divider: try? c.decodeIfPresent(Bool.self, forKey: .divider))
     }
 }

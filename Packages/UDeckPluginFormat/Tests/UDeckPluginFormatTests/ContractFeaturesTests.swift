@@ -186,8 +186,12 @@ struct ContractFeaturesTests {
                                            .rowField(row: "feed", field: "after")]
         // 0.9.45: whose a field's text is.
         let drafts: Set<ContractFeature> = [.rowField(row: "input", field: "draft")]
+        // After 0.9.46: a meter on one line, a line over a bar.
+        let limitsList: Set<ContractFeature> = [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")]
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
+            case _ where limitsList.contains(feature):
+                #expect(release == .next, "\(feature)")
             case _ where drafts.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 45)), "\(feature)")
             case _ where coming.contains(feature):
@@ -231,7 +235,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == limitsList, "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

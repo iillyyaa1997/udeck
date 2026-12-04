@@ -521,6 +521,12 @@ type keys is an error, not a guess, and uDeck will say so rather than pick one.
     { "value": 0.009, "label": "Skills", "note": "9k", "tone": "info" } ] } }
                                                // uDeck 0.9.32: a bar made of parts, each
                                                // its share of the whole, said under it
+{ "meter": { "value": 0.7, "label": "5 hours", "caption": "70%", "inline": true } }
+                                               // after uDeck 0.9.46: the label, the bar and
+                                               // the caption on one line, in the card's own
+                                               // text, the captions lined up on the right —
+                                               // a list of like measures; an older uDeck
+                                               // draws it as any meter
 
 { "list": [
     { "text": "u-pilot", "note": "1d15h", "icon": "wait", "state": "warn" },
@@ -695,7 +701,10 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   `id`; `details` are then not shown), a `button`
   (an icon, a `label` or both; a click sends `press` with its `id`, and with
   `options` it opens them as a menu and sends `choose`), and a `spacer`, after
-  which everything sits at the right edge. The title gives way first when the
+  which everything sits at the right edge. With `divider: true`, after uDeck
+  0.9.46, a thin line is drawn over the bar, from what comes before it — the
+  heading of one of several like groups, an account in a list of accounts in
+  a badge's `details`; an older uDeck draws the bar without it. The title gives way first when the
   card is narrow. A `title` followed at once by a `menu` is drawn as one
   button — the title, its dot and the menu's chevron — that opens the menu
   (uDeck 0.9.14 and later; before, only the chevron did). **A card whose first row is a `bar` has that bar drawn as its

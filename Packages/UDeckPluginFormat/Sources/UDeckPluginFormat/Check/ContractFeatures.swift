@@ -315,6 +315,10 @@ public enum ContractFeatures {
         add(sideRelease, SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) })
         add(sideRelease, SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
 
+        // A meter on one line in the card's own text, and a line over a bar:
+        // a list of accounts and their limits (12-04, the operator's «1»).
+        add(.next, [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")])
+
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })

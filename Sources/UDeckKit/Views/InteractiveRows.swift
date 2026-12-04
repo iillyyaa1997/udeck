@@ -1379,6 +1379,12 @@ struct BarRowView: View {
                 }
             }
         }
+        // One of several like groups: a thin line over it, from what comes
+        // before — an account's heading in a list of accounts (12-04).
+        .padding(.top, bar.divider == true ? 9 : 0)
+        .overlay(alignment: .top) {
+            if bar.divider == true { Rectangle().fill(theme.line).frame(height: 1) }
+        }
         // Its items keep identifiers of their own: one set on the stack alone
         // would be given to every control in it.
         .accessibilityElement(children: .contain)

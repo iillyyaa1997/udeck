@@ -174,7 +174,8 @@ extension Card {
                     caption: meter.caption.map(trim), state: meter.state,
                     parts: meter.parts.map { $0.prefix(CardLimits.meterParts).map {
                         MeterPart(value: $0.value, label: trim($0.label), note: $0.note.map(trim), tone: $0.tone)
-                    } }
+                    } },
+                    inline: meter.inline
                 ))
 
             case .list(let items):
@@ -317,7 +318,7 @@ extension Card {
                     case .spacer: .spacer
                     case .unsupported(let kind): .unsupported(kind: trim(kind))
                     }
-                }))
+                }, divider: bar.divider))
 
             case .unsupported(let kind):
                 // The diagnostic is drawn, and a row's *name* comes straight
