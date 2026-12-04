@@ -23,9 +23,10 @@ for what that promises.
   compacts a chat in a pause stops the compaction and goes at once; and no chat
   is compacted while its offer of a new chat waits for you. A chat of 874k
   tokens compacted for half an hour with a message waiting behind it.
-- Agents (installed separately): a chat whose program takes no Stop — no answer
-  in ten seconds, or Stop pressed again — is started again where it was, and
-  what waited is put back to send. Stop did nothing before, however often it
+- Agents (installed separately): a chat whose program takes no Stop — nothing
+  heard from it for thirty seconds after Stop, or Stop pressed again while it
+  is silent — is started again where it was, and what waited is put back to
+  send. Stop did nothing before, however often it
   was pressed. The plugin's log now says when Stop was pressed.
 
 ## [0.9.45] — 2026-12-03
