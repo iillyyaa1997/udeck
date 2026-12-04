@@ -803,6 +803,10 @@ public final class AgentsApp {
                 reachedTheLimit(conversation, session, resets: resets)
             }
             session.onHung = { [weak self] in self?.restartHung(conversation) }
+            session.backgroundsForMessages = { [weak self] in self?.settings.bool("background_for_messages", true) ?? true }
+            session.onBackground = { [weak self, weak session] what in
+                self?.log.say("claude \(session?.sessionID ?? "-"): «\(what)» to the background, a message waits behind it")
+            }
         case .codex(let session):
             session.onAsk = { [weak self] ask in
                 guard let self else { return }

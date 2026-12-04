@@ -869,6 +869,11 @@ enum AgentsCard {
             return app.t("Программа чата не отвечала на «Стоп» — запустил её заново, разговор цел. Что ждало, — внизу, в «не отправлено»",
                          "The chat's program took no Stop — started again, the conversation whole. What waited is below, not sent")
         }
+        if text.hasPrefix("to-background:") {
+            let what = String(text.dropFirst(14))
+            return app.t("«\(what.isEmpty ? "Команда" : what)» ушла в фон и работает дальше — твоё сообщение передано сразу",
+                         "“\(what.isEmpty ? "The command" : what)” went to the background and goes on — your message went in at once")
+        }
         if text == "not-sent" {
             return app.t("Сообщение не дошло до агента — оно внизу, в «не отправлено»",
                          "The message did not reach the agent — it is below, not sent")

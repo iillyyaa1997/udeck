@@ -125,6 +125,13 @@
       "help": "A chat that works by itself — it answers a bot's messages or a mailbox — and has stopped listening after an error or a restart is told to start again, and the chat says so"
     },
     {
+      "key": "background_for_messages",
+      "type": "bool",
+      "label": "A message does not wait behind a long command",
+      "default": true,
+      "help": "Written while the chat waits for a command or an agent that has run 15 seconds or more, a message sends that command to the background, as Ctrl+B in the terminal: it goes on and its result comes when it ends, nothing is stopped, and the message is read at once"
+    },
+    {
       "key": "editor",
       "type": "enum",
       "default": "system",

@@ -121,6 +121,18 @@ public enum ClaudeOutbound {
         control(id: id, ["subtype": "mcp_authenticate", "serverName": .string(server)])
     }
 
+    /// What the turn waits for — a command, an agent — put in the background,
+    /// as Ctrl+B in the terminal: it goes on, the tool's call returns at once,
+    /// and the CLI takes the message waiting behind it (measured 12-04 on
+    /// claude 2.1.332: «Command was manually backgrounded by user», the message
+    /// answered in the same turn, the command finished 40 s later). With
+    /// `toolUseID` only the task that call started; without, every one.
+    public static func backgroundTasks(id: String, toolUseID: String? = nil) -> JSONValue {
+        var request: [String: JSONValue] = ["subtype": "background_tasks"]
+        if let toolUseID { request["tool_use_id"] = .string(toolUseID) }
+        return control(id: id, request)
+    }
+
     /// A background task stopped (11-29).
     public static func stopTask(id: String, task: String) -> JSONValue {
         control(id: id, ["subtype": "stop_task", "task_id": .string(task)])

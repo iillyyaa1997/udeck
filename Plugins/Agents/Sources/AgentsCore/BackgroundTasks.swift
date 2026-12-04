@@ -31,6 +31,7 @@ extension ChatSession {
     /// One of claude's task events: the live tasks kept as they change.
     func followTasks(_ subtype: String, _ raw: JSONValue) {
         let id = raw["task_id"]?.string ?? ""
+        followForeground(subtype, id, raw)
         var live = backgroundTasks
         switch subtype {
         case "task_started":
@@ -72,6 +73,28 @@ extension ChatSession {
         guard live != backgroundTasks else { return }
         backgroundTasks = live
         onTasks?()
+    }
+
+    /// What the turn waits for: a task started in the foreground until it ends
+    /// or goes to the background — and a message waiting may send it there.
+    private func followForeground(_ subtype: String, _ id: String, _ raw: JSONValue) {
+        switch subtype {
+        case "task_started" where raw["is_backgrounded"]?.bool == false:
+            foregroundTasks[id] = knownTasks[id]
+                ?? BackgroundTask(id: id, kind: raw["task_type"]?.string ?? "", description: raw["description"]?.string ?? "",
+                                  toolUseID: raw["tool_use_id"]?.string, startedAt: Date(), summary: nil)
+            freeTheTurn()
+        case "task_updated":
+            let patch = raw["patch"]
+            if patch?["is_backgrounded"]?.bool == true
+                || ["completed", "failed", "killed"].contains(patch?["status"]?.string ?? "") {
+                foregroundTasks[id] = nil
+            }
+        case "task_notification":
+            foregroundTasks[id] = nil
+        default:
+            return
+        }
     }
 
     /// The tool that started a task, by its call's id: what kind it is when

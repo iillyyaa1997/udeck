@@ -133,6 +133,16 @@ public final class ChatSession: Identifiable {
     /// Every task started in this run, live or not: one moved to the
     /// background later is known by then.
     @ObservationIgnored var knownTasks: [String: BackgroundTask] = [:]
+    /// What the turn waits for now — a command or an agent started in the
+    /// foreground (`is_backgrounded` false) and not ended — by its id.
+    @ObservationIgnored var foregroundTasks: [String: BackgroundTask] = [:]
+    /// Those already asked to go to the background: asked once.
+    @ObservationIgnored var backgroundAsked: Set<String> = []
+    /// Whether a message written while the turn waits for a command puts the
+    /// command in the background (setting `background_for_messages`).
+    @ObservationIgnored public var backgroundsForMessages: () -> Bool = { true }
+    /// Told when a step goes to the background for a message, for the log.
+    @ObservationIgnored var onBackground: ((String) -> Void)?
     /// A task's last lines, when asked for (Вывод).
     public var taskOutputs: [String: String] = [:]
     /// Called when the live tasks change.
@@ -303,6 +313,8 @@ public final class ChatSession: Identifiable {
         generation += 1
         let mine = generation
         reader?.cancel()
+        foregroundTasks.removeAll()
+        backgroundAsked.removeAll()
         let connection = ClaudeCodeConnection(channel: channel)
         self.connection = connection
         await connection.start()
@@ -497,6 +509,41 @@ public final class ChatSession: Identifiable {
             } catch {
                 self.notSent(id, text: text, told: told, images: images)
             }
+        }
+        if waits { freeTheTurn() }
+    }
+
+    /// A command or an agent the turn waits for, running this long while a
+    /// message waits behind it, goes to the background: a quick step is left
+    /// to end by itself, the message taken after it as ever.
+    static var backgroundAfter: TimeInterval = 15
+
+    /// A message waits behind a long step: the step goes to the background —
+    /// it goes on, nothing is cut — and the CLI takes the message at once.
+    /// The operator, 12-04, of a chat whose answer waited behind a long
+    /// command: «лучше если бы это уходило в бекграунд», «обрывать я тоже не
+    /// хочу». A step not that old yet is looked at again when it is.
+    func freeTheTurn(now: Date = Date()) {
+        guard state == .working, !waitingMessages.isEmpty, stopping == nil, let connection,
+              backgroundsForMessages() else { return }
+        let waitedFor = foregroundTasks.values.filter { !backgroundAsked.contains($0.id) }
+        let due = waitedFor.filter { now.timeIntervalSince($0.startedAt) >= Self.backgroundAfter }
+        for task in due.sorted(by: { $0.startedAt < $1.startedAt }) {
+            backgroundAsked.insert(task.id)
+            note("to-background:" + task.description)
+            onBackground?(task.description)
+            Task {
+                _ = try? await connection.request({ ClaudeOutbound.backgroundTasks(id: $0, toolUseID: task.toolUseID) },
+                                                  timeout: .seconds(20))
+            }
+        }
+        let later = waitedFor.filter { now.timeIntervalSince($0.startedAt) < Self.backgroundAfter }
+        guard let soonest = later.map({ $0.startedAt.addingTimeInterval(Self.backgroundAfter) }).min() else { return }
+        let turn = generation
+        Task {
+            try? await Task.sleep(for: .seconds(max(0.2, soonest.timeIntervalSinceNow)))
+            guard self.generation == turn else { return }
+            self.freeTheTurn()
         }
     }
 
@@ -797,6 +844,8 @@ public final class ChatSession: Identifiable {
             stopping = nil
             inTurn = false
             compactedInTurn = false
+            foregroundTasks.removeAll()
+            backgroundAsked.removeAll()
             // A stop cancelled what the CLI had not taken: unsent now.
             var now: [WaitingMessage] = []
             if stopped != nil {

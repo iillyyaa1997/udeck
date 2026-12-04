@@ -8,6 +8,14 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- Agents (installed separately): a message written while a chat waits for a
+  long command — 15 seconds or more — sends the command to the background, as
+  Ctrl+B in the terminal: it goes on and its result comes when it ends, nothing
+  is stopped, and the message is read at once. The chat says so. A setting
+  turns it off. A message waited behind a command until it ended.
+
 ## [0.9.46] — 2026-12-04
 
 - **A chat's settings open over its field**: since a chat goes down to the

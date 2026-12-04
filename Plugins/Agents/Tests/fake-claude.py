@@ -24,7 +24,9 @@ background task's notice meets a week's limit that way, the notice echoed only w
 the same with only the retries said, as after being attached again in the middle of such a turn. One with "[think]" thinks first, `FAKE_CLAUDE_THINK` seconds (3),
 as the real one does: no text, only its size every second. «[say-status words]» says the model's own line
 through uDeck's server, the one its --mcp-config names; «[offer-fresh]» offers a new
-chat with a summary the same way; «[busy N]» runs a build of N seconds. An interrupt's turn ends with the message echoed, «[Request
+chat with a summary the same way; «[busy N]» runs a build of N seconds; «[fg N]» a command of N seconds
+the turn waits for, a task in the foreground, which a `background_tasks` request sends to the background as claude 2.1.332
+does (measured 12-04): the call returns at once, the messages waiting are taken, the command ends later with its notice. An interrupt's turn ends with the message echoed, «[Request
 interrupted by user]» and an error result of two turns; the messages that came meanwhile start the
 next turn, unless the interrupt cancelled them (`cancel_queued`).
 
@@ -85,6 +87,7 @@ if AUTH_COMMAND == "login":
     print("Login successful.")
     sys.exit(0)
 waiting = []  # lines read while waiting for a particular answer, handled afterwards
+finishing = []  # commands sent to the background: (task id, when it ends)
 counter = {"turn": 0}
 # What it says, in the language of the message it answers — as the real one does.
 EN = {"look": "I'll look at the folder first.", "found": "There is one file here, notes.md, 42 bytes.",
@@ -552,6 +555,14 @@ def turn(text, pictures=0):
         playing += play(*playing.pop(0))
     out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 2, "result": "done",
          "session_id": SESSION, "total_cost_usd": 0.0012})
+    while finishing:
+        task, end = finishing.pop(0)
+        time.sleep(max(0, end - time.time()))
+        out({"type": "system", "subtype": "task_updated", "task_id": task, "patch": {"status": "completed"},
+             "session_id": SESSION})
+        out({"type": "system", "subtype": "task_notification", "task_id": task, "status": "completed",
+             "summary": "Long tests", "session_id": SESSION})
+        out({"type": "system", "subtype": "background_tasks_changed", "tasks": [], "session_id": SESSION})
 
 
 RICH = """## What came out today
@@ -622,6 +633,53 @@ def play(text, pictures):
         call_udeck("status", {"text": text.split("[say-status ", 1)[1].split("]", 1)[0]})
     if "[offer-fresh]" in text:
         call_udeck("offer_fresh", {"why": "Релиз 0.9.42 собран, дальше новая задача", "summary": OFFERED})
+    if "[fg " in text:
+        seconds = float(text.split("[fg ", 1)[1].split("]", 1)[0])
+        tool_id, task = "toolu_fg%d" % n, "bfg%d" % n
+        tool_call(tool_id, "Bash", {"command": "make test", "description": "Long tests"})
+        out({"type": "system", "subtype": "task_started", "task_id": task, "tool_use_id": tool_id, "description": "Long tests",
+             "is_backgrounded": False, "task_type": "local_bash", "uuid": "u-%s" % task, "session_id": SESSION})
+        end = time.time() + seconds
+        backgrounded = False
+        while time.time() < end and not backgrounded:
+            try:
+                line = next_line(timeout=0.05)
+            except queue.Empty:
+                continue
+            if not line:
+                break
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            request = obj.get("request", {}) if obj.get("type") == "control_request" else {}
+            if request.get("subtype") == "background_tasks" and request.get("tool_use_id") in (None, tool_id):
+                os.makedirs(CONFIG, exist_ok=True)
+                with open(os.path.join(CONFIG, "fake-backgrounded"), "a") as asked:
+                    asked.write(json.dumps(request) + "\n")
+                out({"type": "system", "subtype": "task_updated", "task_id": task, "patch": {"is_backgrounded": True},
+                     "session_id": SESSION})
+                out({"type": "system", "subtype": "background_tasks_changed", "tasks": [
+                    {"task_id": task, "task_type": "local_bash", "description": "Long tests"}], "session_id": SESSION})
+                out({"type": "control_response", "response": {"subtype": "success", "request_id": obj.get("request_id"),
+                     "response": {}}})
+                tool_result(tool_id, "Command was manually backgrounded by user with ID: %s." % task)
+                backgrounded = True
+                finishing.append((task, end))
+            elif obj.get("type") == "control_request":
+                if request.get("subtype") == "interrupt":
+                    os.makedirs(CONFIG, exist_ok=True)
+                    with open(os.path.join(CONFIG, "fake-interrupted"), "a") as asked:
+                        asked.write(json.dumps(request) + "\n")
+                control_answer(obj)
+            else:
+                waiting.append(obj)
+        if not backgrounded:
+            out({"type": "system", "subtype": "task_updated", "task_id": task, "patch": {"status": "completed"},
+                 "session_id": SESSION})
+            tool_result(tool_id, "All tests passed")
+        say("Done.")
+        return take_waiting()
     if "[busy " in text:
         # A step that runs a while (Q269 «1»): «[busy 30]» — a build of 30 s, the line above the field alive meanwhile.
         seconds = float(text.split("[busy ", 1)[1].split("]", 1)[0])
