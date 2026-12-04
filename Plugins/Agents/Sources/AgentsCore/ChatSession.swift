@@ -523,13 +523,46 @@ public final class ChatSession: Identifiable {
     /// (the operator's «2» and «1», 11-26).
     public func interrupt() { stop(.person) }
 
+    /// Told when the CLI takes no stop: it answers none in `stopAnswer`, or
+    /// Stop is pressed again `stopAgainAfter` after it was asked and the turn
+    /// still runs — the program hangs, and the plugin starts it again. 12-04:
+    /// one hung in a compaction for 45 minutes, ■ pressed many times — the
+    /// operator: «■ не работает».
+    @ObservationIgnored public var onHung: (() -> Void)?
+    static var stopAnswer: Duration = .seconds(10)
+    static var stopAgainAfter: TimeInterval = 5
+    @ObservationIgnored private var stopAsked: Date?
+
     private func stop(_ reason: Stop) {
-        guard let connection, state == .working, stopping == nil else { return }
+        guard let connection, state == .working else { return }
+        if stopping != nil {
+            if let asked = stopAsked, Date().timeIntervalSince(asked) >= Self.stopAgainAfter { onHung?() }
+            return
+        }
         stopping = reason
+        stopAsked = Date()
+        let asked = generation
         // Without `cancel_queued` the CLI runs what is queued right after the
         // stop (measured 11-26): the messages written while it waited at a
         // limit went to the same limit, and Stop seemed to do nothing.
-        Task { _ = try? await connection.request({ ClaudeOutbound.interrupt(id: $0, cancelQueued: true) }, timeout: .seconds(10)) }
+        Task {
+            do {
+                _ = try await connection.request({ ClaudeOutbound.interrupt(id: $0, cancelQueued: true) }, timeout: Self.stopAnswer)
+            } catch {
+                // No answer, and the turn goes on: the program hangs.
+                if generation == asked, stopping != nil, state == .working { onHung?() }
+            }
+        }
+    }
+
+    /// Started again after it hung: what waited for it — never taken — is
+    /// the person's to send again, not lost.
+    func startsAgainHung() {
+        unsentMessages += waitingMessages
+        waitingMessages.removeAll()
+        unconfirmed.removeAll()
+        stopAsked = nil
+        beginRestart("hung")
     }
 
     /// «Отправить сейчас» (the operator's «1», 11-27): the step the agent is

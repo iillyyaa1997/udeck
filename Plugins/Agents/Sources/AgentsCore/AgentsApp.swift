@@ -584,7 +584,11 @@ public final class AgentsApp {
 
     private func press(_ id: String) {
         defer { withdrawAnswered() }
-        if id == "stop" { selected?.current.interrupt(); return }
+        if id == "stop" {
+            log.say("stop pressed: \(selected?.title ?? "none")")
+            selected?.current.interrupt()
+            return
+        }
         if id.hasPrefix("pin:") { pins.toggle(String(id.dropFirst(4)), home: home); return }
         if id.hasPrefix("ctx:") { pressContext(id); return }
         if id.hasPrefix("mcp:") { pressMcp(id); return }
@@ -596,7 +600,7 @@ public final class AgentsApp {
         if id.hasPrefix("side:") { pressSide(id); return }
         if id.hasPrefix("signin:") { signIn(String(id.dropFirst("signin:".count))); return }
         if id == "unsent:send" { selected?.sendUnsent(); return }
-        if id == "waiting:now" { selected?.current.sendNow(); return }
+        if id == "waiting:now" { log.say("send now pressed: \(selected?.title ?? "none")"); selected?.current.sendNow(); return }
         if id == "waiting:all" { selected?.current.sendNow(together: true); return }
         if id == "unsent:field" { selected?.putUnsentIntoField(); return }
         if pressClose(id) { return }
@@ -791,6 +795,7 @@ public final class AgentsApp {
                 guard let self, let session else { return }
                 reachedTheLimit(conversation, session, resets: resets)
             }
+            session.onHung = { [weak self] in self?.restartHung(conversation) }
         case .codex(let session):
             session.onAsk = { [weak self] ask in
                 guard let self else { return }
@@ -1069,6 +1074,21 @@ public final class AgentsApp {
             codexHistory = CodexSaved.list(threads)
         }
         render()
+    }
+
+    /// The chat's program took no stop (`ChatSession.onHung`): started again
+    /// from its transcript, where it was, what waited for it put back to be
+    /// sent, and said in the feed.
+    func restartHung(_ conversation: Conversation) {
+        guard let session = conversation.claude, session.sessionID != nil, !session.isEnded,
+              heldBack[conversation.id] == nil else { return }
+        log.say("claude \(session.sessionID ?? ""): took no stop — started again")
+        session.startsAgainHung()
+        Task {
+            await session.close()
+            await startClaude(session, resume: session.sessionID)
+            render()
+        }
     }
 
     /// The Claude session starts again — a new effort or login — continuing

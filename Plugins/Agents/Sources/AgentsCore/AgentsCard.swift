@@ -865,6 +865,10 @@ enum AgentsCard {
         }
         if text == "resumed" { return app.t("Продолжено из истории", "Resumed from history") }
         if text == "stopped" { return app.t("Остановлено", "Stopped") }
+        if text == "hung" {
+            return app.t("Программа чата не отвечала на «Стоп» — запустил её заново, разговор цел. Что ждало, — внизу, в «не отправлено»",
+                         "The chat's program took no Stop — started again, the conversation whole. What waited is below, not sent")
+        }
         if text == "not-sent" {
             return app.t("Сообщение не дошло до агента — оно внизу, в «не отправлено»",
                          "The message did not reach the agent — it is below, not sent")

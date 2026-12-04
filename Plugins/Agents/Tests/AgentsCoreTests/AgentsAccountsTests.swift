@@ -446,6 +446,48 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("a chat whose program takes no stop is started again where it was, what waited put back to send (12-04: «■ не работает»)",
+          arguments: [false, true])
+    func hungStartsAgain(_ pressedAgain: Bool) async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let (answer, again) = (ChatSession.stopAnswer, ChatSession.stopAgainAfter)
+        ChatSession.stopAnswer = pressedAgain ? .seconds(60) : .seconds(1)
+        ChatSession.stopAgainAfter = 0.5
+        defer { ChatSession.stopAnswer = answer; ChatSession.stopAgainAfter = again }
+        let app = app(home)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.send("[deaf] look")
+        try await until("the turn") { claude.state == .working }
+        try await until("its id") { claude.sessionID != nil }
+        conversation.send("1 пробуй")
+        let id = try #require(claude.sessionID)
+        claude.interrupt()
+        if pressedAgain {
+            // Pressed again at once: a double click, not a program that hangs.
+            claude.interrupt()
+            #expect(claude.state == .working)
+            try await Task.sleep(for: .seconds(0.7))
+            claude.interrupt()
+        }
+        try await until("started again") {
+            claude.state == .idle && claude.items.contains { if case .note(_, "hung") = $0 { true } else { false } }
+        }
+        #expect(claude.sessionID == id, "where it was")
+        #expect(claude.unsentMessages.map(\.text) == ["1 пробуй"])
+        #expect(claude.waitingMessages.isEmpty)
+        // And it takes a message again.
+        conversation.send("Look at the folder")
+        try await until("answered") {
+            for ask in claude.asks { claude.answer(ask, with: .allow) }
+            return claude.state == .idle && claude.items.contains { if case .user(_, "Look at the folder") = $0 { true } else { false } }
+        }
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a chat waiting at a limit when the plugin stopped waits again when it starts, and goes on by itself where there is room")
     func waitsAgainAfterAStart() async throws {
         let home = try home()

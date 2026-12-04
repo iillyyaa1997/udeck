@@ -716,6 +716,15 @@ while True:
         text = said(message)[0]
         if not NAMING:
             transcript(text)
+        if not NAMING and "[deaf]" in text:
+            # A program that hangs: it takes the message and then nothing, an interrupt neither (12-04).
+            echo(message)
+            out({"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-fake-1-0",
+                 "permissionMode": "default", "cwd": os.getcwd(), "claude_code_version": "2.1.332",
+                 "slash_commands": [], "capabilities": []})
+            out({"type": "system", "subtype": "status", "status": "requesting", "session_id": SESSION})
+            while True:
+                time.sleep(1)
         if not NAMING and (limited_wait() or "[hang]" in text):
             # At a limit the real one echoes the message only when interrupted.
             if not limited_wait():
