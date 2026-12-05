@@ -178,6 +178,8 @@ public enum CardReview {
                         }
                     case .button(let button): text(button.label, "\(path).bar.items[\(item)].button.label")
                     case .spacer: break
+                    case .mark(let mark): text(mark.text, "\(path).bar.items[\(item)].mark.text")
+                    case .note(let note): text(note.text, "\(path).bar.items[\(item)].note.text")
                     case .unsupported(let kind):
                         said.append("\(path).bar.items[\(item)] is a \"\(kind)\", which uDeck does not draw: it is left out")
                     }
@@ -192,6 +194,15 @@ public enum CardReview {
             case .canvas(let canvas):
                 text(canvas.kind, "\(path).canvas.kind")
                 text(canvas.payload, "\(path).canvas.payload")
+            case .group(let group):
+                if group.rows.count > limits.rows {
+                    said.append("\(path).group has \(group.rows.count) rows, and uDeck draws the first \(limits.rows)")
+                }
+                if group.rows.contains(where: { if case .group = $0 { true } else { false } }) {
+                    said.append("\(path).group has a group in it, which uDeck draws as its rows alone")
+                }
+            case .note(let note):
+                text(note.text, "\(path).note.text")
             case .unsupported(let kind):
                 text(kind, "the name of the type of \(path)")
             }

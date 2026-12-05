@@ -316,9 +316,28 @@ extension Card {
                         .button(BarButton(id: button.id, icon: button.icon, label: button.label.map(trim),
                                           options: button.options.map(options), note: button.note.map(trim)))
                     case .spacer: .spacer
+                    case .mark(let mark): .mark(BarTitle(text: trim(mark.text), tone: mark.tone))
+                    case .note(let note): .note(BarTitle(text: trim(note.text), tone: note.tone))
                     case .unsupported(let kind): .unsupported(kind: trim(kind))
                     }
                 }, divider: bar.divider))
+
+            case .group(let group):
+                // A group's rows count among the card's; a group in a group
+                // is its rows alone, drawn flat.
+                if group.rows.count > limits.rows { cut = true }
+                return .group(CardGroup(rows: group.rows.prefix(limits.rows).flatMap { inner -> [CardRow] in
+                    if case .group(let deeper) = inner {
+                        cut = true
+                        return deeper.rows.prefix(limits.rows).map { trimRow($0, nested: nested) }.filter {
+                            if case .group = $0 { false } else { true }
+                        }
+                    }
+                    return [trimRow(inner, nested: nested)]
+                }, accent: group.accent))
+
+            case .note(let note):
+                return .note(CardNote(text: trim(note.text), tone: note.tone, dot: note.dot))
 
             case .unsupported(let kind):
                 // The diagnostic is drawn, and a row's *name* comes straight

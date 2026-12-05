@@ -320,6 +320,13 @@ public enum ContractFeatures {
         // A meter on one line in the card's own text, and a line over a bar:
         // a list of accounts and their limits (12-04, the operator's «1»).
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 47)), [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")])
+        // Tiles, a note, a mark and a note on a bar: an account and its limits
+        // as tiles (12-05, the operator's «1»).
+        add(.next, [.row("group"), .row("note")])
+        add(.next, CardGroup.CodingKeys.allCases.map { .rowField(row: "group", field: $0.stringValue) })
+        add(.next, CardNote.CodingKeys.allCases.map { .rowField(row: "note", field: $0.stringValue) })
+        add(.next, ["mark", "note"].map { .rowField(row: "bar.items", field: $0) })
+        add(.next, ["text", "tone"].flatMap { field in ["bar.mark", "bar.note"].map { .rowField(row: $0, field: field) } })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
@@ -497,6 +504,12 @@ public enum ContractFeatures {
                     }
                     menuInside(inner)
                 }
+            case "group":
+                for field in present(body?.object) { used.insert(.rowField(row: "group", field: field)) }
+                walk(body?.object?.first("rows")?.array ?? [])
+            case "note":
+                for field in present(body?.object) { used.insert(.rowField(row: "note", field: field)) }
+                if let tone = body?.object?.first("tone")?.string { used.insert(.tone(tone)) }
             case "feed":
                 for entry in body?.array ?? [] {
                     for field in present(entry.object) { used.insert(.rowField(row: "feed", field: field)) }

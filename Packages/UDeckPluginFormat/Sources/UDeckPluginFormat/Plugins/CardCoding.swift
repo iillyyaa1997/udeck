@@ -80,7 +80,7 @@ extension CardRow {
     /// The row types a card may use: the one key each row object has. Every
     /// one is dated in the release registry (`ContractFeatures`).
     public enum Kind: String, Sendable, CaseIterable {
-        case text, kv, meter, list, spark, table, log, canvas, chips, feed, ask, input, bar
+        case text, kv, meter, list, spark, table, log, canvas, chips, feed, ask, input, bar, group, note
     }
 }
 
@@ -116,6 +116,8 @@ extension CardRow: Codable {
         case .ask?: self = .ask(try container.decode(AskRow.self, forKey: key))
         case .input?: self = .input(try container.decode(InputRow.self, forKey: key))
         case .bar?: self = .bar(try container.decode(BarRow.self, forKey: key))
+        case .group?: self = .group(try container.decode(CardGroup.self, forKey: key))
+        case .note?: self = .note(try container.decode(CardNote.self, forKey: key))
         case nil: self = .unsupported(kind: key.stringValue)
         }
     }
@@ -136,6 +138,8 @@ extension CardRow: Codable {
         case .ask(let value): try container.encode(value, forKey: AnyCodingKey("ask"))
         case .input(let value): try container.encode(value, forKey: AnyCodingKey("input"))
         case .bar(let value): try container.encode(value, forKey: AnyCodingKey("bar"))
+        case .group(let value): try container.encode(value, forKey: AnyCodingKey("group"))
+        case .note(let value): try container.encode(value, forKey: AnyCodingKey("note"))
         case .unsupported(let kind):
             // Round-tripping an unsupported row would fabricate a body this
             // build never understood. Encode the marker instead, honestly.

@@ -160,6 +160,32 @@ struct BarRowTests {
         #expect(ContractFeatures.release(of: .rowField(row: "input", field: "draft")) == .released(SemanticVersion(major: 0, minor: 9, patch: 45)))
     }
 
+    @Test("a tile of rows, a note, a mark and a note on a bar: read, kept by the drawing limits, a group in a group drawn flat; contract fields of the next release")
+    func tiles() throws {
+        let json = #"{"rows":[{"group":{"accent":true,"rows":[{"bar":{"id":"a","items":[{"mark":{"text":"✳","tone":"wait"}},{"title":{"text":"main"}},{"note":{"text":"· this chat","tone":"info"}},{"spacer":true},{"note":{"text":"resets fri 04:00"}}]}},{"meter":{"value":0.31,"label":"week","caption":"31%","inline":true,"state":"ok"}},{"note":{"text":"at this pace the week ends in 19 h","tone":"warn","dot":true}}]}}]}"#
+        let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
+        guard case .group(let group) = card.rows[0], case .bar(let bar) = group.rows[0], case .note(let note) = group.rows[2] else {
+            Issue.record("not a tile: \(card.rows)")
+            return
+        }
+        #expect(group.accent == true && group.rows.count == 3)
+        #expect(bar.items[0] == .mark(BarTitle(text: "✳", tone: .wait)) && bar.items[2] == .note(BarTitle(text: "· this chat", tone: .info)))
+        #expect(note == CardNote(text: "at this pace the week ends in 19 h", tone: .warn, dot: true))
+        #expect(card.withinDrawingLimits() == card)
+        #expect(try JSONDecoder().decode(Card.self, from: JSONEncoder().encode(card)) == card, "written as it was read")
+        // A tone this build does not know is no tone; a group in a group is its rows.
+        let odd = try JSONDecoder().decode(Card.self, from: Data(#"{"rows":[{"note":{"text":"x","tone":"violet"}},{"group":{"rows":[{"group":{"rows":[{"text":"inner"}]}}]}}]}"#.utf8))
+        #expect(odd.rows[0] == .note(CardNote(text: "x")))
+        #expect(odd.withinDrawingLimits().rows[1] == .group(CardGroup(rows: [.text("inner")])))
+        let object = try #require(StrictJSON.parse(Array(json.utf8)).value?.object)
+        let used = ContractFeatures.used(byCard: object)
+        for feature: ContractFeature in [.row("group"), .row("note"), .rowField(row: "bar.items", field: "mark"),
+                                         .rowField(row: "bar.items", field: "note"), .rowField(row: "group", field: "accent")] {
+            #expect(used.contains(feature), "\(feature)")
+            #expect(ContractFeatures.release(of: feature) == .next, "\(feature)")
+        }
+    }
+
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")
     func feedFiles() throws {
         let json = #"{"rows":[{"feed":[{"id":"1","role":"user","text":"look","files":["/tmp/a.png","/tmp/b.txt"]}]}]}"#

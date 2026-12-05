@@ -333,7 +333,10 @@ What uDeck writes:
 * `hello` — first, and again after each restart — yours, or uDeck's: the
   card's size in grid cells and uDeck's language. Draw for that size: a small
   card wants less on it, and print the card on every `hello`, even one the
-  same as the last you printed.
+  same as the last you printed. From the uDeck release after 0.9.50 it also
+  says `rows`, the row types that uDeck draws: an older uDeck draws a row it
+  does not know as a line saying so, so send a newer type — `group`, `note` —
+  only to a uDeck whose `rows` names it.
 * `size` — the card was resized, or shown somewhere else. The person can show
   any card as a whole tab of the panel, in a window of its own or in a mini
   window above every other (uDeck 0.9.8 and later): the size is then that
@@ -526,7 +529,20 @@ type keys is an error, not a guess, and uDeck will say so rather than pick one.
                                                // the caption on one line, in the card's own
                                                // text, the captions lined up on the right —
                                                // a list of like measures; an older uDeck
-                                               // draws it as any meter
+                                               // draws it as any meter. From the release
+                                               // after 0.9.50 its bar is thin and soft —
+                                               // green, yellow for `warn`, red for `crit` —
+                                               // and one at 1 and `crit` is spent: an empty
+                                               // pink track, its caption pink
+{ "group": { "accent": true, "rows": [ … ] } }  // the release after 0.9.50: rows on a tile of
+                                               // their own, a faint ground and rounded
+                                               // corners, tinted blue with `accent` — one of
+                                               // several like things, as an account and its
+                                               // limits; a group in a group is its rows alone
+{ "note": { "text": "the week ends in 19 h", "tone": "warn", "dot": true } }
+                                               // the release after 0.9.50: a short line of
+                                               // small text in its tone (dimmed without one),
+                                               // a dot of the tone before it with `dot`
 
 { "list": [
     { "text": "u-pilot", "note": "1d15h", "icon": "wait", "state": "warn" },
@@ -701,7 +717,11 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   `id`; `details` are then not shown), a `button`
   (an icon, a `label` or both; a click sends `press` with its `id`, and with
   `options` it opens them as a menu and sends `choose`), and a `spacer`, after
-  which everything sits at the right edge. With `divider: true`, uDeck 0.9.47
+  which everything sits at the right edge. From the release after 0.9.50 a
+  bar also takes a `mark` — `{ "text": "✳", "tone": "wait" }`, a sign in a
+  small square tinted its tone: what kind of thing the line is about — and a
+  `note`, `{ "text": "resets fri 04:00" }`, small text, dimmed or in its
+  `tone`; an older uDeck leaves them out. With `divider: true`, uDeck 0.9.47
   and later, a thin line is drawn over the bar, from what comes before it — the
   heading of one of several like groups, an account in a list of accounts in
   a badge's `details`; an older uDeck draws the bar without it. The title gives way first when the

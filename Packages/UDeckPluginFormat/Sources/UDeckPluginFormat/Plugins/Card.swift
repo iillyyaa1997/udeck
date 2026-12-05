@@ -471,6 +471,45 @@ public struct InputFill: Codable, Equatable, Sendable {
     }
 }
 
+/// Rows on a tile of their own (the release after 0.9.50): a faint ground and
+/// rounded corners; `accent`, tinted — the one of them that is this place's.
+/// A group in a group is drawn as its rows alone.
+public struct CardGroup: Codable, Equatable, Sendable {
+    public var rows: [CardRow]
+    public var accent: Bool?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case rows, accent }
+
+    public init(rows: [CardRow], accent: Bool? = nil) {
+        self.rows = rows
+        self.accent = accent
+    }
+}
+
+/// A short line of small text (the release after 0.9.50), in its `tone`, or
+/// dimmed without one; `dot`, a dot of the tone before it.
+public struct CardNote: Codable, Equatable, Sendable {
+    public var text: String
+    public var tone: CardTone?
+    public var dot: Bool?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case text, tone, dot }
+
+    public init(text: String, tone: CardTone? = nil, dot: Bool? = nil) {
+        self.text = text
+        self.tone = tone
+        self.dot = dot
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        // Lenient: a tone this build does not know is no tone.
+        tone = (try? c.decodeIfPresent(CardTone.self, forKey: .tone)) ?? nil
+        dot = (try? c.decodeIfPresent(Bool.self, forKey: .dot)) ?? nil
+    }
+}
+
 /// One line of a card's body.
 public enum CardRow: Equatable, Sendable {
     case text(String)
@@ -488,6 +527,12 @@ public enum CardRow: Equatable, Sendable {
     case input(InputRow)
     /// A line of titles, menus, buttons and badges (0.9.4).
     case bar(BarRow)
+    /// Rows together on a tile of their own (the release after 0.9.50): one
+    /// of several like things — an account and its limits.
+    case group(CardGroup)
+    /// A short line in a tone, with a dot before it or not (the release
+    /// after 0.9.50): what a group's figures mean.
+    case note(CardNote)
 
     /// A row this build does not understand.
     ///

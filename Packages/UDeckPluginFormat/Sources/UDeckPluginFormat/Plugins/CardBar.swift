@@ -411,10 +411,16 @@ public enum BarItem: Equatable, Sendable {
     case menu(CardMenu)
     case button(BarButton)
     case spacer
+    /// A sign in a small tinted square (the release after 0.9.50): what kind
+    /// of thing the line is about — `✳`, `◎`.
+    case mark(BarTitle)
+    /// Small text, dimmed or in its tone (the release after 0.9.50): «· этот
+    /// чат» beside a title, «сброс пт 04:00» at the right.
+    case note(BarTitle)
     /// An item this build does not understand: skipped when drawn.
     case unsupported(kind: String)
 
-    public enum Kind: String, Sendable, CaseIterable { case title, tag, badge, menu, button, spacer }
+    public enum Kind: String, Sendable, CaseIterable { case title, tag, badge, menu, button, spacer, mark, note }
 }
 
 extension BarItem: Codable {
@@ -433,6 +439,8 @@ extension BarItem: Codable {
         case .menu?: self = .menu(try container.decode(CardMenu.self, forKey: key))
         case .button?: self = .button(try container.decode(BarButton.self, forKey: key))
         case .spacer?: self = .spacer
+        case .mark?: self = .mark(try container.decode(BarTitle.self, forKey: key))
+        case .note?: self = .note(try container.decode(BarTitle.self, forKey: key))
         case nil: self = .unsupported(kind: key.stringValue)
         }
     }
@@ -446,6 +454,8 @@ extension BarItem: Codable {
         case .menu(let value): try container.encode(value, forKey: AnyCodingKey("menu"))
         case .button(let value): try container.encode(value, forKey: AnyCodingKey("button"))
         case .spacer: try container.encode(true, forKey: AnyCodingKey("spacer"))
+        case .mark(let value): try container.encode(value, forKey: AnyCodingKey("mark"))
+        case .note(let value): try container.encode(value, forKey: AnyCodingKey("note"))
         case .unsupported(let kind): try container.encode(true, forKey: AnyCodingKey(kind))
         }
     }
