@@ -9072,21 +9072,26 @@ def check_field_menu_room(machine, check_dir, lab):
 
 
 def check_limits_list(machine, check_dir, lab):
-    """«Лимит N%» beside the context, and its list on a click (12-04, the operator's «1» twice): each account a heading,
-    the chat's first with «этот чат», its 5 hours and week left on a line each with the figure on the right, a line
-    between accounts — drawn in the card's own text, never the monospaced caption over the bar he found ugly."""
-    # A second account, its limits what the stand-in CLI says for it: a line between the two.
+    """«Лимит N%» beside the context, and its list on a click, as tiles (12-05, the operator's «1» of the page of tiles:
+    «1 но как-то получше, и с маленьких букв»): an account a tile, the chat's tinted with «· этот чат» by its name, its
+    5 hours and week in small letters, pers2's week used up — 100% and «исчерпана» — and Codex's tile last."""
+    # A second account, its limits what the stand-in CLI says for it: its week used up.
     machine.ssh.run(
         "mkdir -p ~/.claude-pers2 && printf '%s' '{\"oauthAccount\": {\"emailAddress\": \"lab@example.com\"}}' > ~/.claude-pers2/.claude.json"
         " && printf '%s' '{\"five_hour\": {\"utilization\": 40}, \"seven_day\": {\"utilization\": 100}}' > ~/.claude-pers2/fake-usage.json",
         "a second account, pers2")
-    _look(machine, check_dir, lab, "limits 0 open", True, {})
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    # Signed in to Codex, as Agents reads its limits only then.
+    machine.ssh.run(f"mkdir -p ~/lab-chat ~/.codex && cp {shlex.quote(str(AGENTS_ROOT))}/Tests/fake-codex.py ~/lab-chat/fake-codex.py"
+                    " && printf '{}' > ~/.codex/auth.json",
+                    "a stand-in Codex, signed in, whose limits are read too")
+    _look(machine, check_dir, lab, "limits 0 open", True, {"codex": f"{home}/lab-chat/fake-codex.py"})
     badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
                      if w.frame and w.identifier == "row.status.badge.details"), key=lambda w: w.frame[0])
     if len(badges) < 2:
         raise CheckFailed(f"{len(badges)} badges with a list among the status badges, not the context's and «Лимит»")
     # Which is «Лимит»: the one whose list says «этот чат» (their labels may read alike).
-    words = ""
+    words, inside = "", []
     for index, badge in enumerate(badges):
         machine.click(*_middle(badge.frame), f"the status badge {index + 1} of {len(badges)}")
         machine.sleep(1.5)
@@ -9101,11 +9106,16 @@ def check_limits_list(machine, check_dir, lab):
         machine.click(*_middle(badges[-1].frame), "the last status badge again, for the picture")
         machine.sleep(1.5)
         machine.screenshot(check_dir, "limits 1 no list found")
+    tiles = [w for w in inside if w.identifier in ("row.group", "row.group.accent")]
     print("limits list:", words[:600])
+    print("limits tiles:", [(w.identifier, w.frame) for w in tiles])
     expect("этот чат" in words, f"no badge's list says «этот чат»: {words[:300]}")
-    expect("5 часов" in words and "Неделя" in words, f"the list has no 5 hours and week: {words[:300]}")
-    expect("pers2" in words and "100%" in words, f"the second account, its week used up, is not in the list: {words[:300]}")
-
+    expect(len(tiles) >= 3, f"the list is {len(tiles)} tiles, not one an account — the chat's, pers2's and Codex's: {words[:300]}")
+    expect([w.identifier for w in tiles].count("row.group.accent") == 1, f"not one tile tinted as the chat's: {[w.identifier for w in tiles]}")
+    expect("неделя" in words and "Неделя" not in words, f"the list is not in small letters: {words[:300]}")
+    expect("pers2" in words and "100%" in words and "исчерпана" in words,
+           f"pers2, its week used up, is not said so in the list: {words[:300]}")
+    expect("codex" in words, f"Codex's tile is not in the list: {words[:300]}")
 
 def check_panel_tabs(machine, check_dir, lab):
     """Q280 «3»: the tabs stand in the band over the cards, beside the notch; each has a panel size of its own — one dragged, another's is as it was; another tab pressed, the panel takes its size and the tab stays under the pointer; kept when uDeck is started again."""
