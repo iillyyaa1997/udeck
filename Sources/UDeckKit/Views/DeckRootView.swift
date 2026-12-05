@@ -109,7 +109,8 @@ public struct DeckRootView: View {
                     if shell.phase == .open, shell.isSettled {
                         PanelResizeHandles(style: .current, theme: theme, pointerOnPanel: pointerOnPanel,
                                            top: shell.topOverhang, resizing: shell.resizing,
-                                           onResize: shell.onResize, onReset: shell.onResetSize)
+                                           onResize: shell.onResize, onReset: shell.onResetSize,
+                                           radius: PanelChrome.cornerRadius(phase: shell.phase, metrics: model.settings.panel))
                     }
                 }
                 .onHover { pointerOnPanel = $0 }

@@ -8931,7 +8931,7 @@ def _middle(frame):
 
 
 def check_panel_resize(machine, check_dir, lab):
-    """Q271 «1» on a dark panel: the strip at the bottom and the side edges shown with the pointer on the panel; the bottom dragged — taller, down only; a side — wider to both sides, centred; a double click — the screen's own size; kept in the settings for the screen."""
+    """Q271 «1» on a dark panel, its sides as chosen 12-05 (no side strips: a side lit with the pointer at it, the bottom corners, one lit under the pointer); the strip at the bottom shown with the pointer on the panel; the bottom dragged — taller, down only; a side — wider to both sides, centred; a double click — the screen's own size; kept in the settings for the screen."""
     _look(machine, check_dir, lab, "resize 0 open", True, {}, height=8)
 
     def under_the_field(step):
@@ -8948,6 +8948,16 @@ def check_panel_resize(machine, check_dir, lab):
     machine.click(_middle(bottom)[0], _middle(bottom)[1] - 60, "the panel, the pointer on it")
     machine.sleep(1)
     machine.screenshot(check_dir, "resize 1 pointer on the panel")
+    # 12-05 (82-mockups/13b, 13c): no side strips; a side lights with the pointer at it, a corner under it stretches.
+    machine.move_pointer(*_middle(right), "to the right edge")
+    machine.sleep(0.8)
+    machine.screenshot(check_dir, "resize 1b the right edge lit")
+    corner = _handle_frame(machine, "bottomRight", "the corner")
+    print("resize corner:", corner)
+    machine.move_pointer(int(corner[0] + corner[2] - 3), int(corner[1] + corner[3] / 2), "to the bottom right corner")
+    machine.sleep(0.8)
+    machine.screenshot(check_dir, "resize 1c the corner lit")
+    machine.move_pointer(_middle(bottom)[0], _middle(bottom)[1] - 60, "back over the panel")
     x, y = _middle(bottom)
     machine.drag(x, y, x, y + 120, "the bottom strip 120 points down")
     machine.sleep(1.5)
@@ -9009,6 +9019,23 @@ def check_panel_resize(machine, check_dir, lab):
     for line in said.splitlines():
         if "panel" in line:
             print("resize log:", line.split("] ", 1)[-1][:200])
+
+    # The corner: wider to both sides and taller at once; a double click on it — the screen's own size again.
+    before = {name: _handle_frame(machine, name, "before the corner") for name in ("bottom", "left", "right", "bottomRight")}
+    x, y = int(before["bottomRight"][0] + before["bottomRight"][2] - 3), int(before["bottomRight"][1] + before["bottomRight"][3] - 4)
+    machine.drag(x, y, x + 40, y + 40, "the bottom right corner 40 points out and down")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "resize 6 the corner dragged")
+    after = {name: _handle_frame(machine, name, "after the corner") for name in ("bottom", "left", "right")}
+    print("resize corner dragged:", before, "→", after)
+    expect(abs((after["bottom"][1] - before["bottom"][1]) - 40) <= 3, f"the corner took the bottom {after['bottom'][1] - before['bottom'][1]} down, not 40")
+    expect(abs((after["right"][0] - before["right"][0]) - 40) <= 3 and abs((before["left"][0] - after["left"][0]) - 40) <= 3,
+           f"the corner did not widen it to both sides by 40: left {before['left'][0]}→{after['left'][0]}, right {before['right'][0]}→{after['right'][0]}")
+    x, y = _middle(_handle_frame(machine, "bottomRight", "before the corner's double click"))
+    machine.double_click(x + 5, y + 5, "the corner, twice")
+    machine.sleep(1.5)
+    back = _handle_frame(machine, "bottom", "after the corner's double click")
+    expect(abs(back[1] - bottom[1]) <= 3, f"the corner's double click left the bottom at {back[1]}, not {bottom[1]}")
 
 
 def check_field_menu_room(machine, check_dir, lab):
