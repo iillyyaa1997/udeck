@@ -1374,6 +1374,17 @@ struct BarRowView: View {
                     BarButtonView(button: button, row: bar.id, theme: theme, send: send)
                 case .item(.spacer):
                     Spacer(minLength: 4)
+                case .item(.mark(let mark)):
+                    // What kind of thing the line is about: ✳ Claude, ◎ Codex.
+                    let color = mark.tone.map { SoftTones.color($0, theme) } ?? theme.muted
+                    Text(mark.text).font(.system(size: 11)).foregroundStyle(color)
+                        .frame(width: 18, height: 18)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(color.opacity(0.2)))
+                        .fixedSize()
+                case .item(.note(let note)):
+                    Text(note.text).font(theme.smallFont)
+                        .foregroundStyle(note.tone.map { SoftTones.color($0, theme) } ?? theme.dim)
+                        .lineLimit(1).fixedSize()
                 case .item(.unsupported):
                     EmptyView()
                 }
