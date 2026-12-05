@@ -124,8 +124,7 @@ struct AgentsCallTests {
         // The tests' claude has no uDeck server: given `call`, as one started by the plugin is.
         claude.calls = true
         conversation.send("Hello [notice-turn]")
-        try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && counts(app).background == 1 }
-        #expect(done(said).count == 2)
+        try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && done(said).count == 2 }
         #expect(!conversation.remindCall)
         #expect(app.mcpReply("call", arguments: ["text": "done"], callers: [], chat: conversation.id.uuidString).isError)
         for agent in conversation.agents.values { await agent.close() }
@@ -142,8 +141,8 @@ struct AgentsCallTests {
         try await until("idle") { claude.state == .idle }
         #expect(!claude.calls, "started without uDeck's server here: no `call`")
         conversation.send("Hello [notice-turn]")
-        try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && counts(app).background == 1 }
-        #expect(done(said).count == 2, "both ends said")
+        try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && done(said).count == 2 }
+        #expect(counts(app) == CallCounts(), "not counted: the counts are of the new rule only")
         #expect(!conversation.remindCall)
         #expect(app.mcpReply("call", arguments: ["text": "done"], callers: [], chat: conversation.id.uuidString).isError)
         // A keeper's record says whether its claude was given `call`; one of before, nothing — it cannot.
@@ -156,7 +155,7 @@ struct AgentsCallTests {
 
     @Test("an idle chat that cannot call is one to start anew; not one that can, waits, or runs more than the limit watcher")
     func restartable() async throws {
-        let (app, home, _) = app()
+        let (app, home, said) = app()
         defer { try? FileManager.default.removeItem(at: home) }
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
         await app.newConversation(in: home, provider: .claude)
@@ -164,7 +163,7 @@ struct AgentsCallTests {
         let claude = try #require(conversation.claude)
         try await until("idle") { claude.state == .idle }
         conversation.send("Hello")
-        try await untilAllowing("the turn's end", claude) { claude.state == .idle && claude.sessionID != nil && counts(app).person == 1 }
+        try await untilAllowing("the turn's end", claude) { claude.state == .idle && claude.sessionID != nil && done(said).count == 1 }
         #expect(AgentsApp.restartsForCalls(claude, conversation), "idle, cannot call, nothing running")
         let watcher = BackgroundTask(id: "b1", kind: "local_bash", description: "claude limit watcher", toolUseID: nil, startedAt: Date())
         claude.backgroundTasks = [watcher]

@@ -123,13 +123,14 @@ extension AgentsApp {
     func turnEndSaid(_ conversation: Conversation, byThePerson: Bool, now: Date = Date()) -> Bool {
         let called = conversation.calledThisTurn
         conversation.calledThisTurn = false
+        // Off, or a chat whose model cannot call — started before it could:
+        // every turn's end said, as before, and not counted — the counts are
+        // of the new rule only.
+        guard callEnabled, conversation.current.calls else { return true }
         let model = conversation.current.modelName ?? conversation.current.provider.rawValue
         callStats.note(model: model, byThePerson: byThePerson, called: called, at: now)
         callStats.save(home: home)
         let who = byThePerson ? "the person's" : "the CLI's own"
-        // Off, or a chat whose model cannot call — started before it could:
-        // every turn's end said, as before.
-        guard callEnabled, conversation.current.calls else { return true }
         if called {
             log.say("turn end of «\(conversation.title)» (\(model)), \(who): called")
             return false
