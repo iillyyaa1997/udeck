@@ -62,3 +62,16 @@ public enum FullscreenDetector {
             ?? 0
     }
 }
+
+/// Whether a menu's window is on screen — any application's: windows at the
+/// pop-up menu level, read like the fullscreen test, with no permission and no
+/// title read. Unreadable, it says yes: the system's word stands.
+public enum MenuWindows {
+    public static func anyOnScreen() -> Bool {
+        guard let windows = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+        ) as? [[String: Any]] else { return true }
+        let layers = windows.compactMap { $0[kCGWindowLayer as String] as? Int }
+        return MenuTracking.anyMenu(layers: layers, menuLevel: Int(CGWindowLevelForKey(.popUpMenuWindow)))
+    }
+}

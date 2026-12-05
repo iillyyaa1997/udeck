@@ -880,6 +880,44 @@ def check_a_click_past_a_restored_panel(machine, check_dir, lab):
         story.keep()
 
 
+# The system's word that a menu began — and nothing else: no menu, no end. Posted by osascript, as the probes ask System Events.
+MENU_BEGUN = (
+    'ObjC.import("Foundation"); '
+    "$.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("
+    '"com.apple.HIToolbox.beginMenuTrackingNotification", $(), $(), true)'
+)
+
+
+def check_a_menu_said_begun_with_no_end(machine, check_dir, lab):
+    """A menu said begun with no end, and none on screen, holds the gesture back a moment only.
+
+    12-05: a begin at 22:06:33 had no end until 22:09:43, and for three
+    minutes every push at the top was turned away as «menuTracking» with no
+    menu anywhere (the operator: «я не мог открыть чат, наведя мышку на
+    остров, много раз»). Here the word alone is posted in the guest's session;
+    two seconds on, the gesture opens the panel, and uDeck's log says it let
+    the word go — which also proves the word reached it.
+    """
+    log = _prepare(machine, check_dir, lab)
+    story = panel.Story(machine, log, check_dir, lab.note)
+    try:
+        step = "the system's word that a menu began, with no menu and no end"
+        machine.ssh.run(f"/usr/bin/osascript -l JavaScript -e {shlex.quote(MENU_BEGUN)}", step)
+        machine.sleep(2)
+        panel.reveal(machine, story, "the gesture two seconds after a menu said begun, none on screen")
+        machine.screenshot(check_dir, "the panel after a menu said begun")
+        said = machine.ssh.ask(
+            "/usr/bin/log show --last 2m --style compact --predicate "
+            f"{shlex.quote(f'subsystem == \"{panel.SUBSYSTEM}\" AND category == \"gesture\"')} 2>/dev/null | tail -n 20",
+            "reading what the gesture said").stdout
+        lines = [line.split(":gesture] ", 1)[1] for line in said.splitlines() if ":gesture] " in line]
+        lab.note(f"   the gesture's log: {lines[-8:]}")
+        expect(any("with no end and no menu on screen: let go" in line for line in lines),
+               f"uDeck's log does not say it let the begun menu go: {lines[-8:] or 'nothing'}")
+    finally:
+        story.keep()
+
+
 def check_a_switch_after_a_choice_in_a_menu(machine, check_dir, lab):
     """A choice in one of uDeck's own menus, then a switch with no click: still an interruption.
 
