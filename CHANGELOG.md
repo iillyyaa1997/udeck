@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.50] — 2026-12-05
 
 - What a chat's feed did that matters when it is seen black again — grew
   much shorter at once, stood past its end, was drawn empty — is kept in
