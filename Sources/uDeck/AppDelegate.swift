@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.loginItem = SystemLoginItem()
         // Resident plugins: their notifications, and the folders they ask for.
         updater.notifier.muted = { [weak model] in model?.settings.mutesSounds ?? false }
+        updater.notifier.volume = { [weak model] in model?.settings.soundVolume ?? 0.45 }
+        model.playSoundPreview = { [weak self] in self?.updater.notifier.playPreview() }
         // Silent with «Тихо» on (Q259 «1»), and while what it is about is in
         // front of the person (Q257 «1»).
         model.onPluginNotice = { [weak self, weak model] plugin, notice in

@@ -56,6 +56,16 @@ final class UpdateNotifier: NSObject, UNUserNotificationCenterDelegate, NSUserNo
     private let noticeSounds = NoticeSoundPlayer()
     /// Whether «Тихо» is on (Q259 «1»): uDeck makes no sound.
     var muted: () -> Bool = { false }
+    /// How loud its sounds are, 0…1 (the «Звуки» section, 12-05).
+    var volume: () -> Double = { 0.45 } {
+        didSet { noticeSounds.volume = volume }
+    }
+
+    /// «Прослушать»: «нужен ты» at the loudness chosen — also with «Тихо» on,
+    /// since it was asked for.
+    func playPreview() {
+        noticeSounds.play(own: .waiting)
+    }
 
     /// One of uDeck's own sounds, unless «Тихо» is on — for what is no
     /// notification: something broke.

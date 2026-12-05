@@ -625,7 +625,7 @@ def _keep(check_dir, name, text, lab):
 
 
 # The sections of the settings window, in the sidebar's order (`SettingsView.Section`).
-SECTIONS = ("general", "opening", "look", "plugins", "about")
+SECTIONS = ("general", "opening", "look", "sounds", "plugins", "about")
 
 # How far the sidebar's first row may move between two sections before the
 # window's content is said to have moved: a point of rounding either way.

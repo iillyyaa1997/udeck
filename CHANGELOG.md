@@ -8,6 +8,14 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **How loud uDeck's sounds are, a setting of its own**: Settings → Звуки, a
+  slider between the quiet and the loud speaker, its figure beside it and
+  «Прослушать»; 45% unless chosen. It is every sound of uDeck's — each chat's
+  own, «нужен ты», «сделано», «обновление», «лимит», «ошибка» — and the Mac's
+  volume stays as it is. «Тихо», the menu's switch, is there too.
+
 ## [0.9.48] — 2026-12-05
 
 - The line between accounts in the limits' list runs the list's whole width;

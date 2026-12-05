@@ -46,6 +46,13 @@ public enum Phrase: Sendable, Equatable {
     case sectionLook
     case sectionPlugins
     case sectionAbout
+    // Звуки (12-05)
+    case sectionSounds
+    case soundsNotices
+    case soundsVolume
+    case soundsListen
+    case soundsQuietNote
+    case soundsNote
 
     // MARK: - Opening
 

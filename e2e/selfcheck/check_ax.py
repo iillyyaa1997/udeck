@@ -561,7 +561,7 @@ def check_the_helper_reads_what_system_events_read(machine, check_dir, lab):
         ui.open_settings_and_wait(machine, "opening the settings")
         compare_windows_and_menu(machine, comparison, "Settings open", ui.SETTINGS_WINDOW)
         ui.place_settings(machine, "placing the settings window")
-        for section in ("general", "opening", "look", "plugins", "about"):
+        for section in ("general", "opening", "look", "sounds", "plugins", "about"):
             ui.click(machine, f"section.{section}", f"choosing {section}")
             machine.sleep(config.SETTLE_SECONDS)
             machine.screenshot(check_dir, f"settings {section}")

@@ -34,6 +34,12 @@ struct Russian: Vocabulary {
         case .sectionLook: "Вид"
         case .sectionPlugins: "Плагины"
         case .sectionAbout: "О программе"
+        case .sectionSounds: "Звуки"
+        case .soundsNotices: "Уведомления"
+        case .soundsVolume: "Громкость"
+        case .soundsListen: "Прослушать"
+        case .soundsQuietNote: "То же, что в меню uDeck в строке меню"
+        case .soundsNote: "Касается всех звуков uDeck: у каждого чата свой, «нужен ты», «сделано», «обновление», «лимит», «ошибка». Громкость Mac не меняется."
 
         // Появление
         case .openingEdgeGroup: "Курсор у верхнего края"

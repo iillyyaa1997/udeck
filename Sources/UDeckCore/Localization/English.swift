@@ -30,6 +30,12 @@ struct English: Vocabulary {
         case .sectionLook: "Look"
         case .sectionPlugins: "Plugins"
         case .sectionAbout: "About"
+        case .sectionSounds: "Sounds"
+        case .soundsNotices: "Notifications"
+        case .soundsVolume: "Volume"
+        case .soundsListen: "Play"
+        case .soundsQuietNote: "The same as in uDeck's menu in the menu bar"
+        case .soundsNote: "All of uDeck's sounds: each chat's own, “needs you”, “done”, “updated”, “limit”, “something broke”. The Mac's volume stays as it is."
 
         // Opening
         case .openingEdgeGroup: "Cursor at the top edge"

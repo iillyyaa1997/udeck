@@ -189,6 +189,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Whether «Тихо» is on.
     public var mutesSounds: Bool { soundsMuted ?? false }
 
+    /// How loud uDeck's sounds are — the chats' own, «нужен ты», «сделано»,
+    /// «обновление», «лимит», «ошибка» — 0…1 of the Mac's volume, which it
+    /// leaves as it is (12-05, the operator: «хочу отдельную настройку для
+    /// уведомлений, а то они громкие», a «Звуки» section, «1»); `nil` for the
+    /// shipped answer, 45%.
+    public var noticeVolume: Double?
+
+    /// The loudness in force: 45% unless chosen, kept within 0…1.
+    public var soundVolume: Double { min(max(noticeVolume ?? 0.45, 0), 1) }
+
     public init(
         version: Int = 1,
         density: Density = .normal,
@@ -213,7 +223,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         officialCatalogue: Bool? = nil,
         autoUpdateVerified: Bool? = nil,
         linkedFolderRunLog: Bool? = nil,
-        soundsMuted: Bool? = nil
+        soundsMuted: Bool? = nil,
+        noticeVolume: Double? = nil
     ) {
         self.version = version
         self.density = density
@@ -239,6 +250,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.autoUpdateVerified = autoUpdateVerified
         self.linkedFolderRunLog = linkedFolderRunLog
         self.soundsMuted = soundsMuted
+        self.noticeVolume = noticeVolume
     }
 
     /// How big the text actually is.
@@ -452,6 +464,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoUpdateVerified = try c.decodeIfPresent(Bool.self, forKey: .autoUpdateVerified)
         linkedFolderRunLog = try c.decodeIfPresent(Bool.self, forKey: .linkedFolderRunLog)
         soundsMuted = (try? c.decodeIfPresent(Bool.self, forKey: .soundsMuted)) ?? nil
+        noticeVolume = (try? c.decodeIfPresent(Double.self, forKey: .noticeVolume)) ?? nil
     }
 
     /// These settings with `glass` and `ink` brought into line with the look

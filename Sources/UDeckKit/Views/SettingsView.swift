@@ -29,6 +29,7 @@ public struct SettingsView: View {
         case general
         case opening
         case look
+        case sounds
         case plugins
         case about
 
@@ -39,6 +40,7 @@ public struct SettingsView: View {
             case .general: .sectionGeneral
             case .opening: .sectionOpening
             case .look: .sectionLook
+            case .sounds: .sectionSounds
             case .plugins: .sectionPlugins
             case .about: .sectionAbout
             }
@@ -49,6 +51,7 @@ public struct SettingsView: View {
             case .general: "gearshape"
             case .opening: "cursorarrow.rays"
             case .look: "paintbrush"
+            case .sounds: "speaker.wave.2.fill"
             case .plugins: "square.grid.2x2"
             case .about: "info.circle"
             }
@@ -61,6 +64,8 @@ public struct SettingsView: View {
             case .general: Color(red: 0.56, green: 0.56, blue: 0.58)
             case .opening: Color(red: 0.04, green: 0.52, blue: 1.0)
             case .look: Color(red: 0.69, green: 0.32, blue: 0.87)
+            // As System Settings tints its Sound.
+            case .sounds: Color(red: 0.98, green: 0.24, blue: 0.36)
             case .plugins: Color(red: 1.0, green: 0.58, blue: 0.0)
             case .about: Color(red: 0.39, green: 0.39, blue: 0.40)
             }
@@ -131,6 +136,7 @@ public struct SettingsView: View {
             case .opening: OpeningSettings(model: model)
             case .about: AboutSection(model: model, updater: updater)
             case .look: LookSettings(model: model)
+            case .sounds: SoundsSettings(model: model)
             // Labelled tabs over their pages (PluginsPane.swift), or a
             // plugin's own page.
             case .plugins:
@@ -228,6 +234,84 @@ private struct PluginSidebarRow: View {
                 Circle().fill(.orange).frame(width: 7, height: 7).accessibilityHidden(true)
             }
         }
+    }
+}
+
+// MARK: - Sounds
+
+/// How loud uDeck's sounds are (12-05, the operator: «хочу отдельную
+/// настройку для уведомлений, а то они громкие», then «2», «сделать красивее,
+/// а то кажется так себе что проценты уходят вниз», «Иконки звука красивее
+/// бы», «1» on page 12): the slider between the system's quiet and loud
+/// speakers, its figure and «Прослушать» on one line; «Тихо», the menu's own
+/// switch, under it.
+private struct SoundsSettings: View {
+    @Bindable var model: DeckModel
+    @Environment(\.strings) private var strings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PaneTitle(strings(.sectionSounds))
+            Form {
+                Section {
+                    HStack(spacing: 10) {
+                        Text(strings(.soundsVolume))
+                        Spacer(minLength: 12)
+                        Image(systemName: "speaker.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                        Slider(value: volume, in: 0...1)
+                            .frame(minWidth: 160, maxWidth: 260)
+                            .accessibilityLabel(strings(.soundsVolume))
+                            .accessibilityIdentifier("sounds.volume")
+                        Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                        Text("\(Int((model.settings.soundVolume * 100).rounded()))%")
+                            .monospacedDigit()
+                            .fontWeight(.semibold)
+                            .frame(width: 44, alignment: .trailing)
+                            .accessibilityIdentifier("sounds.volume.value")
+                        Button {
+                            model.playSoundPreview?()
+                        } label: {
+                            Label(strings(.soundsListen), systemImage: "play.fill")
+                        }
+                        .accessibilityIdentifier("sounds.listen")
+                    }
+                    Toggle(isOn: quiet) {
+                        Text(strings(.menuQuiet))
+                        Text(strings(.soundsQuietNote))
+                    }
+                    .accessibilityIdentifier("sounds.quiet")
+                } header: {
+                    Text(strings(.soundsNotices))
+                } footer: {
+                    Text(strings(.soundsNote)).foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+
+    /// Kept to whole percents: the figure beside it is what is saved.
+    private var volume: Binding<Double> {
+        Binding(
+            get: { model.settings.soundVolume },
+            set: { newValue in
+                var settings = model.settings
+                settings.noticeVolume = (min(max(newValue, 0), 1) * 100).rounded() / 100
+                guard settings.noticeVolume != model.settings.noticeVolume else { return }
+                model.update(settings: settings)
+            }
+        )
+    }
+
+    private var quiet: Binding<Bool> {
+        Binding(
+            get: { model.settings.mutesSounds },
+            set: { newValue in
+                var settings = model.settings
+                settings.soundsMuted = newValue
+                model.update(settings: settings)
+            }
+        )
     }
 }
 

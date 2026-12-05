@@ -456,6 +456,9 @@ public final class DeckModel {
     public private(set) var liveResidents: Set<PluginIdentifier> = []
     /// A resident plugin asked for a notification (`PluginNotice`).
     public var onPluginNotice: ((PluginIdentifier, PluginNotice) -> Void)?
+    /// «Прослушать» in Settings → Звуки: one of uDeck's sounds at the
+    /// loudness chosen (12-05). The app sets it; nil where nothing plays.
+    @ObservationIgnored public var playSoundPreview: (() -> Void)?
     /// Whether a window of uDeck's own — a card's window, a mini window — is
     /// seen on the screen now: the shell's to say.
     @ObservationIgnored public var placeOnScreen: (UUID) -> Bool = { _ in false }

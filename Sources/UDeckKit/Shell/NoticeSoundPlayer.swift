@@ -15,6 +15,8 @@ public final class NoticeSoundPlayer {
     private var own: [SoundSynth.Own: Data] = [:]
     /// Those playing: a player stops when nothing holds it.
     private var playing: [AVAudioPlayer] = []
+    /// How loud, 0…1 of the Mac's volume: the «Звуки» section's (12-05).
+    public var volume: () -> Double = { 1 }
 
     public init() {}
 
@@ -45,6 +47,7 @@ public final class NoticeSoundPlayer {
         playing.removeAll { !$0.isPlaying }
         do {
             let player = try AVAudioPlayer(data: wave, fileTypeHint: AVFileType.wav.rawValue)
+            player.volume = Float(min(max(volume(), 0), 1))
             guard player.play() else {
                 DeckLog.plugins.notice("notice sound: not played")
                 return
