@@ -51,6 +51,11 @@ public final class AgentsApp {
     lazy var unlistening = Unlistening.load(home: home)
     /// How turns ended — called, by the net, quiet — by day and model (12-05).
     lazy var callStats = CallStats.load(home: home)
+    /// The chat being started anew to get `call`, while it is (12-05): one at a time.
+    var restartingForCalls: UUID?
+    /// The chats started anew for `call` by this Agents: never twice — one
+    /// that came back still unable to call stays as it is.
+    var restartedForCalls: Set<UUID> = []
     var listenerLoop: Task<Void, Never>?
     /// The `agents` binary, to start keepers with (`Keeper`); none — tests,
     /// a build without it — runs each `claude` as this process's own child.

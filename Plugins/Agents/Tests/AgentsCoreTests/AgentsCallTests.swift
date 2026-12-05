@@ -154,6 +154,34 @@ struct AgentsCallTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("an idle chat that cannot call is one to start anew; not one that can, waits, or runs more than the limit watcher")
+    func restartable() async throws {
+        let (app, home, _) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        conversation.send("Hello")
+        try await untilAllowing("the turn's end", claude) { claude.state == .idle && claude.sessionID != nil && counts(app).person == 1 }
+        #expect(AgentsApp.restartsForCalls(claude, conversation), "idle, cannot call, nothing running")
+        let watcher = BackgroundTask(id: "b1", kind: "local_bash", description: "claude limit watcher", toolUseID: nil, startedAt: Date())
+        claude.backgroundTasks = [watcher]
+        #expect(AgentsApp.restartsForCalls(claude, conversation), "the limit watcher goes with the old claude")
+        claude.backgroundTasks = [watcher, BackgroundTask(id: "b2", kind: "local_bash", description: "Бот print-lab", toolUseID: nil,
+                                                          startedAt: Date())]
+        #expect(!AgentsApp.restartsForCalls(claude, conversation), "anything else running: left alone")
+        claude.backgroundTasks = []
+        claude.calls = true
+        #expect(!AgentsApp.restartsForCalls(claude, conversation), "it can call")
+        claude.calls = false
+        // The tests have no keeper's binary: none is started anew here.
+        app.restartIdleForCalls(now: Date().addingTimeInterval(600))
+        #expect(app.restartingForCalls == nil && app.restartedForCalls.isEmpty)
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("the server: `call` listed and told of with --call, allowed without asking — Claude and Codex")
     func server() throws {
         #expect(UDeckMCP.tools(status: true, fresh: true, call: true).compactMap { $0["name"]?.string } == ["here", "chats", "status", "offer_fresh", "call"])

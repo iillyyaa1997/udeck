@@ -30,6 +30,7 @@ extension AgentsApp {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 self?.lookForASleep()
+                self?.restartIdleForCalls()
             }
         }
     }

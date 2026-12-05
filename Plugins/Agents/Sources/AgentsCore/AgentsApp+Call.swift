@@ -143,6 +143,52 @@ extension AgentsApp {
         return false
     }
 
+    /// A chat started before `call` cannot call (its CLI has no such tool):
+    /// started anew, the conversation going on, once it is idle — the
+    /// operator, 12-05, asked when the notices would thin: «1». One at a time,
+    /// two minutes after its turn ended, with nothing running in the
+    /// background but the limit watcher — which goes with the old `claude`
+    /// and is not wanted in uDeck. A chat with anything else running is left
+    /// alone (12-04: «ты сломаешь долгие скрипты»), as is one that waits, is
+    /// held back, or waits at a limit.
+    func restartIdleForCalls(now: Date = Date()) {
+        guard callEnabled, udeckMCPEnabled, keeperExecutable != nil, restartingForCalls == nil else { return }
+        for conversation in conversations {
+            guard case .claude(let session) = conversation.current, Self.restartsForCalls(session, conversation),
+                  !restartedForCalls.contains(conversation.id), heldBack[conversation.id] == nil,
+                  conversation.first.nameKey.map({ paused.entries[$0] == nil }) ?? true,
+                  let since = stateSince[conversation.id], since.state == .ready,
+                  now.timeIntervalSince(since.at) >= Self.idleBeforeCallRestart else { continue }
+            restartingForCalls = conversation.id
+            restartedForCalls.insert(conversation.id)
+            log.say("call: «\(conversation.title)» started anew to get `call` — ready \(Int(now.timeIntervalSince(since.at))) s, "
+                    + "background: \(session.backgroundTasks.map(\.description))")
+            restartClaude(conversation, saying: t("Чат перезапущен: теперь он сам зовёт тебя, когда ты нужен",
+                                                  "Started anew: it now calls you itself when you are needed")) { [weak self] in
+                self?.restartingForCalls = nil
+            }
+            return
+        }
+    }
+
+    /// How long a chat is ready before it is started anew for `call`.
+    static let idleBeforeCallRestart: TimeInterval = 120
+
+    /// Whether a Claude chat is one to start anew for `call`: it cannot call,
+    /// it has a session, nothing waits in it or for it, and nothing runs in
+    /// its background but the limit watcher.
+    static func restartsForCalls(_ session: ChatSession, _ conversation: Conversation) -> Bool {
+        !session.calls && !session.isEnded && session.state == .idle && session.sessionID != nil
+            && conversation.current.waiting == 0 && session.asks.isEmpty
+            && session.unsentMessages.isEmpty && session.waitingMessages.isEmpty
+            && session.backgroundTasks.allSatisfy(isLimitWatcher)
+    }
+
+    /// The limit watcher's watch: as the claude-monitor hooks named it.
+    static func isLimitWatcher(_ task: BackgroundTask) -> Bool {
+        task.description == "claude limit watcher"
+    }
+
     /// The reminder after the net said a turn's end: once, at the model's next
     /// step. Claude's tool by its full name, as its prompt has it.
     static func callReminderWords(_ provider: Provider) -> String {
