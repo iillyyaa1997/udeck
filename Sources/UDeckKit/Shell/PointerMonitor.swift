@@ -28,6 +28,11 @@ public final class PointerMonitor {
     /// nothing to miss.
     public var buttonsDown: Bool { NSEvent.pressedMouseButtons != 0 }
     public private(set) var menuTrackingActive = false
+    /// When the menu now said open was said begun (`MenuTracking`).
+    private var menuTrackingSince: TimeInterval?
+    /// What the screen last said of menus, and when: asked at most twice a
+    /// second, and only while a menu is said open past the grace.
+    private var menuSeen: (at: TimeInterval, open: Bool)?
     public private(set) var lastMenuBarButtonUp: TimeInterval?
 
     /// Set by the panel when it closes, so the gesture can stay quiet for a
@@ -87,7 +92,11 @@ public final class PointerMonitor {
                 center: DistributedNotificationCenter.default(),
                 name: Notification.Name(name)
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.menuTrackingActive = isBegin }
+                MainActor.assumeIsolated {
+                    self?.menuTrackingActive = isBegin
+                    self?.menuTrackingSince = isBegin ? ProcessInfo.processInfo.systemUptime : nil
+                    self?.menuSeen = nil
+                }
             })
         }
     }
@@ -162,12 +171,32 @@ public final class PointerMonitor {
         let screen = screens.screens.screen(containing: location)
         return GestureEnvironment(
             buttonsDown: buttonsDown,
-            menuTrackingActive: menuTrackingActive,
+            menuTrackingActive: menuOpen(now: now),
             frontmostIsFullscreen: screen.map { isFullscreen(on: $0, at: location, now: now) } ?? false,
             panelVisible: panelVisible,
             lastMenuBarButtonUp: lastMenuBarButtonUp,
             lastDismissal: lastDismissal
         )
+    }
+
+    /// A menu open — said begun and not ended — and, past a moment, a menu's
+    /// window on screen too: an end that never came is let go of once no menu
+    /// shows (`MenuTracking`, 12-05).
+    private func menuOpen(now: TimeInterval) -> Bool {
+        let open = MenuTracking.isOpen(said: menuTrackingActive, since: menuTrackingSince, now: now) {
+            if let seen = menuSeen, now - seen.at < 0.5 { return seen.open }
+            let open = MenuWindows.anyOnScreen()
+            menuSeen = (now, open)
+            return open
+        }
+        if menuTrackingActive, !open {
+            let said = menuTrackingSince.map { String(format: "%.1f", now - $0) } ?? "?"
+            DeckLog.gesture.notice("a menu said begun \(said, privacy: .public) s ago, with no end and no menu on screen: let go")
+            menuTrackingActive = false
+            menuTrackingSince = nil
+            menuSeen = nil
+        }
+        return open
     }
 
     /// Is the frontmost application filling this screen?

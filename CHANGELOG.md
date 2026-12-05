@@ -8,6 +8,20 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **The panel's sides, quieter**: no grey strips along them any more. With
+  the pointer on the open panel there are the strip at the bottom and two
+  corners; at a side a thin line lights up as you reach it — drag it, and the
+  panel widens to both sides; a corner under the pointer stretches along both
+  edges with a soft light — drag it, and the panel grows wider and taller at
+  once. A double click on a corner, as on the strip, brings back the screen's
+  own size.
+- **The panel opens again when a menu said it had opened and never said it
+  closed**: for three minutes every push at the top was turned away while no
+  menu was anywhere. Now a menu said open is held against the screen after a
+  moment, and let go of when none shows.
+
 ## [0.9.50] — 2026-12-05
 
 - What a chat's feed did that matters when it is seen black again — grew
