@@ -2085,6 +2085,26 @@ enum PopoverPresence {
     }
 }
 
+/// How tall an `OptionList` is: a short one as tall as its options; a long
+/// one as tall as they are measured, no taller than `tallest`, where they
+/// scroll. Told no height, a scroll view takes almost none, and a list of
+/// fourteen options or more — the real claude's models — opened as an empty
+/// strip (the operator, 12-04: «Почему у меня тут пусто?»). Until measured,
+/// as tall as it may be.
+struct ListHeight: ViewModifier {
+    let short: Bool
+    let measured: CGFloat?
+    let tallest: CGFloat
+
+    func body(content: Content) -> some View {
+        if short {
+            content.fixedSize(horizontal: false, vertical: true)
+        } else {
+            content.frame(height: min(measured ?? tallest, tallest))
+        }
+    }
+}
+
 /// A menu's options as uDeck draws them in a popover.
 struct OptionList: View {
     let options: [MenuOption]
@@ -2107,6 +2127,12 @@ struct OptionList: View {
     /// 0.9.38): the group moved and the one it goes before.
     var move: ((String, String) -> Void)? = nil
     let choose: (String) -> Void
+    /// How tall the options are, measured: a long list scrolls in that much,
+    /// up to `tallest`.
+    @State private var measured: CGFloat?
+    static let tallest: CGFloat = 420
+    /// A list this long may not fit: it is given its height (`ListHeight`).
+    static let longFrom = 14
 
     var body: some View {
         let groups = options.reduce(into: [(String?, [MenuOption])]()) { result, option in
@@ -2154,9 +2180,14 @@ struct OptionList: View {
                 }
             }
             .padding(6)
+            .background(GeometryReader { geometry in
+                Color.clear
+                    .onAppear { measured = geometry.size.height }
+                    .onChange(of: geometry.size.height) { _, height in measured = height }
+            })
         }
-        .frame(minWidth: 200, maxWidth: 300, maxHeight: 420)
-        .fixedSize(horizontal: false, vertical: options.count < 14)
+        .frame(minWidth: 200, maxWidth: 300, maxHeight: Self.tallest)
+        .modifier(ListHeight(short: options.count < Self.longFrom, measured: measured, tallest: Self.tallest))
         .onDisappear { PopoverPresence.closedAt = ProcessInfo.processInfo.systemUptime }
     }
 }
