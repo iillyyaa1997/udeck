@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.49] — 2026-12-05
 
 - **How loud uDeck's sounds are, a setting of its own**: Settings → Звуки, a
   slider between the quiet and the loud speaker, its figure beside it and
