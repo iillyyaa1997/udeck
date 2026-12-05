@@ -1290,3 +1290,49 @@ def test_a_stalled_deletion_of_another_checks_token_item_is_said_and_never_fails
     checks._token_item_gone_if_it_can(machine, Lab(), "preparing")
     assert machine.asked == ["security delete-generic-password -s place.unicorns.udeck.sources -a tokens >/dev/null 2>&1"]
     assert said == ["   uDeck's Keychain item of tokens was not deleted: the command did not finish in 20s"]
+
+
+def test_the_feed_s_words_are_read_from_the_system_log_as_it_prints_them():
+    """What follows the category, in a line as `log show --style compact` printed it on the operator's Mac (12-05) — not `[place.unicorns.udeck:feed] …`, which no kept line starts with."""
+    log = (
+        "Timestamp               Ty Process[PID:TID]\n"
+        "2026-12-05 10:09:58.350 Df uDeck[82555:63ade9f9] [place.unicorns.udeck:feed] feed grew shorter from 1608 pt: "
+        "0 entries, 17 pt tall, scrolled 1058 in 542, following true\n"
+        "2026-12-05 10:09:58.351 Df uDeck[82555:63ade9f9] [place.unicorns.udeck:panel] revealed in 768 ms\n"
+        "2026-12-05 10:09:58.952 Er uDeck[82555:63ade9f9] [place.unicorns.udeck:feed] feed drawn empty — another feed: 3 entries\n"
+    )
+    said = checks._feed_said(log)
+    assert said == ["feed grew shorter from 1608 pt: 0 entries, 17 pt tall, scrolled 1058 in 542, following true",
+                    "feed drawn empty — another feed: 3 entries"]
+    assert all(line.startswith(checks.FEED_KEPT) for line in said)
+
+
+def test_a_line_of_the_feed_log_is_the_moment_the_version_and_the_words():
+    """As FeedLog.entry writes it (FeedLogTests): to the millisecond, in the Mac's zone or UTC's «Z»."""
+    words = "feed grew shorter from 883 pt: 0 entries, 17 pt tall, scrolled 343 in 532, following true"
+    for moment in ("2026-12-05T20:46:40.250+01:00", "2026-12-05T19:46:40.250Z", "2026-12-05T15:46:40.250-04:00"):
+        match = checks.FEED_LOG_LINE.match(f"{moment} 0.9.50 {words}")
+        assert match and match["said"] == words
+    assert not checks.FEED_LOG_LINE.match(f"2026-12-05T20:46:40+01:00 0.9.50 {words}")
+    assert not checks.FEED_LOG_LINE.match(words)
+
+
+def test_the_lab_s_feed_plugin_sends_a_feed_of_none_once_told(capsys):
+    """Its `say`: with `empty` the card's one row is a feed of no entries; without it its 300, or the newest 60 counting those before. Its definitions alone, not its loop: nothing here runs a process."""
+    tree = ast.parse(checks.FEED_SCRIPT)
+    tree.body = [node for node in tree.body if isinstance(node, (ast.Import, ast.FunctionDef, ast.Assign))
+                 and not (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ("started", "short", "empty", "said")
+                                                                for t in node.targets))]
+    plugin = {}
+    exec(compile(tree, "feed.py", "exec"), plugin)
+
+    def card(**how):
+        plugin["say"](**how)
+        return json.loads(capsys.readouterr().out.splitlines()[0])["card"]
+
+    assert len(card(short=False)["rows"][0]["feed"]) == 300
+    short = card(short=True)["rows"][0]["feed"]
+    assert len(short) == 60 and short[0]["before"] == 240
+    assert card(short=True, empty=True)["rows"][0]["feed"] == []
+    assert card(short=False, empty=True)["rows"][0]["feed"] == []
+    assert "EMPTY" in plugin and plugin["EMPTY"].endswith("/.udeck-feedlab/empty")

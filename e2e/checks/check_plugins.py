@@ -8062,6 +8062,8 @@ def _log_entries(machine, log):
 
 FEED_PLUGIN = "feedlab"
 FEED_TRIGGER = "~/.udeck-feedlab/shorter"
+# Touched, the lab's feed plugin sends a feed of no entries, as Agents does for a new chat.
+FEED_EMPTY = "~/.udeck-feedlab/empty"
 # The age of its card, in seconds, at which the lab's feed plugin exits 0; how many times
 # it has started and sent its card; and its word that it is exiting.
 FEED_EXIT = "~/.udeck-feedlab/exit"
@@ -8077,13 +8079,14 @@ FEED_SCRIPT = r'''#!/usr/bin/env python3
 """The lab's stand-in for a resident plugin with a long feed: 300 entries, then — once the
 check touches ~/.udeck-feedlab/shorter, or once it is started again — the newest 60 alone, as
 Agents started again sends them: the newest entry, a tool's, keeps its id; the user's and the
-assistant's get new ones. Once ~/.udeck-feedlab/exit holds a number of seconds, it exits 0 when
+assistant's get new ones. Once ~/.udeck-feedlab/empty is touched, a feed of none, as Agents sends
+for a new chat. Once ~/.udeck-feedlab/exit holds a number of seconds, it exits 0 when
 its card is that old, saying so in ~/.udeck-feedlab/exited; ~/.udeck-feedlab/runs counts the
 runs that have sent their card."""
 import json, os, select, sys, time, uuid
 
 STATE = os.path.expanduser("~/.udeck-feedlab")
-TRIGGER, EXIT, RUNS, EXITED = (os.path.join(STATE, name) for name in ("shorter", "exit", "runs", "exited"))
+TRIGGER, EXIT, RUNS, EXITED, EMPTY = (os.path.join(STATE, name) for name in ("shorter", "exit", "runs", "exited", "empty"))
 TOTAL, SHORT = 300, 60
 
 
@@ -8101,10 +8104,10 @@ def entry(i, fresh):
     return {"id": ("%s-%d" % (uuid.uuid4().hex[:8], i)) if fresh else "e-%d" % i, "role": role, "text": text}
 
 
-def say(short):
+def say(short, empty=False):
     first = TOTAL - SHORT + 1 if short else 1
-    feed = [entry(i, short) for i in range(first, TOTAL + 1)]
-    if short:
+    feed = [] if empty else [entry(i, short) for i in range(first, TOTAL + 1)]
+    if short and feed:
         feed[0]["before"] = first - 1
     sys.stdout.write(json.dumps({"card": {"title": "Feed lab", "rows": [{"feed": feed}]}}) + "\n")
     sys.stdout.flush()
@@ -8120,7 +8123,8 @@ def runs():
 
 started = runs() + 1
 short = started > 1 or os.path.exists(TRIGGER)
-said = say(short)
+empty = os.path.exists(EMPTY)
+said = say(short, empty)
 open(RUNS, "w").write(str(started))
 while True:
     ready, _, _ = select.select([sys.stdin], [], [], 0.2)
@@ -8133,7 +8137,10 @@ while True:
         except ValueError:
             continue
         if event.get("event") == "hello":
-            said = say(short)
+            said = say(short, empty)
+    elif not empty and os.path.exists(EMPTY):
+        empty = True
+        said = say(short, empty)
     elif not short and os.path.exists(TRIGGER):
         short = True
         said = say(short)
@@ -8236,12 +8243,51 @@ def _what_the_feed_said(machine, lab):
         "/usr/bin/log show --last 2m --style compact "
         f"--predicate {shlex.quote(f'subsystem == "{panel.SUBSYSTEM}" AND category == "feed"')} 2>/dev/null | tail -n 12",
         "reading what the feed said in uDeck's log").stdout
-    lines = [line.split("] ", 1)[-1] for line in said.splitlines() if ":feed]" in line]
+    lines = _feed_said(said)
     lab.note(f"   the feed's log: {lines or 'nothing'}")
     kept = machine.ssh.ask(f"tail -n 40 {UDECK_HOME}/feed.log 2>/dev/null || true", "reading the feed log uDeck keeps itself").stdout
     lab.note(f"   ~/.udeck/feed.log: {kept.splitlines()[-6:] or 'nothing'}")
     missing = [line for line in lines if line.startswith(FEED_KEPT) and line not in kept]
     expect(not missing, f"what the feed said is not kept in ~/.udeck/feed.log: {missing}")
+    return lines, kept
+
+
+def _feed_said(log):
+    """What the feed said, in its own words, from `log show --style compact` lines: what follows the category — `… uDeck[pid:tid] [place.unicorns.udeck:feed] feed grew shorter …`."""
+    return [line.split(":feed] ", 1)[1] for line in log.splitlines() if ":feed] " in line]
+
+
+# A line of `~/.udeck/feed.log`: the moment to the millisecond with its zone, uDeck's version, the words.
+FEED_LOG_LINE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(Z|[+-]\d\d:\d\d) \d+\.\d+\.\d+ (?P<said>.+)$")
+
+
+def check_a_feed_grown_much_shorter_is_kept_in_the_feed_log(machine, check_dir, lab):
+    """What a feed says of growing much shorter is kept in `~/.udeck/feed.log`, as well as in the system's log.
+
+    12-05: the system's log on the operator's Mac went back less than a day,
+    and the black feed of 12-01 was looked into the day after — the numbers it
+    left were gone (#2). The lab's plugin, its 300 entries shown at the newest
+    with the panel out, sends a feed of none, as Agents does for a new chat:
+    uDeck's log says the feed grew much shorter — on the operator's Mac six
+    times that day, «… 0 entries, 17 pt tall …» — and the same words are to be
+    the last line of that kind in the file, after the moment and the version.
+    """
+    scene = _prepare(machine, check_dir, lab, main="c1", launch=False)
+    try:
+        _the_long_feed(machine, check_dir, lab)
+        machine.ssh.run(f"touch {FEED_EMPTY}", "the plugin sending a feed of no entries, the panel out")
+        machine.sleep(3)
+        machine.screenshot(check_dir, "2 the feed of none")
+        lines, kept = _what_the_feed_said(machine, lab)
+        shorter = [line for line in lines if line.startswith("feed grew shorter")]
+        expect(bool(shorter), f"uDeck's log does not say the feed grew much shorter once it had none: {lines or 'nothing'}")
+        stamped = [FEED_LOG_LINE.match(line) for line in kept.splitlines()]
+        said = [match["said"] for match in stamped if match and match["said"].startswith("feed grew shorter")]
+        expect(bool(said) and said[-1] == shorter[-1],
+               f"~/.udeck/feed.log does not end its lines of a feed grown shorter with the log's «{shorter[-1]}», "
+               f"after the moment and the version: {kept.splitlines()[-6:] or 'nothing'}")
+    finally:
+        scene.close()
 
 
 def _feed_runs(machine):
