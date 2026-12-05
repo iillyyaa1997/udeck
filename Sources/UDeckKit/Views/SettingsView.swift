@@ -258,9 +258,11 @@ private struct SoundsSettings: View {
                         Text(strings(.soundsVolume))
                         Spacer(minLength: 12)
                         Image(systemName: "speaker.fill").foregroundStyle(.secondary).accessibilityHidden(true)
-                        // A width of its own: a flexible one centred it, and the
-                        // quiet speaker stood apart from it (lab 47512727100).
+                        // No label of its own: in a grouped form it kept a label's
+                        // column on its left, and the quiet speaker stood apart
+                        // from the track (labs 47512727100, 47514371074).
                         Slider(value: volume, in: 0...1)
+                            .labelsHidden()
                             .frame(width: 220)
                             .accessibilityLabel(strings(.soundsVolume))
                             .accessibilityIdentifier("sounds.volume")
