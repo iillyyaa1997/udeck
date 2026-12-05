@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.48] — 2026-12-05
 
 - The line between accounts in the limits' list runs the list's whole width;
   it was a short stub.
