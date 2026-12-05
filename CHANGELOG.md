@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.51] — 2026-12-05
 
 - **The panel's sides, quieter**: no grey strips along them any more. With
   the pointer on the open panel there are the strip at the bottom and two
@@ -29,7 +29,9 @@ for what that promises.
   began that it did not call at the end of comes anyway, and the model is
   reminded. How turns ended is counted by day and model in
   `~/.udeck/agents/calls.json`. Setting «О конце хода — когда чат зовёт», on;
-  off, every turn's end is said, as before.
+  off, every turn's end is said, as before. A chat already open when this
+  Agents is installed cannot call yet: it says every turn's end, as before,
+  until it is started anew.
 
 ## [0.9.50] — 2026-12-05
 
