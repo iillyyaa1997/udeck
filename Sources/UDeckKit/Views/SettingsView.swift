@@ -101,7 +101,7 @@ public struct SettingsView: View {
             // settings a third of the window).
             List(selection: sidebarSelection) {
                 SwiftUI.Section {
-                    ForEach([Section.general, .opening, .look]) { sectionRow($0) }
+                    ForEach([Section.general, .opening, .look, .sounds]) { sectionRow($0) }
                 }
                 SwiftUI.Section(model.strings(.sectionPlugins)) {
                     sectionRow(.plugins)
