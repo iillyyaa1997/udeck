@@ -236,6 +236,10 @@ public final class ChatSession: Identifiable {
     /// waited and went in: the person had a hand in it (12-05, a turn's end
     /// said by the net when the model did not call).
     public private(set) var sentDuringTurn = false
+    /// Its `claude` has uDeck's `call` (12-05): started with it, or kept by a
+    /// keeper that says so. One started before cannot call — every turn's
+    /// end is said for it, as before.
+    public var calls = false
     /// A wait this long before the CLI calls again after a 429 is the
     /// account's limit, said or not: claude waits 6 h at a week's limit
     /// (21 600 000 ms, measured 12-01), seconds when it is only throttled.

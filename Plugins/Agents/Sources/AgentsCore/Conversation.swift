@@ -205,6 +205,14 @@ public enum Agent {
         }
     }
 
+    /// Whether its model can call the person (uDeck's `call`, 12-05).
+    public var calls: Bool {
+        switch self {
+        case .claude(let session): session.calls
+        case .codex(let session): session.calls
+        }
+    }
+
     /// The model's name, even when it is not among those offered.
     public var modelName: String? {
         if let current = currentModel { return current.name }

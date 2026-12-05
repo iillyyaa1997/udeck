@@ -78,6 +78,8 @@ public final class CodexSession: Identifiable {
     public private(set) var models: [ModelChoice] = []
     /// The model the thread runs with, as the server said.
     public private(set) var model: String?
+    /// Its thread was given uDeck's `call` when it was started (12-05).
+    public var calls = false
     public internal(set) var chosenModel: String?
     public internal(set) var effort: String?
     public private(set) var context: (tokens: Int, window: Int)?

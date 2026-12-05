@@ -34,9 +34,18 @@ public enum Keeper {
         /// The folder its `claude` runs from — `CLAUDE_CONFIG_DIR`, empty for
         /// the CLI's own `~/.claude`; none from a keeper of before 12-03.
         public var config: String?
+        /// Its `claude` was given uDeck's `call` (12-05): a turn's end is said
+        /// when the model calls. None from a keeper of before — its chat
+        /// cannot call, and every turn's end is said, as it was.
+        public var calls: Bool? = nil
     }
 
     public static let version = 1
+
+    /// Whether `claude`'s arguments give it uDeck's `call` (12-05).
+    static func calls(_ arguments: [String]) -> Bool {
+        arguments.contains { $0.contains("mcp__udeck__call") }
+    }
 
     public static func folder(home: URL) -> URL { home.appendingPathComponent(".udeck/agents/keep", isDirectory: true) }
     static func socket(_ folder: URL, _ id: String) -> String { folder.appendingPathComponent(id + ".sock").path }
@@ -215,8 +224,10 @@ final class KeeperServer: @unchecked Sendable {
                                   directory: URL(fileURLWithPath: directory, isDirectory: true))
         record = Keeper.Record(id: id, pid: getpid(), claudePid: claude.processIdentifier, folder: directory,
                                sessionID: Self.resumed(arguments), started: Date(), version: Keeper.version,
-                               config: ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] ?? "")
+                               config: ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] ?? "",
+                               calls: Keeper.calls(arguments))
     }
+
 
     static func resumed(_ arguments: [String]) -> String? {
         guard let index = arguments.firstIndex(of: "--resume"), index + 1 < arguments.count else { return nil }

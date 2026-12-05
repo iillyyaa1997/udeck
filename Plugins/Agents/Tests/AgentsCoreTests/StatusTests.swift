@@ -141,13 +141,10 @@ struct StatusTests {
             return chat.claude?.state == .idle
         }
 
-        // The turn before ended with no call: said by the net, and that
-        // reminder comes first, once (12-05).
+        // A turn whose model said its line: no reminder.
         chat.send("[think] Again")
         try await until("thinking again") { chat.current.state == .working && chat.current.turnStartedAt != nil }
         let next = try #require(chat.current.turnStartedAt)
-        #expect(nudge(1, of: next).contains("mcp__udeck__call"), "the call's reminder")
-        // A turn whose model said its line: no reminder.
         #expect(!app.mcpReply("status", arguments: ["text": "собираю"], callers: [pid], now: next.addingTimeInterval(5)).isError)
         #expect(nudge(61, of: next).isEmpty)
         // Switched off: none either.

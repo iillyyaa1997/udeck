@@ -101,7 +101,7 @@ extension AgentsApp {
     /// `call`: the person called — the notification with the model's words,
     /// now; the turn's end is not said again.
     func callPerson(_ arguments: JSONValue, of conversation: Conversation, now: Date = Date()) -> UDeckMCP.Reply {
-        guard callEnabled else {
+        guard callEnabled, conversation.current.calls else {
             return UDeckMCP.Reply("call is switched off in the settings of uDeck's Agents: every turn's end is said by itself", isError: true)
         }
         let text = PersonCall.line(arguments["text"]?.string ?? "")
@@ -127,7 +127,9 @@ extension AgentsApp {
         callStats.note(model: model, byThePerson: byThePerson, called: called, at: now)
         callStats.save(home: home)
         let who = byThePerson ? "the person's" : "the CLI's own"
-        guard callEnabled else { return true }
+        // Off, or a chat whose model cannot call — started before it could:
+        // every turn's end said, as before.
+        guard callEnabled, conversation.current.calls else { return true }
         if called {
             log.say("turn end of «\(conversation.title)» (\(model)), \(who): called")
             return false

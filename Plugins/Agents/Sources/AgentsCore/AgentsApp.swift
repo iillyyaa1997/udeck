@@ -994,6 +994,8 @@ public final class AgentsApp {
                                                                                  claudePid: record.claudePid) {
                 log.say("claude \(resume): attached to its keeper \(record.pid)")
                 session.kept = channel
+                // Given `call` when it started, or not: as its keeper says.
+                session.calls = record.calls == true
                 takeFolder(session, of: record)
                 restoreContextTrack(session, resume: resume)
                 await session.start(channel: channel, reattached: true)
@@ -1005,6 +1007,8 @@ public final class AgentsApp {
             Keeper.stop(record)
             try? await Task.sleep(for: .seconds(1))
         }
+        // Started now: with `call`, or not, as its arguments say.
+        session.calls = Keeper.calls(arguments)
         // One left by a run of this plugin that died: not a second writer.
         if let resume {
             let stopped = await Orphans.stop(resuming: resume)
@@ -1063,6 +1067,7 @@ public final class AgentsApp {
             config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat,
                                          status: statusEnabled, fresh: freshEnabled, call: callEnabled)
         }
+        session.calls = config != nil && callEnabled
         await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
                             config: config, instructions: config == nil ? nil : codexWords(for: session))
         if session.toldInstructions, let key = Agent.codex(session).nameKey {

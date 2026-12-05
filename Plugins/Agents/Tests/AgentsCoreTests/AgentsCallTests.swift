@@ -53,6 +53,8 @@ struct AgentsCallTests {
         let conversation = try #require(app.conversations.first)
         let claude = try #require(conversation.claude)
         try await until("idle") { claude.state == .idle }
+        // The tests' claude has no uDeck server: given `call`, as one started by the plugin is.
+        claude.calls = true
         conversation.send("Hello")
         try await untilAllowing("the turn's end", claude) { claude.state == .idle && counts(app).person == 1 }
         #expect(done(said).count == 1, "said by the net")
@@ -75,6 +77,8 @@ struct AgentsCallTests {
         let conversation = try #require(app.conversations.first)
         let claude = try #require(conversation.claude)
         try await until("idle") { claude.state == .idle }
+        // The tests' claude has no uDeck server: given `call`, as one started by the plugin is.
+        claude.calls = true
         conversation.send("Hello")
         let reply = app.mcpReply("call", arguments: ["text": "  0.9.50 is out —\n look at the models' menu  "], callers: [],
                                  chat: conversation.id.uuidString)
@@ -98,6 +102,8 @@ struct AgentsCallTests {
         let conversation = try #require(app.conversations.first)
         let claude = try #require(conversation.claude)
         try await until("idle") { claude.state == .idle }
+        // The tests' claude has no uDeck server: given `call`, as one started by the plugin is.
+        claude.calls = true
         conversation.send("Hello [notice-turn]")
         try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && counts(app).background == 1 }
         #expect(counts(app).person == 1 && counts(app).net == 1)
@@ -115,11 +121,36 @@ struct AgentsCallTests {
         let conversation = try #require(app.conversations.first)
         let claude = try #require(conversation.claude)
         try await until("idle") { claude.state == .idle }
+        // The tests' claude has no uDeck server: given `call`, as one started by the plugin is.
+        claude.calls = true
         conversation.send("Hello [notice-turn]")
         try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && counts(app).background == 1 }
         #expect(done(said).count == 2)
         #expect(!conversation.remindCall)
         #expect(app.mcpReply("call", arguments: ["text": "done"], callers: [], chat: conversation.id.uuidString).isError)
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
+    @Test("a chat started before `call` — its claude without it: every turn's end said, as before; no reminder; the tool refused")
+    func cannotCall() async throws {
+        let (app, home, said) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        #expect(!claude.calls, "started without uDeck's server here: no `call`")
+        conversation.send("Hello [notice-turn]")
+        try await untilAllowing("the CLI's own turn's end", claude) { claude.state == .idle && counts(app).background == 1 }
+        #expect(done(said).count == 2, "both ends said")
+        #expect(!conversation.remindCall)
+        #expect(app.mcpReply("call", arguments: ["text": "done"], callers: [], chat: conversation.id.uuidString).isError)
+        // A keeper's record says whether its claude was given `call`; one of before, nothing — it cannot.
+        #expect(Keeper.calls(["--allowedTools", "mcp__udeck__status,mcp__udeck__call"]))
+        #expect(!Keeper.calls(["--allowedTools", "mcp__udeck__status,mcp__udeck__offer_fresh"]))
+        let old = #"{"id":"a","pid":1,"claudePid":2,"folder":"/","started":0,"version":1}"#
+        #expect(try JSONDecoder().decode(Keeper.Record.self, from: Data(old.utf8)).calls == nil)
         for agent in conversation.agents.values { await agent.close() }
     }
 
