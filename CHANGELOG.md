@@ -16,6 +16,10 @@ for what that promises.
   never what an entry says. The system's log keeps a day or less on a busy
   Mac; this file keeps weeks of it (two of 256 KiB, the older turned over).
   [#2](https://github.com/iillyyaa1997/udeck/issues/2)
+- **A chat's models are listed again**: with Claude's and Codex's models
+  together — more than a dozen — the model's list under the field opened as an
+  empty strip. A long list is as tall as its options now, up to a screenful,
+  and scrolls past that; in a model's own picker too.
 
 ## [0.9.49] — 2026-12-05
 
