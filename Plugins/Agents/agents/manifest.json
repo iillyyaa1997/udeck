@@ -387,6 +387,14 @@
       "group": "groups"
     },
     {
+      "key": "call_to_notify",
+      "type": "bool",
+      "default": true,
+      "label": "A turn's end is said when its chat calls you",
+      "help": "The model calls you itself when it has finished and you are needed. A turn you did not begin ends quietly, marked in the list; one you began that it did not call at the end of is said anyway. Off: every turn's end is said, as before. For new sessions",
+      "group": "groups"
+    },
+    {
       "key": "fresh_at",
       "type": "int",
       "default": 60,

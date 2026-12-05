@@ -824,6 +824,15 @@ while True:
             echo(notice)
             say("The background task ended.")
             wait_for_interrupt(notice, False)
+        if not NAMING and "[notice-turn]" in text:
+            # A turn of its own a moment later that ends (12-05): the limit watcher's half hour run out, the watch
+            # started again, a few words — a turn the CLI began that nobody called at the end of.
+            time.sleep(0.3)
+            notice = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text":
+                      "<task-notification>\n<task-id>bwatch</task-id>\n<summary>Monitor event: \"claude limit watcher\"</summary>\n"
+                      "<event>[Monitor expired after 30m with no events delivered.]</event>\n</task-notification>"}]}}
+            echo(notice)
+            turn("The watch is on again")
         if not NAMING and ("[notice-limit]" in text or "[notice-retry]" in text):
             # A turn of its own for a background task's notice that meets the account's week limit (12-01): the limit
             # said and «retry in 6 h» — or only the retries, as after being attached again in the middle — and the

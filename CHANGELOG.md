@@ -21,6 +21,15 @@ for what that promises.
   closed**: for three minutes every push at the top was turned away while no
   menu was anywhere. Now a menu said open is held against the screen after a
   moment, and let go of when none shows.
+- Agents (installed separately): **notified when you are needed, not at
+  every turn's end**. A chat's model calls you itself once it has finished and
+  you are needed — what you asked for is done, a decision is yours — with a
+  line on why. A turn you did not begin (a background command's notice, a
+  watch, another chat's message) ends quietly, marked in the list; one you
+  began that it did not call at the end of comes anyway, and the model is
+  reminded. How turns ended is counted by day and model in
+  `~/.udeck/agents/calls.json`. Setting «О конце хода — когда чат зовёт», on;
+  off, every turn's end is said, as before.
 
 ## [0.9.50] — 2026-12-05
 

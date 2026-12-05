@@ -310,6 +310,12 @@ public final class Conversation: Identifiable {
     /// The turn its model was last reminded to say what it does in: once a
     /// turn (`AgentsApp.nudge`).
     public internal(set) var nudgedTurn: Date?
+    /// Its model called the person in the turn under way (`call`, 12-05):
+    /// the turn's end is said then, not again at the end.
+    public internal(set) var calledThisTurn = false
+    /// A turn of the person's ended with no call, said by the net: the model
+    /// is reminded once, at its next step (`nudge`).
+    public internal(set) var remindCall = false
     /// The new chat its model offered last (`offer_fresh`), and how many
     /// messages had been sent when it was last reminded that it may.
     public internal(set) var freshOffer: FreshOffer?

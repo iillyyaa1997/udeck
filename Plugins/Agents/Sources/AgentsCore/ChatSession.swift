@@ -232,6 +232,10 @@ public final class ChatSession: Identifiable {
     /// background task's notice — not by a message of ours: stopped at a
     /// limit, nothing of the person's is sent again where it goes on (12-01).
     public private(set) var turnByCLI = false
+    /// A message of ours went in during the turn under way — it began it, or
+    /// waited and went in: the person had a hand in it (12-05, a turn's end
+    /// said by the net when the model did not call).
+    public private(set) var sentDuringTurn = false
     /// A wait this long before the CLI calls again after a 429 is the
     /// account's limit, said or not: claude waits 6 h at a week's limit
     /// (21 600 000 ms, measured 12-01), seconds when it is only throttled.
@@ -500,6 +504,7 @@ public final class ChatSession: Identifiable {
             turnByCLI = false
         }
         unconfirmed.append((told, waits ? id : nil))
+        sentDuringTurn = true
         state = .working
         beginTurnClock()
         if titleSource < .firstWords, let words = ChatNames.firstWords(text) { name(words, from: .firstWords) }
@@ -875,14 +880,17 @@ public final class ChatSession: Identifiable {
                 refreshContext()
                 refreshUsage()
                 if limit {
+                    sentDuringTurn = false
                     onLimit?(resets)
                 } else if !now.isEmpty {
                     // Stopped to send them: they go now, a turn of their own —
                     // as one message when asked.
+                    sentDuringTurn = false
                     if stopped == .together { resendTogether(now) } else { resend(now) }
                 } else {
                     keepHeldAsUnsent()
                     onTurnFinished?(lastAnswer)
+                    sentDuringTurn = false
                 }
             }
         case .request(let request):

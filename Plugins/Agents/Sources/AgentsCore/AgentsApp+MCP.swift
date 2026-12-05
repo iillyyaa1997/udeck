@@ -133,8 +133,10 @@ extension AgentsApp {
     /// The `--mcp-config` a session's `claude` is given: uDeck's server, this
     /// plugin's own binary in its `mcp` role — with `status` when the person
     /// has not switched it off.
-    nonisolated static func mcpConfig(executable: URL, socket: String, status: Bool = false, fresh: Bool = false) -> String {
+    nonisolated static func mcpConfig(executable: URL, socket: String, status: Bool = false, fresh: Bool = false,
+                                      call: Bool = false) -> String {
         let args: [JSONValue] = ["mcp", "--socket", .string(socket)] + (status ? ["--status"] : []) + (fresh ? ["--fresh"] : [])
+            + (call ? ["--call"] : [])
         let config: JSONValue = ["mcpServers": ["udeck": [
             "type": "stdio", "command": .string(executable.path), "args": .array(args),
         ]]]
@@ -144,8 +146,9 @@ extension AgentsApp {
     /// What `claude` runs without asking, besides the person's own rules:
     /// `status`, which only changes how its chat is shown, and `offer_fresh`,
     /// which asks the person.
-    nonisolated static func claudeAllowed(status: Bool, fresh: Bool = false) -> [String] {
+    nonisolated static func claudeAllowed(status: Bool, fresh: Bool = false, call: Bool = false) -> [String] {
         let tools = (status ? ["mcp__udeck__status"] : []) + (fresh ? ["mcp__udeck__offer_fresh"] : [])
+            + (call ? ["mcp__udeck__call"] : [])
         return tools.isEmpty ? [] : ["--allowedTools", tools.joined(separator: ",")]
     }
 
@@ -157,13 +160,13 @@ extension AgentsApp {
     /// `approve` — honest where `readOnlyHint` would not be, as it changes how
     /// the chat is shown (measured 12-01: without it Codex asks each time).
     nonisolated static func codexMCPConfig(executable: URL, socket: String, chat: UUID, status: Bool = false,
-                                           fresh: Bool = false) -> JSONValue {
+                                           fresh: Bool = false, call: Bool = false) -> JSONValue {
         var server: [String: JSONValue] = [
             "command": .string(executable.path),
             "args": .array(["mcp", "--socket", .string(socket), "--chat", .string(chat.uuidString)] + (status ? ["--status"] : [])
-                            + (fresh ? ["--fresh"] : [])),
+                            + (fresh ? ["--fresh"] : []) + (call ? ["--call"] : [])),
         ]
-        let approved = (status ? ["status"] : []) + (fresh ? ["offer_fresh"] : [])
+        let approved = (status ? ["status"] : []) + (fresh ? ["offer_fresh"] : []) + (call ? ["call"] : [])
         if !approved.isEmpty {
             server["tools"] = .object(Dictionary(uniqueKeysWithValues: approved.map { ($0, ["approval_mode": "approve"]) }))
         }
@@ -203,6 +206,7 @@ extension AgentsApp {
         case "chats": return UDeckMCP.Reply(chatsText(besides: conversation, now: now))
         case "status": return setStatus(arguments, of: conversation, now: now)
         case "offer_fresh": return offerFresh(arguments, of: conversation)
+        case "call": return callPerson(arguments, of: conversation, now: now)
         case "nudge": return nudge(conversation, now: now)
         default: return UDeckMCP.Reply(t("Нет такого инструмента: \(tool)", "No tool \(tool)"), isError: true)
         }

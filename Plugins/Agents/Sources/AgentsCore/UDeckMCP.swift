@@ -49,14 +49,26 @@ public enum UDeckMCP {
         человека, которые важны дословно, что сделано, что осталось, файлы и следующий шаг. Решает человек.
         """
 
+    /// The line on `call`, when the server has it (`call_to_notify`): the
+    /// person hears of a turn's end when the model calls them (12-05).
+    public static let callInstruction = """
+        call — позвать человека: уведомление с твоими словами. uDeck больше не сообщает о каждом конце хода: ход \
+        без зова кончается тихо. Зови, когда закончил и человек нужен — готово то, о чём он просил, нужно его \
+        решение или что-то может сделать только он; одной строкой, зачем («0.9.50 вышел — проверь меню моделей»). \
+        Последним шагом хода, один раз. Не зови ради хода без нового: перезапустил наблюдение, «новых сообщений \
+        нет», жду дальше. Вопросы AskUserQuestion и разрешения доходят до него сами.
+        """
+
     /// What the model is told, with the lines on the actions it has.
-    public static func instructions(status: Bool, fresh: Bool = false) -> String {
-        ([instructions] + (status ? [statusInstruction] : []) + (fresh ? [freshInstruction] : [])).joined(separator: "\n")
+    public static func instructions(status: Bool, fresh: Bool = false, call: Bool = false) -> String {
+        ([instructions] + (status ? [statusInstruction] : []) + (fresh ? [freshInstruction] : [])
+            + (call ? [callInstruction] : [])).joined(separator: "\n")
     }
 
     /// What a Codex thread is told, with the lines on the actions it has.
-    public static func codexInstructions(status: Bool, fresh: Bool = false) -> String {
-        ([codexInstructions] + (status ? [statusInstruction] : []) + (fresh ? [freshInstruction] : [])).joined(separator: "\n")
+    public static func codexInstructions(status: Bool, fresh: Bool = false, call: Bool = false) -> String {
+        ([codexInstructions] + (status ? [statusInstruction] : []) + (fresh ? [freshInstruction] : [])
+            + (call ? [callInstruction] : [])).joined(separator: "\n")
     }
 
     /// What a Codex thread is told at its start (`developerInstructions`):
@@ -84,9 +96,22 @@ public enum UDeckMCP {
 
     /// The tools, as `tools/list` gives them, the actions among them that the
     /// person has not switched off.
-    public static func tools(status: Bool, fresh: Bool = false) -> [JSONValue] {
-        tools + (status ? [statusTool] : []) + (fresh ? [freshTool] : [])
+    public static func tools(status: Bool, fresh: Bool = false, call: Bool = false) -> [JSONValue] {
+        tools + (status ? [statusTool] : []) + (fresh ? [freshTool] : []) + (call ? [callTool] : [])
     }
+
+    /// `call`: the person called — a notification with the model's words.
+    public static let callTool: JSONValue = [
+        "name": "call",
+        "description": .string("Call the person: a notification with your words. uDeck no longer says each turn's end — a turn ends quietly unless you call. Call when you have finished and the person is needed: what they asked for is done, a decision is theirs, or only they can do the next thing; one line on why. As the turn's last step, once. Not for a turn with nothing new (a watch re-armed, «no new messages», still waiting). Questions (AskUserQuestion) and permissions reach the person by themselves."),
+        "inputSchema": ["type": "object",
+                        "properties": ["text": ["type": "string", "maxLength": .number(Double(PersonCall.longest)),
+                                                "description": "Why the person is needed, in one line"]],
+                        "required": ["text"]],
+        "annotations": ["title": "Call the person", "readOnlyHint": false, "destructiveHint": false,
+                        "idempotentHint": false, "openWorldHint": false],
+        "_meta": ["anthropic/alwaysLoad": true],
+    ]
 
     /// `offer_fresh`: a strip over the field, the person's to answer.
     public static let freshTool: JSONValue = [
@@ -146,9 +171,10 @@ public enum UDeckMCP {
         let chat = value("--chat")
         let status = arguments.contains("--status")
         let fresh = arguments.contains("--fresh")
+        let call = arguments.contains("--call")
         let callers = ancestors(of: getpid())
         while let line = readLine(strippingNewline: true) {
-            guard let answer = respond(line, status: status, fresh: fresh, ask: { tool, toolArguments in
+            guard let answer = respond(line, status: status, fresh: fresh, call: call, ask: { tool, toolArguments in
                 guard let socket else { return nil }
                 return ask(socket: socket, callers: callers, chat: chat, tool: tool, arguments: toolArguments)
             }) else { continue }
@@ -172,8 +198,8 @@ public enum UDeckMCP {
 
     /// The answer to one JSON-RPC line — none for a notification. `ask`
     /// gives a tool's reply, or nil when uDeck's Agents cannot be reached;
-    /// `status` and `fresh`, whether the server has those tools.
-    public static func respond(_ line: String, status: Bool = false, fresh: Bool = false, ask: (String, JSONValue) -> Reply?) -> String? {
+    /// `status`, `fresh` and `call`, whether the server has those tools.
+    public static func respond(_ line: String, status: Bool = false, fresh: Bool = false, call: Bool = false, ask: (String, JSONValue) -> Reply?) -> String? {
         guard let message = JSONValue.line(Substring(line)), let method = message["method"]?.string else { return nil }
         let id = message["id"]
         // A notification — `notifications/initialized` and the like — gets
@@ -185,14 +211,14 @@ public enum UDeckMCP {
             let asked = message["params"]?["protocolVersion"]?.string ?? "2025-06-18"
             result = ["protocolVersion": .string(asked), "capabilities": ["tools": .object([:])],
                       "serverInfo": ["name": "udeck", "version": "1.0.0"],
-                      "instructions": .string(instructions(status: status, fresh: fresh))]
+                      "instructions": .string(instructions(status: status, fresh: fresh, call: call))]
         case "ping":
             result = .object([:])
         case "tools/list":
-            result = ["tools": .array(tools(status: status, fresh: fresh))]
+            result = ["tools": .array(tools(status: status, fresh: fresh, call: call))]
         case "tools/call":
             let name = message["params"]?["name"]?.string ?? ""
-            guard tools(status: status, fresh: fresh).contains(where: { $0["name"]?.string == name }) else {
+            guard tools(status: status, fresh: fresh, call: call).contains(where: { $0["name"]?.string == name }) else {
                 return encoded(["jsonrpc": "2.0", "id": id, "error": ["code": -32602, "message": .string("No tool «\(name)»")]])
             }
             if let reply = ask(name, message["params"]?["arguments"] ?? .object([:])) {

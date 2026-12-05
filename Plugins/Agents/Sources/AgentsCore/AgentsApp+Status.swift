@@ -80,6 +80,13 @@ extension AgentsApp {
     /// line of its own — its words then, nothing otherwise. Not said again in
     /// that turn, whether it heeds them or not.
     func nudge(_ conversation: Conversation, now: Date = Date()) -> UDeckMCP.Reply {
+        // A turn of the person's ended with no call, said by the net (12-05):
+        // once, at the model's next step.
+        if conversation.remindCall, callEnabled {
+            conversation.remindCall = false
+            log.say("call: «\(conversation.title)» reminded it ended the person's turn without calling")
+            return UDeckMCP.Reply(Self.callReminderWords(conversation.current.provider))
+        }
         if let words = freshNudge(conversation) { return UDeckMCP.Reply(words) }
         guard statusEnabled else { return "" }
         let agent = conversation.current

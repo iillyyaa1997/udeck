@@ -49,6 +49,8 @@ public final class AgentsApp {
     /// session, and those that are not to listen any more.
     var listeners: [String: ListenerLook] = [:]
     lazy var unlistening = Unlistening.load(home: home)
+    /// How turns ended — called, by the net, quiet — by day and model (12-05).
+    lazy var callStats = CallStats.load(home: home)
     var listenerLoop: Task<Void, Never>?
     /// The `agents` binary, to start keepers with (`Keeper`); none — tests,
     /// a build without it — runs each `claude` as this process's own child.
@@ -764,10 +766,15 @@ public final class AgentsApp {
             notify(id, title: t("Ждёт ответа — ", "Waiting for you — ") + conversation.title, body: body,
                    actions: actions, reply: reply, sound: sound(of: conversation).notice("waiting"))
         }
-        func finished(_ words: String) {
-            notify(id, title: t("Готово — ", "Done — ") + conversation.title, body: words, actions: [],
-                   reply: ["button": .string(t("Ответить", "Reply")), "placeholder": .string(t("Сообщение", "Message"))],
-                   sound: sound(of: conversation).notice("done"))
+        func finished(_ words: String, byThePerson: Bool) {
+            // Said when the model called the person — then, not now — or, with
+            // calls switched off, always; a turn of the person's it did not
+            // call at the end of, by the net (12-05).
+            if turnEndSaid(conversation, byThePerson: byThePerson) {
+                notify(id, title: t("Готово — ", "Done — ") + conversation.title, body: words, actions: [],
+                       reply: ["button": .string(t("Ответить", "Reply")), "placeholder": .string(t("Сообщение", "Message"))],
+                       sound: sound(of: conversation).notice("done"))
+            }
             if !places.values.contains(where: { $0.selection == id }) { unseen.insert(id) }
             if let note = restartAfterTurn.removeValue(forKey: id) { restartClaude(conversation, saying: note) }
             nameAfterTurn(conversation)
@@ -790,8 +797,8 @@ public final class AgentsApp {
                 actions.append(action("deny:" + ask.requestID, t("Отклонить", "Deny")))
                 asked(t("Хочет запустить: ", "Wants to run: ") + ask.summary, actions: actions)
             }
-            session.onTurnFinished = { [weak self] words in
-                finished(words)
+            session.onTurnFinished = { [weak self, weak session] words in
+                finished(words, byThePerson: session.map { !$0.turnByCLI || $0.sentDuringTurn } ?? true)
                 self?.compactInThePause(conversation)
             }
             session.onRateLimit = { [weak self, weak session] limit in
@@ -821,7 +828,8 @@ public final class AgentsApp {
                 asked(AgentsCard.codexAskTitle(ask, self) + ": " + AgentsCard.codexAskDetail(ask, self), actions: actions)
             }
             session.onTurnFinished = { [weak self, weak session] words in
-                finished(words)
+                // A Codex turn is begun by a message of the person's only.
+                finished(words, byThePerson: true)
                 guard let self, let session else { return }
                 Task {
                     let saved = await session.savedThreads()
@@ -967,11 +975,11 @@ public final class AgentsApp {
         // it runs as the plugin.
         if udeckMCPEnabled, let executable = keeperExecutable {
             arguments += ["--mcp-config", Self.mcpConfig(executable: executable, socket: Self.mcpSocket(home: home),
-                                                         status: statusEnabled, fresh: freshEnabled)]
-            arguments += Self.claudeAllowed(status: statusEnabled, fresh: freshEnabled)
+                                                         status: statusEnabled, fresh: freshEnabled, call: callEnabled)]
+            arguments += Self.claudeAllowed(status: statusEnabled, fresh: freshEnabled, call: callEnabled)
             // Reminded, in a long turn, to say what it does (Q265 «1»), and of
             // a new chat once the context is nearly full (Q275 «1»).
-            if statusEnabled || freshEnabled {
+            if statusEnabled || freshEnabled || callEnabled {
                 arguments += ["--settings", Self.claudeSettings(executable: executable, socket: Self.mcpSocket(home: home))]
             }
         }
@@ -1053,7 +1061,7 @@ public final class AgentsApp {
         var config: JSONValue?
         if udeckMCPEnabled, let keeperExecutable, let chat = conversations.first(where: { $0.codex === session })?.id {
             config = Self.codexMCPConfig(executable: keeperExecutable, socket: Self.mcpSocket(home: home), chat: chat,
-                                         status: statusEnabled, fresh: freshEnabled)
+                                         status: statusEnabled, fresh: freshEnabled, call: callEnabled)
         }
         await session.start(executable: executable, arguments: prefix + ["app-server"], environment: environment,
                             config: config, instructions: config == nil ? nil : codexWords(for: session))
@@ -1067,8 +1075,11 @@ public final class AgentsApp {
     /// uDeck's words for a Codex thread: at its start; at a resume, unless
     /// its model has been given them already — they stay in its history.
     func codexWords(for session: CodexSession) -> String? {
-        guard let threadID = session.threadID else { return UDeckMCP.codexInstructions(status: statusEnabled, fresh: freshEnabled) }
-        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil : UDeckMCP.codexInstructions(status: statusEnabled, fresh: freshEnabled)
+        guard let threadID = session.threadID else {
+            return UDeckMCP.codexInstructions(status: statusEnabled, fresh: freshEnabled, call: callEnabled)
+        }
+        return names.entries[ChatNames.key(.codex, threadID)]?.told == true ? nil
+            : UDeckMCP.codexInstructions(status: statusEnabled, fresh: freshEnabled, call: callEnabled)
     }
 
     /// The models Codex offers, for the menu of a conversation that has not
