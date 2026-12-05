@@ -40,6 +40,13 @@ import threading
 import time
 
 DELAY = float(os.environ.get("FAKE_CLAUDE_DELAY", "0.02"))
+# The models initialize answers with: a `fake-models.json` beside this script — the real one's fourteen, say — or
+# the three of its own.
+try:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake-models.json")) as models_file:
+        MODELS = json.load(models_file)
+except (OSError, ValueError):
+    MODELS = None
 args = sys.argv[1:]
 SESSION = args[args.index("--resume") + 1] if "--resume" in args else "fake-session-0001"
 # A session id of its own for each new session in a folder that asks for it (11-29, session groups: several
@@ -296,7 +303,7 @@ def control_answer(message):
              "argumentHint": "[low|medium|high]", "builtin": True},
             {"name": "planning-workflow", "description": "Lightweight planning utility. Drives an interview.",
              "argumentHint": ""}],
-            "models": [
+            "models": MODELS or [
             {"value": "default", "displayName": "Default (recommended)", "resolvedModel": "claude-fake-1-0",
              "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"]},
             {"value": "fake", "displayName": "Fake 1.0", "resolvedModel": "claude-fake-1-0",

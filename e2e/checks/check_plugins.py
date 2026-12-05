@@ -8362,6 +8362,8 @@ def _key(machine, code, step, using=""):
 
 from pathlib import Path as _Path  # noqa: E402
 AGENTS_ROOT = _Path(__file__).resolve().parent.parent.parent / "Plugins" / "Agents"
+# The models the real claude 2.1.33x answers initialize with (Tests/AgentsCoreTests/Fixtures/claude-session.jsonl).
+CLAUDE_MODELS = json.loads('[{"value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)", "description": "Opus 5.5 \\u00b7 Best for everyday, complex tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsFastMode": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5", "description": "For complex work and everyday tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsFastMode": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "fable", "resolvedModel": "claude-fable-5-2", "displayName": "Fable 5.2", "description": "For your toughest challenges", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsFastMode": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "sonnet", "resolvedModel": "claude-sonnet-5-5", "displayName": "Sonnet 5.5", "description": "Most efficient for simpler tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku 5.5", "description": "Fastest for quick answers", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "claude-fable-5-1", "resolvedModel": "claude-fable-5-1", "displayName": "Fable 5.1", "description": "Most capable for your hardest and longest-running tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "claude-haiku-4-5-20251001", "resolvedModel": "claude-haiku-4-5-20251001", "displayName": "Haiku 4.5", "description": "Fastest for quick answers", "supportsThinkingOff": true}, {"value": "claude-sonnet-5", "resolvedModel": "claude-sonnet-5", "displayName": "Sonnet 5", "description": "Efficient for routine tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": true}, {"value": "claude-opus-5", "resolvedModel": "claude-opus-5", "displayName": "Opus 5", "description": "Best for everyday, complex tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsFastMode": true, "supportsAutoMode": true, "supportsThinkingOff": true}, {"value": "claude-fable-5", "resolvedModel": "claude-fable-5", "displayName": "Fable 5", "description": "Most capable for your hardest and longest-running tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": false}, {"value": "claude-opus-4-8", "resolvedModel": "claude-opus-4-8", "displayName": "Opus 4.8", "description": "Best for everyday, complex tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsFastMode": true, "supportsAutoMode": true, "supportsThinkingOff": true}, {"value": "claude-opus-4-7", "resolvedModel": "claude-opus-4-7", "displayName": "Opus 4.7", "description": "Best for everyday, complex tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": true}, {"value": "claude-opus-4-6", "resolvedModel": "claude-opus-4-6", "displayName": "Opus 4.6", "description": "Best for everyday, complex tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": true}, {"value": "claude-sonnet-4-6", "resolvedModel": "claude-sonnet-4-6", "displayName": "Sonnet 4.6", "description": "Efficient for routine tasks", "supportsEffort": true, "supportedEffortLevels": ["low", "medium", "high", "max"], "supportsAdaptiveThinking": true, "supportsAutoMode": true, "supportsThinkingOff": true}]')
 
 
 
@@ -8846,6 +8848,45 @@ def check_agents_drafts(machine, check_dir, lab):
     texts = {show(item, "a chat after the restart") for item in chats("the chats after the restart")}
     machine.screenshot(check_dir, "drafts 4 the other after a restart")
     expect(texts == {"half a thought", "for the new one"}, f"after uDeck started again the chats' fields say {texts}")
+
+
+def check_agents_field_menu_models(machine, check_dir, lab):
+    """The chat's settings by its field, with as many models as the real claude has — fourteen, and Codex's beside them:
+    the model's list opened in the panel shows its options, and so does the model's own picker pinned under the field —
+    not an empty strip (the operator, 12-04: «Почему у меня тут пусто?»)."""
+    machine.ssh.run(f"mkdir -p ~/lab-chat && printf '%s' {shlex.quote(json.dumps(CLAUDE_MODELS))} > ~/lab-chat/fake-models.json",
+                    "the real claude's fourteen models for the stand-in")
+    _look(machine, check_dir, lab, "models 0 open", True, {})
+
+    def options(step):
+        found = [w for w in ui.walk(machine, step, ui.PANEL) if w.frame]
+        return [w for w in found if re.fullmatch(r"row\.menu\.model\.(claude|codex):[^.]+", w.identifier)]
+
+    def seen(step, picture):
+        machine.sleep(1)
+        machine.screenshot(check_dir, picture)
+        listed = options(step)
+        shown = [w for w in listed if w.frame[3] >= 10 and w.shown]
+        print(f"models {step}: {len(listed)} listed, {len(shown)} shown:", [(w.identifier, w.frame) for w in listed][:5])
+        return listed, shown
+
+    pill = ui.wait_for(machine, "row.menu.panel", "the chat's settings", ui.PANEL, seconds=20)
+    machine.click(*pill.middle, "the chat's settings")
+    machine.sleep(1)
+    model = ui.wait_for(machine, "row.menu.model", "the model's row", ui.PANEL, seconds=10)
+    machine.click(*model.middle, "the model's row, its list opened")
+    listed, shown = seen("the panel's list", "models 1 the list in the panel")
+    expect(len(listed) >= 14, f"the menu has {len(listed)} models, not the fourteen it was given: {[w.identifier for w in listed]}")
+    expect(len(shown) >= 5, f"the model's list in the panel shows {len(shown)} of its {len(listed)} options: an empty strip")
+    pin = ui.wait_for(machine, "row.menu.model.pin", "the model's pin", ui.PANEL, seconds=10)
+    machine.click(*pin.middle, "the model pinned under the field")
+    _key(machine, 53, "Escape: the settings closed")
+    machine.sleep(1.5)
+    own = [w for w in ui.walk(machine, "the model's own picker", ui.PANEL) if w.identifier == "row.menu.model" and w.frame]
+    expect(own, "no picker of the model's own under the field after it was pinned")
+    machine.click(*_middle(own[0].frame), "the model's own picker")
+    listed, shown = seen("the picker's list", "models 2 the model's own picker")
+    expect(len(shown) >= 5, f"the model's own picker shows {len(shown)} of its {len(listed)} options: an empty strip")
 
 
 def check_agents_offer_fresh(machine, check_dir, lab):
