@@ -258,8 +258,10 @@ private struct SoundsSettings: View {
                         Text(strings(.soundsVolume))
                         Spacer(minLength: 12)
                         Image(systemName: "speaker.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                        // A width of its own: a flexible one centred it, and the
+                        // quiet speaker stood apart from it (lab 47512727100).
                         Slider(value: volume, in: 0...1)
-                            .frame(minWidth: 160, maxWidth: 260)
+                            .frame(width: 220)
                             .accessibilityLabel(strings(.soundsVolume))
                             .accessibilityIdentifier("sounds.volume")
                         Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary).accessibilityHidden(true)
