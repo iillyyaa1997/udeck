@@ -8851,12 +8851,16 @@ def check_agents_drafts(machine, check_dir, lab):
 
 
 def check_agents_field_menu_models(machine, check_dir, lab):
-    """The chat's settings by its field, with as many models as the real claude has — fourteen, and Codex's beside them:
+    """The chat's settings by its field, with as many models as the real claude has — thirteen, and Codex's two beside them:
     the model's list opened in the panel shows its options, and so does the model's own picker pinned under the field —
     not an empty strip (the operator, 12-04: «Почему у меня тут пусто?»)."""
-    machine.ssh.run(f"mkdir -p ~/lab-chat && printf '%s' {shlex.quote(json.dumps(CLAUDE_MODELS))} > ~/lab-chat/fake-models.json",
-                    "the real claude's fourteen models for the stand-in")
-    _look(machine, check_dir, lab, "models 0 open", True, {})
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    root = shlex.quote(str(AGENTS_ROOT))
+    machine.ssh.run(f"mkdir -p ~/lab-chat && printf '%s' {shlex.quote(json.dumps(CLAUDE_MODELS))} > ~/lab-chat/fake-models.json"
+                    f" && cp {root}/Tests/fake-codex.py ~/lab-chat/fake-codex.py",
+                    "the real claude's fourteen models for the stand-in, and a stand-in Codex")
+    # The menu has Codex's models too, as the operator's has: thirteen of claude's — not «default» — and two.
+    _look(machine, check_dir, lab, "models 0 open", True, {"codex": f"{home}/lab-chat/fake-codex.py"})
 
     def options(step):
         found = [w for w in ui.walk(machine, step, ui.PANEL) if w.frame]
@@ -8876,7 +8880,8 @@ def check_agents_field_menu_models(machine, check_dir, lab):
     model = ui.wait_for(machine, "row.menu.model", "the model's row", ui.PANEL, seconds=10)
     machine.click(*model.middle, "the model's row, its list opened")
     listed, shown = seen("the panel's list", "models 1 the list in the panel")
-    expect(len(listed) >= 14, f"the menu has {len(listed)} models, not the fourteen it was given: {[w.identifier for w in listed]}")
+    expect(len(listed) >= 14, f"the menu has {len(listed)} models, not the fifteen it was given — a list that long: "
+                              f"{[w.identifier for w in listed]}")
     expect(len(shown) >= 5, f"the model's list in the panel shows {len(shown)} of its {len(listed)} options: an empty strip")
     pin = ui.wait_for(machine, "row.menu.model.pin", "the model's pin", ui.PANEL, seconds=10)
     machine.click(*pin.middle, "the model pinned under the field")
