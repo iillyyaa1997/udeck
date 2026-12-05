@@ -544,7 +544,7 @@ enum AgentsCard {
             if mine { head.append(["note": ["text": .string(app.t("· этот чат", "· this chat")), "tone": "info"]]) }
             head.append(["spacer": true])
             if let resets = limited ? limits.limitedUntil : week?.resetsAt, resets > now {
-                head.append(["note": ["text": .string(app.t("сброс ", "resets ") + time(resets, app, now: now))]])
+                head.append(["note": ["text": .string(app.t("сброс ", "resets ") + time(resets, app, now: now).lowercased())]])
             }
             var rows: [JSONValue] = [["bar": ["id": .string("limits-" + account.name), "items": .array(head)]]]
             for window in windows {
@@ -573,7 +573,7 @@ enum AgentsCard {
             if let plan = codex.planType, !plan.isEmpty { head.append(["note": ["text": .string(plan.lowercased())]]) }
             head.append(["spacer": true])
             if let resets = weekResets, resets > now {
-                head.append(["note": ["text": .string(app.t("сброс ", "resets ") + time(resets, app, now: now))]])
+                head.append(["note": ["text": .string(app.t("сброс ", "resets ") + time(resets, app, now: now).lowercased())]])
             }
             var rows: [JSONValue] = [["bar": ["id": "limits-codex", "items": .array(head)]]]
             for window in windows {
@@ -600,7 +600,7 @@ enum AgentsCard {
     /// What a window used up says under it: «исчерпана — до вс 23:59».
     static func spentNote(weekly: Bool, until: Date?, _ app: AgentsApp, now: Date) -> JSONValue {
         var text = weekly ? app.t("исчерпана", "used up") : app.t("исчерпаны", "used up")
-        if let until, until > now { text += " — " + app.t("до ", "until ") + time(until, app, now: now) }
+        if let until, until > now { text += " — " + app.t("до ", "until ") + time(until, app, now: now).lowercased() }
         return ["note": ["text": .string(text), "tone": "crit"]]
     }
 
