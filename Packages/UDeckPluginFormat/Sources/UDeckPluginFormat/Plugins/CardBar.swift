@@ -411,10 +411,10 @@ public enum BarItem: Equatable, Sendable {
     case menu(CardMenu)
     case button(BarButton)
     case spacer
-    /// A sign in a small tinted square (the release after 0.9.50): what kind
+    /// A sign in a small tinted square (0.9.52): what kind
     /// of thing the line is about — `✳`, `◎`.
     case mark(BarTitle)
-    /// Small text, dimmed or in its tone (the release after 0.9.50): «· этот
+    /// Small text, dimmed or in its tone (0.9.52): «· этот
     /// чат» beside a title, «сброс пт 04:00» at the right.
     case note(BarTitle)
     /// An item this build does not understand: skipped when drawn.

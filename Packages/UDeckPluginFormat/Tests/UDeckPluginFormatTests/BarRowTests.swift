@@ -160,7 +160,7 @@ struct BarRowTests {
         #expect(ContractFeatures.release(of: .rowField(row: "input", field: "draft")) == .released(SemanticVersion(major: 0, minor: 9, patch: 45)))
     }
 
-    @Test("a tile of rows, a note, a mark and a note on a bar: read, kept by the drawing limits, a group in a group drawn flat; contract fields of the next release")
+    @Test("a tile of rows, a note, a mark and a note on a bar: read, kept by the drawing limits, a group in a group drawn flat; contract fields of 0.9.52")
     func tiles() throws {
         let json = #"{"rows":[{"group":{"accent":true,"rows":[{"bar":{"id":"a","items":[{"mark":{"text":"✳","tone":"wait"}},{"title":{"text":"main"}},{"note":{"text":"· this chat","tone":"info"}},{"spacer":true},{"note":{"text":"resets fri 04:00"}}]}},{"meter":{"value":0.31,"label":"week","caption":"31%","inline":true,"state":"ok"}},{"note":{"text":"at this pace the week ends in 19 h","tone":"warn","dot":true}}]}}]}"#
         let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
@@ -182,7 +182,7 @@ struct BarRowTests {
         for feature: ContractFeature in [.row("group"), .row("note"), .rowField(row: "bar.items", field: "mark"),
                                          .rowField(row: "bar.items", field: "note"), .rowField(row: "group", field: "accent")] {
             #expect(used.contains(feature), "\(feature)")
-            #expect(ContractFeatures.release(of: feature) == .next, "\(feature)")
+            #expect(ContractFeatures.release(of: feature) == .released(SemanticVersion(major: 0, minor: 9, patch: 52)), "\(feature)")
         }
     }
 

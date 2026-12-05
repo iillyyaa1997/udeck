@@ -192,7 +192,7 @@ struct ContractFeaturesTests {
         let drafts: Set<ContractFeature> = [.rowField(row: "input", field: "draft")]
         // 0.9.47: a meter on one line, a line over a bar.
         let limitsList: Set<ContractFeature> = [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")]
-        // After 0.9.50: an account and its limits as a tile.
+        // 0.9.52: an account and its limits as a tile.
         let tiles: Set<ContractFeature> = Set([.row("group"), .row("note")]
             + CardGroup.CodingKeys.allCases.map { .rowField(row: "group", field: $0.stringValue) }
             + CardNote.CodingKeys.allCases.map { .rowField(row: "note", field: $0.stringValue) }
@@ -201,7 +201,7 @@ struct ContractFeaturesTests {
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
             case _ where tiles.contains(feature):
-                #expect(release == .next, "\(feature)")
+                #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 52)), "\(feature)")
             case _ where limitsList.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 47)), "\(feature)")
             case _ where drafts.contains(feature):
@@ -247,7 +247,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == tiles, "what waits for a release")
+        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

@@ -160,8 +160,9 @@ public enum ContractFeatures {
     /// feed's ends held back; 0.9.44 changes nothing in it; 0.9.45 says whose
     /// the text in a field is; 0.9.46 changes nothing in it; 0.9.47 draws a
     /// meter on one line and a line over a bar; 0.9.48 to 0.9.51 change
-    /// nothing in it.
-    static let reviewedAt = "0.9.51"
+    /// nothing in it; 0.9.52 draws rows on a tile, a note, and a mark and a
+    /// note on a bar, and says in `hello` which rows it draws.
+    static let reviewedAt = "0.9.52"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -322,11 +323,12 @@ public enum ContractFeatures {
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 47)), [.rowField(row: "meter", field: "inline"), .rowField(row: "bar", field: "divider")])
         // Tiles, a note, a mark and a note on a bar: an account and its limits
         // as tiles (12-05, the operator's «1»).
-        add(.next, [.row("group"), .row("note")])
-        add(.next, CardGroup.CodingKeys.allCases.map { .rowField(row: "group", field: $0.stringValue) })
-        add(.next, CardNote.CodingKeys.allCases.map { .rowField(row: "note", field: $0.stringValue) })
-        add(.next, ["mark", "note"].map { .rowField(row: "bar.items", field: $0) })
-        add(.next, ["text", "tone"].flatMap { field in ["bar.mark", "bar.note"].map { .rowField(row: $0, field: field) } })
+        let tilesRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 52))
+        add(tilesRelease, [.row("group"), .row("note")])
+        add(tilesRelease, CardGroup.CodingKeys.allCases.map { .rowField(row: "group", field: $0.stringValue) })
+        add(tilesRelease, CardNote.CodingKeys.allCases.map { .rowField(row: "note", field: $0.stringValue) })
+        add(tilesRelease, ["mark", "note"].map { .rowField(row: "bar.items", field: $0) })
+        add(tilesRelease, ["text", "tone"].flatMap { field in ["bar.mark", "bar.note"].map { .rowField(row: $0, field: field) } })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

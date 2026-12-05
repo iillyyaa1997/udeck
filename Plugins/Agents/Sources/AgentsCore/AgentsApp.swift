@@ -27,7 +27,7 @@ public final class AgentsApp {
         /// release after 0.9.42): it says which entry it drew last.
         public var feedWindows = false
         /// Its uDeck draws tiles — `group` and `note` rows — as it said in
-        /// `hello` (the release after 0.9.50): the limits' list is tiles.
+        /// `hello` (0.9.52): the limits' list is tiles.
         public var drawsTiles = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
