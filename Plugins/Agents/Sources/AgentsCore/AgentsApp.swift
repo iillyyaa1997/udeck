@@ -26,6 +26,9 @@ public final class AgentsApp {
         /// Its uDeck draws a feed with newer entries held back, too (the
         /// release after 0.9.42): it says which entry it drew last.
         public var feedWindows = false
+        /// Its uDeck draws tiles — `group` and `note` rows — as it said in
+        /// `hello` (the release after 0.9.50): the limits' list is tiles.
+        public var drawsTiles = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -248,6 +251,7 @@ public final class AgentsApp {
                 refreshHistory()
                 if knownModels[.codex] == nil || codexHistory.isEmpty { Task { await learnCodex() } }
                 log.say("hello \(here.isEmpty ? "-" : here): keep \(event["keep"]?.string.map { String($0.prefix(160)) } ?? "none")")
+                places[here, default: Place()].drawsTiles = Set((event["rows"]?.array ?? []).compactMap(\.string)).isSuperset(of: ["group", "note"])
                 if let keep = event["keep"]?.string { restore(keep) }
                 // Every place says hello with what it keeps; then the rest of
                 // what was open comes back.

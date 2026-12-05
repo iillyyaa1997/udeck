@@ -555,6 +555,67 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("for a uDeck that draws tiles, the list is tiles in small letters: the chat's tinted, ✳ and ◎, a week used up pink with its word, the pace only when it ends before the reset (12-05, «1»)")
+    func limitsTiles() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = app(home)
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru","rows":["text","bar","meter","group","note"]}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        let now = Date()
+        let mine = claude.account.name
+        // The week at 31%, 19% of it spent in the last hour and a half: it ends before its reset in three days.
+        var limits = AccountLimits(fiveHour: nil, week: UsageWindow(used: 0.31, resetsAt: now.addingTimeInterval(3 * 86_400)))
+        limits.noteWeek(0.12, at: now.addingTimeInterval(-5400))
+        limits.noteWeek(0.31, at: now)
+        app.limits = [mine: limits, "pers2": AccountLimits(fiveHour: nil, week: UsageWindow(used: 1, resetsAt: now.addingTimeInterval(86_400)))]
+        app.codexLimits = CodexRateLimits(["primary": ["usedPercent": 100, "windowDurationMins": 300, "resetsAt": .number(now.timeIntervalSince1970 + 3600)],
+                                           "secondary": ["usedPercent": 17, "windowDurationMins": 10080,
+                                                         "resetsAt": .number(now.timeIntervalSince1970 + 86_400)],
+                                           "planType": "plus"])
+        let tiles = try #require(AgentsCard.limitsBadge(claude, app, now: now)?["details"]?.array)
+        let groups = tiles.compactMap { $0["group"] }
+        #expect(groups.count == tiles.count, "tiles only: \(tiles)")
+        // The chat's own first, tinted, «· этот чат» by its name; ✳; when the week resets at the right.
+        let first = try #require(groups.first?["rows"]?.array)
+        #expect(groups.first?["accent"]?.bool == true && groups.dropFirst().allSatisfy { $0["accent"] == nil })
+        let head = try #require(first.first?["bar"]?["items"]?.array)
+        #expect(head.first?["mark"]?["text"]?.string == "✳")
+        #expect(head.dropFirst().first?["title"]?["text"]?.string == AgentsCard.accountName(claude.account, app).lowercased())
+        #expect(head.contains { $0["note"]?["text"]?.string == "· этот чат" && $0["note"]?["tone"]?.string == "info" })
+        #expect(head.last?["note"]?["text"]?.string?.hasPrefix("сброс ") == true)
+        #expect(first.compactMap { $0["meter"]?["label"]?.string } == ["неделя"], "small letters, no 5 hours when none is known")
+        let pace = try #require(first.last?["note"])
+        #expect(pace["dot"]?.bool == true && pace["tone"]?.string == "warn")
+        #expect(pace["text"]?.string?.hasPrefix("так неделя кончится через ") == true && pace["text"]?.string?.hasSuffix(" — раньше сброса") == true)
+        // pers2's week used up: a spent meter, and its word under it.
+        let second = try #require(groups.dropFirst().first?["rows"]?.array)
+        let spent = try #require(second.compactMap { $0["meter"] }.first)
+        #expect(spent["value"]?.number == 1 && spent["state"]?.string == "crit" && spent["caption"]?.string == "100%")
+        #expect(second.last?["note"]?["text"]?.string?.hasPrefix("исчерпана — до ") == true && second.last?["note"]?["tone"]?.string == "crit")
+        // Codex last: ◎, «plus», its 5 hours used up.
+        let codex = try #require(groups.last?["rows"]?.array)
+        let codexHead = try #require(codex.first?["bar"]?["items"]?.array)
+        #expect(codexHead.first?["mark"]?["text"]?.string == "◎" && codexHead.contains { $0["note"]?["text"]?.string == "plus" })
+        #expect(codex.compactMap { $0["meter"]?["label"]?.string } == ["5 часов", "неделя"])
+        #expect(codex.contains { $0["note"]?["text"]?.string?.hasPrefix("исчерпаны — до ") == true })
+        // At a slower pace, no word of it: the week lasts until it resets.
+        var slow = AccountLimits(fiveHour: nil, week: UsageWindow(used: 0.31, resetsAt: now.addingTimeInterval(3 * 86_400)))
+        slow.noteWeek(0.30, at: now.addingTimeInterval(-5400))
+        slow.noteWeek(0.31, at: now)
+        app.limits[mine] = slow
+        let calm = try #require(AgentsCard.limitsBadge(claude, app, now: now)?["details"]?.array?.first?["group"]?["rows"]?.array)
+        #expect(!calm.contains { $0["note"]?["dot"]?.bool == true })
+        // A uDeck that does not say it draws tiles gets the list it always did.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        let plain = try #require(AgentsCard.limitsBadge(claude, app, now: now)?["details"]?.array)
+        #expect(plain.allSatisfy { $0["group"] == nil } && plain.contains { $0["meter"] != nil })
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("a chat waiting at a limit when the plugin stopped waits again when it starts, and goes on by itself where there is room")
     func waitsAgainAfterAStart() async throws {
         let home = try home()
