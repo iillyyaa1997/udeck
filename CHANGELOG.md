@@ -8,6 +8,14 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- The line between accounts in the limits' list runs the list's whole width;
+  it was a short stub.
+- Agents (installed separately): the limits say how much is **used**, as the
+  context does — «Лимит 17%», the list and the account menu alike. 0.9.47's
+  list said what was left.
+
 ## [0.9.47] — 2026-12-05
 
 - **A list of like measures lines up**: a meter can be drawn on one line, in

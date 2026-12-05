@@ -8947,6 +8947,11 @@ def check_limits_list(machine, check_dir, lab):
     """«Лимит N%» beside the context, and its list on a click (12-04, the operator's «1» twice): each account a heading,
     the chat's first with «этот чат», its 5 hours and week left on a line each with the figure on the right, a line
     between accounts — drawn in the card's own text, never the monospaced caption over the bar he found ugly."""
+    # A second account, its limits what the stand-in CLI says for it: a line between the two.
+    machine.ssh.run(
+        "mkdir -p ~/.claude-pers2 && printf '%s' '{\"oauthAccount\": {\"emailAddress\": \"lab@example.com\"}}' > ~/.claude-pers2/.claude.json"
+        " && printf '%s' '{\"five_hour\": {\"utilization\": 40}, \"seven_day\": {\"utilization\": 100}}' > ~/.claude-pers2/fake-usage.json",
+        "a second account, pers2")
     _look(machine, check_dir, lab, "limits 0 open", True, {})
     badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
                      if w.frame and w.identifier == "row.status.badge.details"), key=lambda w: w.frame[0])
@@ -8971,6 +8976,7 @@ def check_limits_list(machine, check_dir, lab):
     print("limits list:", words[:600])
     expect("этот чат" in words, f"no badge's list says «этот чат»: {words[:300]}")
     expect("5 часов" in words and "Неделя" in words, f"the list has no 5 hours and week: {words[:300]}")
+    expect("pers2" in words and "100%" in words, f"the second account, its week used up, is not in the list: {words[:300]}")
 
 
 def check_panel_tabs(machine, check_dir, lab):

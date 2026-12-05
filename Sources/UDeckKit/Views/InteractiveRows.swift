@@ -1380,7 +1380,9 @@ struct BarRowView: View {
             }
         }
         // One of several like groups: a thin line over it, from what comes
-        // before — an account's heading in a list of accounts (12-04).
+        // before — an account's heading in a list of accounts (12-04) — the
+        // whole width: as wide as its items, it was a stub (12-05, his shot).
+        .frame(maxWidth: bar.divider == true ? .infinity : nil, alignment: .leading)
         .padding(.top, bar.divider == true ? 9 : 0)
         .overlay(alignment: .top) {
             if bar.divider == true { Rectangle().fill(theme.line).frame(height: 1) }
