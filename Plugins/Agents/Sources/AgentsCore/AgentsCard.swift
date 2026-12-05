@@ -422,25 +422,33 @@ enum AgentsCard {
         return ["bar": ["id": "status", "items": .array(items)]]
     }
 
-    /// What is left of the chat's account (12-04, the operator: «мне не
-    /// нравится что я не вижу сколько у меня лимитов осталось», and «1» on
-    /// the page of places): «Лимит 92%» beside the context — the lesser of
-    /// the 5 hours and the week left — blue, yellow under 40%, red under 15%;
-    /// a click shows every account's two windows left, when each resets, and
-    /// how fast this account's week goes. Nothing until a limit is known.
+    /// How much of the chat's account is used (12-04, the operator: «мне не
+    /// нравится что я не вижу сколько у меня лимитов осталось», «1» on the
+    /// page of places; 12-05: «мне нравится чтобы показывало сколько
+    /// потратилось» — used, as the context's badge says it): «Лимит 17%»
+    /// beside the context — the fuller of the 5 hours and the week — blue,
+    /// yellow from 60%, red from 85%; a click shows every account's two
+    /// windows, when the week resets, and how long it lasts at the pace of the
+    /// last hour. Nothing until a limit is known.
     static func limitsBadge(_ chat: ChatSession, _ app: AgentsApp, now: Date = Date()) -> JSONValue? {
         guard app.settings.bool("limits_badge", true), let limits = app.limits[chat.account.name],
-              let left = leftOf(limits, now: now) else { return nil }
+              leftOf(limits, now: now) != nil else { return nil }
+        // The fuller window as it was said, not 1 − left: 0.3 stays 0.3.
+        let used = limits.isLimited(at: now) ? 1
+            : limits.windows(now: now).filter { $0.name != "limit" }.map(\.used).max() ?? 0
         let text: String
         if limits.isLimited(at: now), let until = limits.limitedUntil {
             text = app.t("Лимит до ", "Limit until ") + time(until, app, now: now)
         } else {
-            text = app.t("Лимит ", "Limit ") + percent(left)
+            text = app.t("Лимит ", "Limit ") + percent(used)
         }
-        return ["text": .string(text), "tone": .string(left < 0.15 ? "crit" : left < 0.4 ? "warn" : "info"),
-                "fill": .number(left), "shorter": [.string(percent(left))],
+        return ["text": .string(text), "tone": .string(usedTone(used)),
+                "fill": .number(used), "shorter": [.string(percent(used))],
                 "details": .array(limitsDetails(chat, app, now: now))]
     }
+
+    /// A share used, as it is coloured: blue, yellow from 60%, red from 85%.
+    static func usedTone(_ used: Double) -> String { used >= 0.85 ? "crit" : used >= 0.6 ? "warn" : "info" }
 
     /// What is left of an account, the fuller window counting; 0 at its limit,
     /// nil while nothing of it is known.
@@ -453,7 +461,7 @@ enum AgentsCard {
 
     /// The badge's list, as drawn on the page of variants (12-04, «1»): each
     /// account a heading — the chat's first, «этот чат» beside it — then its
-    /// 5 hours and week left, each on a line of its own with the figure on
+    /// 5 hours and week used, each on a line of its own with the figure on
     /// the right, and one line of when the week resets and, for the chat's,
     /// whether it lasts; a thin line between accounts; Codex last; an account
     /// nothing is known of is left out.
@@ -510,11 +518,11 @@ enum AgentsCard {
         }
     }
 
-    /// One window left, on a line: «5 часов ▬▬▬▬ 70%».
+    /// One window used, on a line: «5 часов ▬▬ 30%» (12-05: used, not left).
     static func limitMeter(_ label: String, used: Double) -> JSONValue {
-        let left = max(0, min(1, 1 - used))
-        return ["meter": ["value": .number(left), "label": .string(label), "caption": .string(percent(left)), "inline": true,
-                          "state": .string(left < 0.15 ? "crit" : left < 0.4 ? "warn" : "ok")]]
+        let used = max(0, min(1, used))
+        return ["meter": ["value": .number(used), "label": .string(label), "caption": .string(percent(used)), "inline": true,
+                          "state": .string(used >= 0.85 ? "crit" : used >= 0.6 ? "warn" : "ok")]]
     }
 
     /// A share of the week an hour, as a person reads it: «0.4», «3».
@@ -779,21 +787,20 @@ enum AgentsCard {
         return app.t("Сейчас ", "Now ") + name + ": " + why + (pick.estimated && app.limits.isEmpty ? app.t(" (оценка)", " (a guess)") : "")
     }
 
-    /// What is left of an account in a line: «Осталось: 5 ч 8% · неделя 29% ·
-    /// сброс в 18:40» — left, as the badge says it (12-04), not used.
+    /// An account's limits in a line, used, as the badge says them (12-05):
+    /// «5 ч 92% · неделя 71% · сброс в 18:40».
     static func limitsText(_ account: ChatAccount, _ app: AgentsApp, now: Date) -> String {
         guard let limits = app.limits[account.name] else { return app.t("Лимиты ещё не известны", "Limits not known yet") }
         var parts: [String] = []
         let windows = limits.windows(now: now)
-        if let five = windows.first(where: { $0.name == "5h" }) { parts.append(app.t("5 ч ", "5 h ") + percent(1 - five.used)) }
-        if let week = windows.first(where: { $0.name == "week" }) { parts.append(app.t("неделя ", "week ") + percent(1 - week.used)) }
+        if let five = windows.first(where: { $0.name == "5h" }) { parts.append(app.t("5 ч ", "5 h ") + percent(five.used)) }
+        if let week = windows.first(where: { $0.name == "week" }) { parts.append(app.t("неделя ", "week ") + percent(week.used)) }
         if limits.isLimited(at: now), let until = limits.limitedUntil {
             parts.append(app.t("лимит до ", "limit until ") + time(until, app, now: now))
         } else if let five = limits.fiveHour, five.used >= 0.8, let resets = five.resetsAt {
             parts.append(app.t("сброс ", "resets ") + when(resets, app, now: now))
         }
-        return parts.isEmpty ? app.t("Лимиты ещё не известны", "Limits not known yet")
-            : app.t("Осталось: ", "Left: ") + parts.joined(separator: " · ")
+        return parts.isEmpty ? app.t("Лимиты ещё не известны", "Limits not known yet") : parts.joined(separator: " · ").capitalFirst
     }
 
     static func percent(_ fraction: Double) -> String { "\(Int((max(0, min(1, fraction)) * 100).rounded()))%" }

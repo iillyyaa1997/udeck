@@ -488,7 +488,7 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
-    @Test("what is left of the chat's account beside its context: the lesser window, toned; a click lists every account, the chat's first (12-04)")
+    @Test("how much of the chat's account is used beside its context: the fuller window, toned; a click lists every account, the chat's first (12-04, used 12-05)")
     func limitsLeft() async throws {
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -505,9 +505,10 @@ struct AgentsAccountsTests {
         app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.3, resetsAt: now.addingTimeInterval(7200)),
                                          week: UsageWindow(used: 0.08, resetsAt: now.addingTimeInterval(3 * 86_400)))
         var badge = try #require(AgentsCard.limitsBadge(claude, app, now: now))
-        #expect(badge["text"]?.string == "Лимит 70%", "the 5 hours, the fuller window")
+        // Used, as the context's badge says it (12-05: «сколько потратилось»).
+        #expect(badge["text"]?.string == "Лимит 30%", "the 5 hours, the fuller window")
         #expect(badge["tone"]?.string == "info")
-        #expect(badge["fill"]?.number == 0.7)
+        #expect(badge["fill"]?.number == 0.3)
         var details = try #require(badge["details"]?.array)
         // As drawn on the page of variants (12-04, «1»): a heading, the chat's
         // account first with «этот чат», two meters on a line each, one line
@@ -518,7 +519,7 @@ struct AgentsAccountsTests {
         #expect(details.first?["bar"]?["divider"] == nil, "no line over the first")
         let meters = details.compactMap { $0["meter"] }
         #expect(meters.map { $0["label"]?.string } == ["5 часов", "Неделя"])
-        #expect(meters.map { $0["caption"]?.string } == ["70%", "92%"])
+        #expect(meters.map { $0["caption"]?.string } == ["30%", "8%"])
         #expect(meters.allSatisfy { $0["inline"]?.bool == true })
         #expect(details.last?["text"]?.string?.hasPrefix("Неделя сбросится ") == true)
         // Codex, read without a Codex chat: last, a line over it, its plan.
@@ -530,13 +531,13 @@ struct AgentsAccountsTests {
         let codex = try #require(details.firstIndex { $0["bar"]?["id"]?.string == "limits-codex" })
         #expect(details[codex]["bar"]?["divider"]?.bool == true)
         #expect(details[codex]["bar"]?["items"]?.array?.first?["title"]?["text"]?.string == "Codex · Plus")
-        #expect(details[(codex + 1)...].compactMap { $0["meter"]?["caption"]?.string } == ["95%", "81%"])
+        #expect(details[(codex + 1)...].compactMap { $0["meter"]?["caption"]?.string } == ["5%", "19%"])
         app.codexLimits = nil
-        // Little left: yellow, then red; a window past its reset counts as whole again.
+        // Much used: yellow, then red; a window past its reset counts as unused again.
         app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.99, resetsAt: now.addingTimeInterval(-60)),
                                          week: UsageWindow(used: 0.7, resetsAt: now.addingTimeInterval(86_400)))
         badge = try #require(AgentsCard.limitsBadge(claude, app, now: now))
-        #expect(badge["text"]?.string == "Лимит 30%" && badge["tone"]?.string == "warn")
+        #expect(badge["text"]?.string == "Лимит 70%" && badge["tone"]?.string == "warn")
         app.limits[mine]?.week = UsageWindow(used: 0.9, resetsAt: now.addingTimeInterval(86_400))
         #expect(AgentsCard.limitsBadge(claude, app, now: now)?["tone"]?.string == "crit")
         // At its limit: until when.
@@ -544,7 +545,7 @@ struct AgentsAccountsTests {
         #expect(AgentsCard.limitsBadge(claude, app, now: now)?["text"]?.string?.hasPrefix("Лимит до ") == true)
         // The account menu says what is left too.
         app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.3, resetsAt: nil), week: UsageWindow(used: 0.08, resetsAt: nil))
-        #expect(AgentsCard.limitsText(claude.account, app, now: now) == "Осталось: 5 ч 70% · неделя 92%")
+        #expect(AgentsCard.limitsText(claude.account, app, now: now) == "5 ч 30% · неделя 8%")
         // Switched off: none.
         setenv("UDECK_SETTING_LIMITS_BADGE", "false", 1)
         defer { unsetenv("UDECK_SETTING_LIMITS_BADGE") }
@@ -638,8 +639,8 @@ struct AgentsAccountsTests {
         let options = try #require(menu["options"]?.array)
         #expect(options.compactMap { $0["id"]?.string } == ["auto", "main", "pers2", "pers3", "solo"])
         #expect(options[0]["note"]?.string?.hasPrefix("Сейчас ") == true)
-        // What is left, as the badge says it (12-04): 64% and 12% used.
-        #expect(options[2]["note"]?.string == "Осталось: 5 ч 36% · неделя 88%")
+        // Used, as the badge says it (12-05).
+        #expect(options[2]["note"]?.string == "5 ч 64% · неделя 12%")
         for agent in conversation.agents.values { await agent.close() }
     }
 }

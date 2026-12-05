@@ -134,9 +134,9 @@
     {
       "key": "limits_badge",
       "type": "bool",
-      "label": "Show how much of the limits is left",
+      "label": "Show how much of the limits is used",
       "default": true,
-      "help": "«Limit 92%» beside the context in each chat: what is left of its account, the lesser of the 5 hours and the week. A click shows every account, when its limits reset and how long the week lasts at the pace of the last hour"
+      "help": "«Limit 17%» beside the context in each chat: how much of its account is used, the fuller of the 5 hours and the week. A click shows every account, when its week resets and how long it lasts at the pace of the last hour"
     },
     {
       "key": "editor",
