@@ -15,10 +15,12 @@ struct AgentsCallTests {
         var notices: [JSONValue] { values.compactMap { $0["notify"] } }
     }
 
-    func app(calls: Bool = true) -> (AgentsApp, URL, Said) {
+    /// Not by the environment, which every suite running beside this one reads
+    /// (a Codex test saw calls off, CI 47580895123): calls are switched off,
+    /// where wanted, by this app's own settings.
+    func app() -> (AgentsApp, URL, Said) {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
         setenv("FAKE_CLAUDE_DELAY", "0", 1)
-        if calls { unsetenv("UDECK_SETTING_CALL_TO_NOTIFY") } else { setenv("UDECK_SETTING_CALL_TO_NOTIFY", "false", 1) }
         let home = testHome("agents-call")
         try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let said = Said()
@@ -114,9 +116,11 @@ struct AgentsCallTests {
 
     @Test("calls switched off: every turn's end said, the CLI's own too, as before 12-05; the tool refused")
     func off() async throws {
-        let (app, home, said) = app(calls: false)
-        defer { try? FileManager.default.removeItem(at: home); unsetenv("UDECK_SETTING_CALL_TO_NOTIFY") }
+        let (app, home, said) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"en"}"#)
+        await app.handle(#"{"event":"settings","settings":{"call_to_notify":false}}"#)
+        #expect(!app.callEnabled)
         await app.newConversation(in: home, provider: .claude)
         let conversation = try #require(app.conversations.first)
         let claude = try #require(conversation.claude)
