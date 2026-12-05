@@ -1,4 +1,5 @@
 import OSLog
+import UDeckCore
 
 /// uDeck's logging.
 ///
@@ -28,4 +29,18 @@ public enum DeckLog {
     /// прогружается… сделай так, чтобы в следующий раз смог увидеть»). At
     /// `notice`: kept, readable after the fact.
     public static let feed = Logger(subsystem: subsystem, category: "feed")
+
+    /// Said of a feed in the log and kept in uDeck's own feed log on disk
+    /// (`FeedLog`), which outlives the system's: what a feed did that matters
+    /// once a black feed is seen again — grew much shorter, stood past its
+    /// end, was drawn empty — and not each feed that appears (the operator,
+    /// 12-05: «1» — the system's log on his Mac kept less than a day).
+    public static func feedKept(_ said: String, error: Bool = false) {
+        if error {
+            feed.error("\(said, privacy: .public)")
+        } else {
+            feed.notice("\(said, privacy: .public)")
+        }
+        FeedLogWriter.shared.write(said)
+    }
 }

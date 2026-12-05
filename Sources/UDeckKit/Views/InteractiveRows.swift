@@ -289,7 +289,7 @@ struct FeedRowView: View {
             let empty = !entries.isEmpty && (scroll.geometry.contentHeight < 4 || isPastTheEnd)
             let line = "\(why): \(measures)"
             if empty {
-                DeckLog.feed.error("feed drawn empty — \(line, privacy: .public); starting it again at its newest entry")
+                DeckLog.feedKept("feed drawn empty — \(line); starting it again at its newest entry", error: true)
                 generation += 1
                 following = true
                 toTheEnd(proxy)
@@ -309,7 +309,7 @@ struct FeedRowView: View {
         let ends = Ends(first: entries.first?.id, last: entries.last?.id)
         guard scroll.shorterSaid != ends else { return }
         scroll.shorterSaid = ends
-        DeckLog.feed.notice("feed grew shorter from \(Int(old)) pt: \(measures, privacy: .public)")
+        DeckLog.feedKept("feed grew shorter from \(Int(old)) pt: \(measures)")
     }
 
     /// Scrolled past the end of what it holds — the black stretch — and still
@@ -330,13 +330,13 @@ struct FeedRowView: View {
                 return
             }
             guard following else {
-                DeckLog.feed.notice("feed scrolled past its end — \(measures, privacy: .public); read above, left where it is")
+                DeckLog.feedKept("feed scrolled past its end — \(measures); read above, left where it is")
                 return
             }
-            DeckLog.feed.error("feed scrolled past its end — \(measures, privacy: .public); mended: to its newest entry")
+            DeckLog.feedKept("feed scrolled past its end — \(measures); mended: to its newest entry", error: true)
             toTheEnd(proxy)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                if isPastTheEnd { DeckLog.feed.error("feed still past its end once mended — \(measures, privacy: .public)") }
+                if isPastTheEnd { DeckLog.feedKept("feed still past its end once mended — \(measures)", error: true) }
             }
         }
     }

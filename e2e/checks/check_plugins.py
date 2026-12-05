@@ -8225,14 +8225,23 @@ def check_a_feed_shows_its_newest_when_its_plugin_starts_again_behind_the_closed
         scene.close()
 
 
+# What a feed says that uDeck keeps in its own `feed.log` as well (#2): the
+# system's log keeps a day or less on a busy Mac.
+FEED_KEPT = ("feed grew shorter", "feed scrolled past its end", "feed still past its end", "feed drawn empty")
+
+
 def _what_the_feed_said(machine, lab):
-    """uDeck's feed log of the last two minutes, in the report: not in the lab's window on the log (`panel.SUBSYSTEM`'s categories), and what tells a feed that grew much shorter or stood past its end."""
+    """uDeck's feed log of the last two minutes, in the report: not in the lab's window on the log (`panel.SUBSYSTEM`'s categories), and what tells a feed that grew much shorter or stood past its end. Each such line is in `~/.udeck/feed.log` too, which outlives the system's log."""
     said = machine.ssh.ask(
         "/usr/bin/log show --last 2m --style compact "
         f"--predicate {shlex.quote(f'subsystem == "{panel.SUBSYSTEM}" AND category == "feed"')} 2>/dev/null | tail -n 12",
         "reading what the feed said in uDeck's log").stdout
     lines = [line.split("] ", 1)[-1] for line in said.splitlines() if ":feed]" in line]
     lab.note(f"   the feed's log: {lines or 'nothing'}")
+    kept = machine.ssh.ask(f"tail -n 40 {UDECK_HOME}/feed.log 2>/dev/null || true", "reading the feed log uDeck keeps itself").stdout
+    lab.note(f"   ~/.udeck/feed.log: {kept.splitlines()[-6:] or 'nothing'}")
+    missing = [line for line in lines if line.startswith(FEED_KEPT) and line not in kept]
+    expect(not missing, f"what the feed said is not kept in ~/.udeck/feed.log: {missing}")
 
 
 def _feed_runs(machine):

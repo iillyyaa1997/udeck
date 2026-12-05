@@ -19,6 +19,7 @@ case .unknown(let word):
 let application = NSApplication.shared
 guard OnlyCopy.enter(UDeckPaths.fromEnvironment().root) else { exit(0) }
 Drafts.shared.keep(in: UDeckPaths.fromEnvironment().root)
+FeedLogWriter.shared.keep(in: UDeckPaths.fromEnvironment().root)
 let delegate = AppDelegate()
 application.delegate = delegate
 application.setActivationPolicy(.accessory)
