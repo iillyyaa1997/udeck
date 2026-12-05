@@ -8,6 +8,19 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **The limits' list as tiles**: «Лимит» clicked by the context shows each
+  account on a tile of its own, in small letters — the chat's tinted blue,
+  «· этот чат» by its name, ✳ for Claude and ◎ for Codex, when it resets at the
+  right, its 5 hours and week on thin bars. A window used up is a pink empty
+  track with «исчерпана — до …» under it; the pace is said only when the week
+  would end before it resets. Agents (installed separately) draws it so on
+  this uDeck and as before on an older one.
+- For plugins: a `group` row — rows on a tile, tinted with `accent` — a `note`
+  row, a `mark` and a `note` on a bar; `hello` says the row types uDeck draws,
+  `rows`, so that a plugin sends a newer one only where it is drawn.
+
 ## [0.9.51] — 2026-12-05
 
 - **The panel's sides, quieter**: no grey strips along them any more. With
