@@ -83,7 +83,7 @@ struct AgentsPanelTests {
             try? FileManager.default.removeItem(at: home)
             unsetenv("UDECK_SETTING_CODEX")
         }
-        // A uDeck that heads a panel's parts (the release after 0.9.52).
+        // A uDeck that heads a panel's parts (0.9.53).
         await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"ru","fields":["menu.section"]}"#)
         await app.newConversation(in: home, provider: .claude)
         let first = try #require(app.conversations.first)

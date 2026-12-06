@@ -161,8 +161,9 @@ public enum ContractFeatures {
     /// the text in a field is; 0.9.46 changes nothing in it; 0.9.47 draws a
     /// meter on one line and a line over a bar; 0.9.48 to 0.9.51 change
     /// nothing in it; 0.9.52 draws rows on a tile, a note, and a mark and a
-    /// note on a bar, and says in `hello` which rows it draws.
-    static let reviewedAt = "0.9.52"
+    /// note on a bar, and says in `hello` which rows it draws; 0.9.53 heads
+    /// the parts of a picker's panel and says in `hello` the newer fields it draws.
+    static let reviewedAt = "0.9.53"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 
@@ -332,7 +333,7 @@ public enum ContractFeatures {
 
         // A heading over a part of a picker's panel — the chat's own rows,
         // then the new chats' model and effort (Q287 «1», 12-06).
-        add(.next, [.rowField(row: "menu", field: "section")])
+        add(.released(SemanticVersion(major: 0, minor: 9, patch: 53)), [.rowField(row: "menu", field: "section")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

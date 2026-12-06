@@ -222,7 +222,7 @@ public struct CardMenu: Codable, Equatable, Sendable {
     /// Headings of its options' groups (uDeck 0.9.37): a badge, a count, a
     /// mark, a button and a right-click menu each.
     public var groups: [MenuGroup]?
-    /// A row of a panel that begins a part of it (the release after 0.9.52):
+    /// A row of a panel that begins a part of it (0.9.53):
     /// its heading, said once above it, with a line over it when rows come
     /// before — «Этот чат», «Новые чаты» (Q287 «1»: the new chats' model and
     /// effort under the chat's own).

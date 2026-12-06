@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.53] — 2026-12-06
 
 - **A field's settings panel in parts, under headings of their own** — for
   plugins: a row's `section` begins a part, its heading over it, a line

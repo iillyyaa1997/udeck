@@ -53,7 +53,7 @@ struct MenuPanelTests {
         #expect(again == menu)
         let object = try #require(StrictJSON.parse(Array(#"{"rows":[{"input":{"id":"m","pickers":[\#(line)]}}]}"#.utf8)).value?.object)
         #expect(ContractFeatures.used(byCard: object).contains(.rowField(row: "menu", field: "section")))
-        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "section")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "section")) == .released(SemanticVersion(major: 0, minor: 9, patch: 53)))
         #expect(ContractFeatures.fieldsSaidInHello.contains("menu.section"), "said in hello: sent only to a uDeck that draws it")
         #expect(!ContractFeatures.fieldsSaidInHello.contains("menu.panel"), "what came up to 0.9.52 is not said")
     }

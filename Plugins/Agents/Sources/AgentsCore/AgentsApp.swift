@@ -30,7 +30,7 @@ public final class AgentsApp {
         /// `hello` (0.9.52): the limits' list is tiles.
         public var drawsTiles = false
         /// Its uDeck heads the parts of a picker's panel — `menu.section` in
-        /// the `fields` of its `hello` (the release after 0.9.52).
+        /// the `fields` of its `hello` (0.9.53).
         public var drawsSections = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names

@@ -198,12 +198,12 @@ struct ContractFeaturesTests {
             + CardNote.CodingKeys.allCases.map { .rowField(row: "note", field: $0.stringValue) }
             + ["mark", "note"].map { .rowField(row: "bar.items", field: $0) }
             + ["bar.mark", "bar.note"].flatMap { row in ["text", "tone"].map { .rowField(row: row, field: $0) } })
-        // After 0.9.52: a heading over a part of a picker's panel.
+        // 0.9.53: a heading over a part of a picker's panel.
         let sections: Set<ContractFeature> = [.rowField(row: "menu", field: "section")]
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
             case _ where sections.contains(feature):
-                #expect(release == .next, "\(feature)")
+                #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 53)), "\(feature)")
             case _ where tiles.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 52)), "\(feature)")
             case _ where limitsList.contains(feature):
@@ -251,7 +251,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == sections, "what waits for a release")
+        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

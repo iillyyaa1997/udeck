@@ -1917,7 +1917,7 @@ struct MenuPanel: View {
         .onDisappear { PopoverPresence.closedAt = ProcessInfo.processInfo.systemUptime }
     }
 
-    /// A part of the panel begins (the release after 0.9.52): its heading,
+    /// A part of the panel begins (0.9.53): its heading,
     /// as a list of suggestions heads its groups, with a line over it when
     /// rows come before — «Этот чат», then «Новые чаты» (Q287 «1»).
     @ViewBuilder
