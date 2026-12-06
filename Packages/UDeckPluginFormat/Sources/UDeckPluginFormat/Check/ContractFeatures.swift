@@ -345,6 +345,18 @@ public enum ContractFeatures {
         add(pinsRelease, ["pinned", "parent", "actions"].map { .rowField(row: "side.sections", field: $0) })
         add(pinsRelease, [.rowField(row: "side.items", field: "pinned")])
 
+        // The window of a chat's context, as the operator chose it (12-06,
+        // Q292–Q295): a big figure, a heading, slim actions with the one best
+        // now, facts as tiles, a chart that grows to a limit.
+        add(.next, ["figure", "heading", "actions", "facts"].map { .row($0) })
+        add(.next, CardFigure.CodingKeys.allCases.map { .rowField(row: "figure", field: $0.stringValue) })
+        add(.next, CardActions.CodingKeys.allCases.map { .rowField(row: "actions", field: $0.stringValue) })
+        add(.next, CardActionItem.CodingKeys.allCases.map { .rowField(row: "actions.items", field: $0.stringValue) })
+        add(.next, CardFacts.CodingKeys.allCases.map { .rowField(row: "facts", field: $0.stringValue) })
+        add(.next, CardFact.CodingKeys.allCases.map { .rowField(row: "facts.items", field: $0.stringValue) })
+        add(.next, ["style", "top", "limit", "forecast"].map { .rowField(row: "spark", field: $0) })
+        add(.next, SparkMark.CodingKeys.allCases.flatMap { field in ["spark.limit", "spark.forecast"].map { .rowField(row: $0, field: field.stringValue) } })
+
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })
@@ -535,6 +547,17 @@ public enum ContractFeatures {
             case "group":
                 for field in present(body?.object) { used.insert(.rowField(row: "group", field: field)) }
                 walk(body?.object?.first("rows")?.array ?? [])
+            case "spark":
+                for field in present(body?.object) { used.insert(.rowField(row: "spark", field: field)) }
+                for mark in ["limit", "forecast"] {
+                    for field in present(body?.object?.first(mark)?.object) { used.insert(.rowField(row: "spark." + mark, field: field)) }
+                }
+            case "figure", "facts", "actions":
+                for field in present(body?.object) { used.insert(.rowField(row: kind, field: field)) }
+                for item in body?.object?.first("items")?.array ?? [] {
+                    for field in present(item.object) { used.insert(.rowField(row: kind + ".items", field: field)) }
+                    if let tone = item.object?.first("tone")?.string { used.insert(.tone(tone)) }
+                }
             case "note":
                 for field in present(body?.object) { used.insert(.rowField(row: "note", field: field)) }
                 if let tone = body?.object?.first("tone")?.string { used.insert(.tone(tone)) }

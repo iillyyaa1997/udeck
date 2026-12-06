@@ -203,6 +203,26 @@ public enum CardReview {
                 }
             case .note(let note):
                 text(note.text, "\(path).note.text")
+            case .figure(let figure):
+                text(figure.text, "\(path).figure.text")
+                text(figure.note, "\(path).figure.note")
+            case .heading(let value):
+                text(value, "\(path).heading")
+            case .actions(let actions):
+                if actions.items.count > limits.actions {
+                    said.append("\(path) has \(actions.items.count) actions, and uDeck draws the first \(limits.actions)")
+                }
+                for (item, entry) in actions.items.prefix(limits.actions).enumerated() {
+                    text(entry.text, "\(path).actions.items[\(item)].text")
+                    text(entry.note, "\(path).actions.items[\(item)].note")
+                }
+            case .facts(let facts):
+                if facts.items.count > limits.listItems {
+                    said.append("\(path) has \(facts.items.count) facts, and uDeck draws the first \(limits.listItems)")
+                }
+                for (item, entry) in facts.items.prefix(limits.listItems).enumerated() {
+                    text(entry.value, "\(path).facts.items[\(item)].value")
+                }
             case .unsupported(let kind):
                 text(kind, "the name of the type of \(path)")
             }
