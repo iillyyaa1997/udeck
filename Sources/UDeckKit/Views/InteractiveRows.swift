@@ -1923,10 +1923,13 @@ struct MenuPanel: View {
     @ViewBuilder
     private func heading(_ section: String, of item: CardMenu, first: Bool) -> some View {
         if !first { Divider().padding(.vertical, 4) }
+        // The system's secondary colour, as the rows' values: the panel's
+        // own muted one is for its dark ground, and read as nothing on a
+        // light popover (the lab, 12-06).
         Text(section.uppercased())
             .font(.system(size: max(9, theme.textSize - 3.5), weight: .semibold))
             .tracking(0.5)
-            .foregroundStyle(theme.muted)
+            .foregroundStyle(.secondary)
             .padding(.horizontal, 8).padding(.top, first ? 2 : 0).padding(.bottom, 1)
             .accessibilityIdentifier("row.menu.\(item.id).section")
     }
