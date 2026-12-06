@@ -69,7 +69,8 @@ struct CardSideTests {
         let again = try JSONDecoder().decode(CardSide.self, from: JSONEncoder().encode(side))
         #expect(again == side)
         // Dated: sent only to a uDeck that says it draws them.
-        #expect(ContractFeatures.release(of: .rowField(row: "side.sections", field: "parent")) == .next)
+        #expect(ContractFeatures.release(of: .rowField(row: "side.sections", field: "parent"))
+                == .released(SemanticVersion(major: 0, minor: 9, patch: 54)))
         #expect(ContractFeatures.fieldsSaidInHello.contains("side.sections.pinned")
                 && ContractFeatures.fieldsSaidInHello.contains("side.items.pinned"))
     }

@@ -8,7 +8,7 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
-## [Unreleased]
+## [0.9.54] — 2026-12-06
 
 - **Chats pinned on top, and groups in groups** — for plugins: a side's
   section can be pinned (a pin, the pinned ones headed «Закреплённые» with a

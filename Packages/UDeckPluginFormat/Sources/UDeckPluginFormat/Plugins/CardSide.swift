@@ -92,16 +92,16 @@ public struct SideSection: Codable, Equatable, Sendable {
     /// group.
     public var button: SideButton?
     public var items: [SideItem]
-    /// Pinned by the person (the release after 0.9.53; Q288 «1»): a pin
+    /// Pinned by the person (0.9.54; Q288 «1»): a pin
     /// before its title; the plugin puts the pinned first, and uDeck heads
     /// them «Закреплённые» with a line after them.
     public var pinned: Bool?
-    /// The title of the section it is a part of (the release after 0.9.53;
+    /// The title of the section it is a part of (0.9.54;
     /// Q289 «1»): drawn right after that one's own items, indented, under a
     /// smaller heading, its items counted in that one's. One level: a part of
     /// a part, or of a section not there, is drawn as a section of its own.
     public var parent: String?
-    /// Its heading's right-click menu (the release after 0.9.53), each
+    /// Its heading's right-click menu (0.9.54), each
     /// `press` with its `id`: «Закрепить», «Вложить в…».
     public var actions: [MenuAction]?
 
@@ -176,7 +176,7 @@ public struct SideItem: Codable, Equatable, Sendable {
     public var selected: Bool?
     /// Its right-click menu, each `press` with its `id`, as a menu option's.
     public var actions: [MenuAction]?
-    /// Pinned by the person (the release after 0.9.53; Q288 «1»): a pin
+    /// Pinned by the person (0.9.54; Q288 «1»): a pin
     /// before its name; the plugin puts the pinned first in their section.
     public var pinned: Bool?
 

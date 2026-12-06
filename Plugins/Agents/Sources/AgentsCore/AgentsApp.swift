@@ -33,8 +33,8 @@ public final class AgentsApp {
         /// the `fields` of its `hello` (0.9.53).
         public var drawsSections = false
         /// Its uDeck draws pinned sections and chats and a section a part of
-        /// another on the side — `side.sections.parent` in its `fields` (the
-        /// release after 0.9.53).
+        /// another on the side — `side.sections.parent` in its `fields`
+        /// (0.9.54).
         public var drawsSideParts = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
