@@ -26,6 +26,10 @@ struct UDeckMCPTests {
         #expect(hello["result"]?["capabilities"]?["tools"] != nil)
         let instructions = try #require(hello["result"]?["instructions"]?.string)
         #expect(instructions.contains("uDeck") && instructions.contains("here") && instructions.contains("chats"))
+        // A question only by buttons or as the turn's last words (12-06: «задай вопрос, я его не вижу» — the words
+        // before a tool call reached nobody).
+        #expect(instructions.contains("вопрос человеку задавай кнопками AskUserQuestion"))
+        #expect(UDeckMCP.codexInstructions.contains("вопрос человеку задавай последним текстом хода, после всех вызовов инструментов"))
         #expect(UDeckMCP.respond(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, ask: { _, _ in nil }) == nil)
         let tools = try answer(#"{"jsonrpc":"2.0","id":"t","method":"tools/list"}"#)
         #expect(tools["id"]?.string == "t")
