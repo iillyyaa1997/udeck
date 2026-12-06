@@ -29,6 +29,10 @@ public final class AgentsApp {
         /// Its uDeck draws tiles — `group` and `note` rows — as it said in
         /// `hello` (0.9.52): the limits' list is tiles.
         public var drawsTiles = false
+        /// Its uDeck draws the context's window — a figure, a heading, slim
+        /// actions, facts as tiles, a chart to a limit (the release after
+        /// 0.9.54), as it said in `hello`.
+        public var drawsContextWindow = false
         /// Its uDeck heads the parts of a picker's panel — `menu.section` in
         /// the `fields` of its `hello` (0.9.53).
         public var drawsSections = false
@@ -262,6 +266,8 @@ public final class AgentsApp {
                 if knownModels[.codex] == nil || codexHistory.isEmpty { Task { await learnCodex() } }
                 log.say("hello \(here.isEmpty ? "-" : here): keep \(event["keep"]?.string.map { String($0.prefix(160)) } ?? "none")")
                 places[here, default: Place()].drawsTiles = Set((event["rows"]?.array ?? []).compactMap(\.string)).isSuperset(of: ["group", "note"])
+                places[here, default: Place()].drawsContextWindow = Set((event["rows"]?.array ?? []).compactMap(\.string)).isSuperset(of: ["figure", "heading", "actions", "facts", "note"])
+                    && (event["fields"]?.array ?? []).contains { $0.string == "spark.limit" }
                 places[here, default: Place()].drawsSections = (event["fields"]?.array ?? []).contains { $0.string == "menu.section" }
                 places[here, default: Place()].drawsSideParts = (event["fields"]?.array ?? []).contains { $0.string == "side.sections.parent" }
                 if let keep = event["keep"]?.string { restore(keep) }
