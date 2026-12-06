@@ -48,9 +48,11 @@ struct ResidentPlacesTests {
     func eventLines() {
         let about = ResidentEvent.About(view: "W", place: "window", keep: "k")
         #expect(ResidentEvent.hello(columns: 6, rows: 12, language: "ru").line(about: about)
-            == #"{"event":"hello","keep":"k","language":"ru","place":"window","rows":[\#(CardRow.Kind.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ","))],"size":{"columns":6,"rows":12},"view":"W"}"#)
+            == #"{"event":"hello","fields":[\#(ContractFeatures.fieldsSaidInHello.map { "\"\($0)\"" }.joined(separator: ","))],"keep":"k","language":"ru","place":"window","rows":[\#(CardRow.Kind.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ","))],"size":{"columns":6,"rows":12},"view":"W"}"#)
         // The row types this uDeck draws, said in hello: a plugin sends a newer one only to a uDeck that says it.
         #expect(ResidentEvent.hello(columns: 6, rows: 12, language: "ru").line.contains(#""group","note""#))
+        // And the fields of rows that came after 0.9.52: a panel's headings (Q287 «1»).
+        #expect(ResidentEvent.hello(columns: 6, rows: 12, language: "ru").line.contains(#""fields":["menu.section"]"#))
         #expect(ResidentEvent.size(columns: 4, rows: 3).line(about: .init(view: "M", place: "mini"))
             == #"{"event":"size","place":"mini","size":{"columns":4,"rows":3},"view":"M"}"#)
         #expect(ResidentEvent.closed(to: "B").line(about: .init(view: "W", keep: "k"))

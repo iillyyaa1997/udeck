@@ -1882,7 +1882,10 @@ struct MenuPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(rows, id: \.id) { item in
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
+                if let section = item.section, !section.isEmpty {
+                    heading(section, of: item, first: index == 0)
+                }
                 line(item)
             }
             let note = menu.note.flatMap { $0.isEmpty ? nil : $0 }
@@ -1912,6 +1915,20 @@ struct MenuPanel: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("row.menu.\(menu.id).panel")
         .onDisappear { PopoverPresence.closedAt = ProcessInfo.processInfo.systemUptime }
+    }
+
+    /// A part of the panel begins (the release after 0.9.52): its heading,
+    /// as a list of suggestions heads its groups, with a line over it when
+    /// rows come before — «Этот чат», then «Новые чаты» (Q287 «1»).
+    @ViewBuilder
+    private func heading(_ section: String, of item: CardMenu, first: Bool) -> some View {
+        if !first { Divider().padding(.vertical, 4) }
+        Text(section.uppercased())
+            .font(.system(size: max(9, theme.textSize - 3.5), weight: .semibold))
+            .tracking(0.5)
+            .foregroundStyle(theme.muted)
+            .padding(.horizontal, 8).padding(.top, first ? 2 : 0).padding(.bottom, 1)
+            .accessibilityIdentifier("row.menu.\(item.id).section")
     }
 
     @ViewBuilder

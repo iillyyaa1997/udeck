@@ -40,6 +40,24 @@ struct MenuPanelTests {
         }
     }
 
+    @Test("a row may begin a part of the panel under a heading of its own: the chat's rows, then the new chats' (Q287 «1»)")
+    func sections() throws {
+        let line = #"{"id":"panel","text":"Opus 5.5 · Max","panel":["#
+            + #"{"id":"model","text":"Model","section":"This chat","options":[{"id":"claude:opus","text":"Opus 5.5"}]},"#
+            + #"{"id":"effort","text":"Effort","options":[{"id":"max","text":"Max"}]},"#
+            + #"{"id":"new-model","text":"Model","section":"New chats","options":[{"id":"auto","text":"As in Claude Code"}]}]}"#
+        let menu = try JSONDecoder().decode(CardMenu.self, from: Data(line.utf8))
+        #expect(menu.panel?.map(\.section) == ["This chat", nil, "New chats"])
+        // Written back as it came: the section with its row.
+        let again = try JSONDecoder().decode(CardMenu.self, from: JSONEncoder().encode(menu))
+        #expect(again == menu)
+        let object = try #require(StrictJSON.parse(Array(#"{"rows":[{"input":{"id":"m","pickers":[\#(line)]}}]}"#.utf8)).value?.object)
+        #expect(ContractFeatures.used(byCard: object).contains(.rowField(row: "menu", field: "section")))
+        #expect(ContractFeatures.release(of: .rowField(row: "menu", field: "section")) == .next)
+        #expect(ContractFeatures.fieldsSaidInHello.contains("menu.section"), "said in hello: sent only to a uDeck that draws it")
+        #expect(!ContractFeatures.fieldsSaidInHello.contains("menu.panel"), "what came up to 0.9.52 is not said")
+    }
+
     @Test("drawn within limits: one level of panel, at most 16 rows, at most 4 marks")
     func limits() throws {
         let drawn = try JSONDecoder().decode(Card.self, from: Data(card.utf8)).withinDrawingLimits()

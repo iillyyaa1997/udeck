@@ -222,14 +222,19 @@ public struct CardMenu: Codable, Equatable, Sendable {
     /// Headings of its options' groups (uDeck 0.9.37): a badge, a count, a
     /// mark, a button and a right-click menu each.
     public var groups: [MenuGroup]?
+    /// A row of a panel that begins a part of it (the release after 0.9.52):
+    /// its heading, said once above it, with a line over it when rows come
+    /// before — «Этот чат», «Новые чаты» (Q287 «1»: the new chats' model and
+    /// effort under the chat's own).
+    public var section: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, text, icon, options, selected, note, panel, style, pin, marks, settings, groups
+        case id, text, icon, options, selected, note, panel, style, pin, marks, settings, groups, section
     }
 
     public init(id: String, text: String, icon: BarIcon? = nil, options: [MenuOption], selected: String? = nil,
                 note: String? = nil, panel: [CardMenu]? = nil, style: MenuStyle? = nil, pin: Bool? = nil,
-                marks: [BarIcon]? = nil, settings: String? = nil, groups: [MenuGroup]? = nil)
+                marks: [BarIcon]? = nil, settings: String? = nil, groups: [MenuGroup]? = nil, section: String? = nil)
     {
         self.id = id
         self.text = text
@@ -243,6 +248,7 @@ public struct CardMenu: Codable, Equatable, Sendable {
         self.marks = marks
         self.settings = settings
         self.groups = groups
+        self.section = section
     }
 
     /// A picker with a panel need not list options of its own.
@@ -262,6 +268,7 @@ public struct CardMenu: Codable, Equatable, Sendable {
         settings = try container.decodeIfPresent(String.self, forKey: .settings)
         groups = (try? container.decodeIfPresent([JSONValueSkippable<MenuGroup>].self, forKey: .groups))?
             .compactMap(\.value)
+        section = try container.decodeIfPresent(String.self, forKey: .section)
     }
 }
 

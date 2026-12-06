@@ -330,11 +330,26 @@ public enum ContractFeatures {
         add(tilesRelease, ["mark", "note"].map { .rowField(row: "bar.items", field: $0) })
         add(tilesRelease, ["text", "tone"].flatMap { field in ["bar.mark", "bar.note"].map { .rowField(row: $0, field: field) } })
 
+        // A heading over a part of a picker's panel — the chat's own rows,
+        // then the new chats' model and effort (Q287 «1», 12-06).
+        add(.next, [.rowField(row: "menu", field: "section")])
+
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })
         return registry
     }()
+
+    /// The fields of rows that came after 0.9.52, as `row.field` — `menu.section`:
+    /// what `hello` says this uDeck draws besides its row types, so that a
+    /// plugin sends a newer one only to a uDeck that draws it.
+    public static var fieldsSaidInHello: [String] {
+        let rowsSaid = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 52))
+        return registry.compactMap { feature, release -> String? in
+            guard case .rowField(let row, let field) = feature, release > rowsSaid else { return nil }
+            return row + "." + field
+        }.sorted()
+    }
 
     /// The release that brought `feature`, or nil for something that is not
     /// part of the contract.

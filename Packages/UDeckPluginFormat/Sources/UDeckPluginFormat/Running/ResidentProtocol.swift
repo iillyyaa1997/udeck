@@ -307,6 +307,9 @@ public enum ResidentEvent: Equatable, Sendable {
         /// In `hello`: the row types this uDeck draws (the release after
         /// 0.9.50) — a plugin sends a newer one only to a uDeck that says it.
         var rows: [String]?
+        /// In `hello`: the fields of rows this uDeck draws that came after
+        /// 0.9.52, as `row.field` (`ContractFeatures.fieldsSaidInHello`).
+        var fields: [String]?
     }
 
     /// The event as one line for the plugin's stdin.
@@ -319,6 +322,8 @@ public enum ResidentEvent: Equatable, Sendable {
         case .hello(let columns, let rows, let language):
             wire = Wire(event: "hello", size: .init(columns: columns, rows: rows), language: language)
             wire.rows = CardRow.Kind.allCases.map(\.rawValue)
+            let fields = ContractFeatures.fieldsSaidInHello
+            if !fields.isEmpty { wire.fields = fields }
         case .size(let columns, let rows): wire = Wire(event: "size", size: .init(columns: columns, rows: rows))
         case .select(let id): wire = Wire(event: "select", id: id)
         case .press(let id): wire = Wire(event: "press", id: id)

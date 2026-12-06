@@ -336,7 +336,9 @@ What uDeck writes:
   same as the last you printed. From uDeck 0.9.52 it also
   says `rows`, the row types that uDeck draws: an older uDeck draws a row it
   does not know as a line saying so, so send a newer type — `group`, `note` —
-  only to a uDeck whose `rows` names it.
+  only to a uDeck whose `rows` names it. From the release after 0.9.52 it says
+  `fields` too: the fields of rows that came after 0.9.52, as `row.field` —
+  `menu.section` — each to be sent only to a uDeck that names it.
 * `size` — the card was resized, or shown somewhere else. The person can show
   any card as a whole tab of the panel, in a window of its own or in a mini
   window above every other (uDeck 0.9.8 and later): the size is then that
@@ -781,7 +783,12 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   id of one of the plugin's `settingGroups`, or empty for its first — the
   panel ends with a link that opens uDeck's Settings on the plugin's page, on
   that group: where its defaults are. One level: a row's own `panel` is not
-  drawn. A picker with a panel needs no `options`. An older uDeck draws it as
+  drawn. A row's `section` (the release after 0.9.52; `hello` names
+  `menu.section` in its `fields`) begins a part of the panel: its heading is
+  said above the row, with a line over it when rows come before — the chat's
+  own settings, say, then those of new chats. An older uDeck draws the rows
+  with no headings, so name such rows by what they are for when it does not
+  say it. A picker with a panel needs no `options`. An older uDeck draws it as
   a plain picker with no options, so give it the panel's most-used rows as
   pickers of their own when `minUDeck` allows an older one.
 
