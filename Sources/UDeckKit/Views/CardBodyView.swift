@@ -125,6 +125,13 @@ struct CardBodyView: View {
 
     @ViewBuilder
     private func rowView(_ row: CardRow) -> some View {
+        rowView(row, theme: theme)
+    }
+
+    /// A row in `theme`: the card's own, or — in a badge's details — the same
+    /// with everything in the proportional font.
+    @ViewBuilder
+    private func rowView(_ row: CardRow, theme: DeckTheme) -> some View {
         switch row {
         case .text(let value):
             Text(value)
@@ -194,6 +201,9 @@ struct CardBodyView: View {
                     }
                 }
             }
+
+        case .spark(let spark) where spark.style == "area":
+            AreaSpark(spark: spark, theme: theme)
 
         case .spark(let spark):
             VStack(alignment: .leading, spacing: 4) {
@@ -276,7 +286,7 @@ struct CardBodyView: View {
         case .bar(let bar):
             BarRowView(bar: bar, theme: theme, send: send) { rows in
                 AnyView(VStack(alignment: .leading, spacing: theme.rowSpacing) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in rowView(row) }
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in rowView(row, theme: theme.inProportion) }
                 })
             }
 
@@ -285,9 +295,25 @@ struct CardBodyView: View {
             // its limits (12-05, the operator's «1»).
             GroupTile(group: group, theme: theme) { rows in
                 AnyView(VStack(alignment: .leading, spacing: 7) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in rowView(row) }
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in rowView(row, theme: theme) }
                 })
             }
+
+        case .figure(let figure):
+            FigureRow(figure: figure, theme: theme)
+
+        case .heading(let text):
+            Text(text).font(theme.smallFont.weight(.semibold)).foregroundStyle(theme.dim)
+                .textCase(.uppercase).tracking(0.6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+                .accessibilityIdentifier("row.heading")
+
+        case .actions(let actions):
+            ActionRows(actions: actions, theme: theme, send: send)
+
+        case .facts(let facts):
+            FactTiles(facts: facts, theme: theme)
 
         case .note(let note):
             NoteRow(note: note, theme: theme)
