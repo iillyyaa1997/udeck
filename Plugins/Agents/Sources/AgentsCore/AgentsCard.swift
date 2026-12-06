@@ -764,6 +764,15 @@ enum AgentsCard {
             if claude.chrome == true { marks.append("browser") }
         }
 
+        // What new chats start with, under the chat's own (Q287 «1»): a part
+        // of its own under a heading where uDeck draws one, else named so.
+        let sections = app.places[app.here]?.drawsSections == true
+        if sections, case .object(var first)? = panel.first {
+            first["section"] = .string(app.t("Этот чат", "This chat"))
+            panel[0] = .object(first)
+        }
+        panel += newChatRows(session, app, sections: sections)
+
         let narrowCard = narrow(app)
         var pickers: [JSONValue] = narrowCard ? [] : order.filter(app.pins.contains).compactMap { menus[$0].map(JSONValue.object) }
         let summary = narrowCard ? shortModel(agent)
@@ -778,6 +787,57 @@ enum AgentsCard {
         return pickers
     }
 
+
+    /// The model and the effort new chats start with (Q287 «1»): «Как в
+    /// Claude Code» — what it has now, said — then every model of Claude and
+    /// of Codex, and every level an effort can be, «Максимум» too.
+    static func newChatRows(_ session: Conversation, _ app: AgentsApp, sections: Bool) -> [JSONValue] {
+        let defaults = app.newChats
+        let auto = app.t("Как в Claude Code", "As in Claude Code")
+        func models(_ provider: Provider) -> [ModelChoice] {
+            session.agents[provider]?.models.nonEmpty ?? app.knownModels[provider] ?? []
+        }
+        // The CLI's own default, named by the model it is now.
+        let claude = models(.claude)
+        let now = claude.first { $0.value == "default" }?.resolved
+            .flatMap { resolved in claude.first { $0.value != "default" && $0.resolved == resolved }?.name }
+        var modelOptions: [JSONValue] = [["id": "auto", "text": .string(auto),
+                                          "note": .string(now.map { app.t("сейчас ", "now ") + $0 } ?? "")]]
+        for provider in Provider.allCases {
+            modelOptions += models(provider).filter { $0.value != "default" }.map {
+                ["id": .string(provider.rawValue + ":" + $0.value), "text": .string($0.name), "group": .string(provider.name)]
+            }
+        }
+        // One chosen that is no longer listed is still shown as chosen.
+        if let chosen = defaults.model, !modelOptions.contains(where: { $0["id"]?.string == chosen }) {
+            modelOptions.append(["id": .string(chosen), "text": .string(String(chosen.split(separator: ":").last ?? ""))])
+        }
+        let rank = { (level: String) in NewChatDefaults.levels.firstIndex(of: level) ?? NewChatDefaults.levels.count }
+        var levels = Set(Provider.allCases.flatMap { models($0).flatMap(\.efforts) })
+        if levels.isEmpty { levels = ["low", "medium", "high", "xhigh", "max"] }
+        if let chosen = defaults.effort { levels.insert(chosen) }
+        let cliEffort = app.cliEffort(app.autoAccount ? (app.autoPick()?.account ?? app.account) : app.account,
+                                      model: claude.first { $0.value == "default" }?.resolved)
+        let effortOptions: [JSONValue] = [["id": "auto", "text": .string(auto),
+                                           "note": .string(cliEffort.map { app.t("сейчас ", "now ") + effortName($0, app).lowerFirst } ?? "")]]
+            + levels.sorted { rank($0) < rank($1) }.map { ["id": .string($0), "text": .string(effortName($0, app))] }
+        var model: [String: JSONValue] = [
+            "id": "new-model", "icon": "model",
+            "text": .string(sections ? app.t("Модель", "Model") : app.t("Модель новых чатов", "Model of new chats")),
+            "options": .array(modelOptions), "selected": .string(defaults.model ?? "auto"),
+            "note": .string(app.t("С ней начнётся каждый новый чат; в самом чате она меняется как обычно",
+                                  "Every new chat starts with it; in the chat itself it changes as ever")),
+        ]
+        if sections { model["section"] = .string(app.t("Новые чаты", "New chats")) }
+        let effort: [String: JSONValue] = [
+            "id": "new-effort", "icon": "effort",
+            "text": .string(sections ? app.t("Усилие", "Effort") : app.t("Усилие новых чатов", "Effort of new chats")),
+            "options": .array(effortOptions), "selected": .string(defaults.effort ?? "auto"),
+            "note": .string(app.t("С ним начнётся каждый новый чат; модель, которой его нет, возьмёт ближайшее ниже",
+                                  "Every new chat starts with it; a model without it takes the nearest below")),
+        ]
+        return [.object(model), .object(effort)]
+    }
 
     /// The active provider's models, then the other's, under its name with
     /// what choosing one means.

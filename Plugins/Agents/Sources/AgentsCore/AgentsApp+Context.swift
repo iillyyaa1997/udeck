@@ -45,8 +45,14 @@ extension AgentsApp {
         // chose stays Haiku's to change.
         let placedBy = conversation.first.nameKey.flatMap { sessionGroups.placed[$0]?.by } ?? .haiku
         let group = self.group(of: conversation).map { (key: $0.key, name: groupName($0.key), by: placedBy) }
+        // The model and effort chosen in the old one go on in the new one;
+        // what it left to the CLI starts as new chats do (Q287 «1»).
+        let carrying: (model: String?, effort: String?) = switch conversation.current {
+        case .claude(let session): (session.chosenModel, session.effort)
+        case .codex(let session): (session.chosenModel, session.effort)
+        }
         Task {
-            await newConversation(in: conversation.folder, provider: provider, group: group)
+            await newConversation(in: conversation.folder, provider: provider, group: group, carrying: carrying)
             guard let fresh = selected, fresh.id != conversation.id else {
                 log.say("fresh «\(title)»: no new conversation came up — nothing carried")
                 return

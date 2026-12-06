@@ -94,6 +94,17 @@ extension AgentsApp {
         if changed { names.save(home: home) }
     }
 
+    /// The effort Claude Code starts a session of `model` at on `account`:
+    /// the level saved for that model (`modelSettings`, what Opus 5.5 and
+    /// later go by), else the older `effortLevel` — nil when neither is set.
+    func cliEffort(_ account: ChatAccount, model: String?) -> String? {
+        let file = account.folder(home: home).appendingPathComponent("settings.json")
+        guard let settings = (try? Data(contentsOf: file)).flatMap({ JSONValue.line(Substring(String(decoding: $0, as: UTF8.self))) })
+        else { return nil }
+        if let model, let saved = settings["modelSettings"]?[model]?["effortLevel"]?.string { return saved }
+        return settings["effortLevel"]?.string
+    }
+
     /// The effort the card says: the one chosen here, or else the one the CLI
     /// runs with — the account's `effortLevel` in its settings — rather than
     /// the bare word «усилие» (11-27).

@@ -8894,6 +8894,57 @@ def check_agents_field_menu_models(machine, check_dir, lab):
     expect(len(shown) >= 5, f"the model's own picker shows {len(shown)} of its {len(listed)} options: an empty strip")
 
 
+def check_agents_new_chat_defaults(machine, check_dir, lab):
+    """The new chats' model and effort under the chat's own in the panel by the field, each part under a heading of its
+    own (Q287 «1»): «Максимум» chosen there, Agents keeps it, and the next new chat starts with `--effort max` — which
+    Claude Code itself will not keep in its settings."""
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    machine.ssh.run(f"mkdir -p ~/lab-chat && printf '%s' {shlex.quote(json.dumps(CLAUDE_MODELS))} > ~/lab-chat/fake-models.json",
+                    "the real claude's models for the stand-in")
+    _look(machine, check_dir, lab, "defaults 0 first chat", True, {})
+    # From here on the stand-in writes down how each claude was started.
+    machine.ssh.run("mkdir -p ~/.claude && : > ~/.claude/fake-claude-log", "a log of the stand-in's runs")
+    pill = ui.wait_for(machine, "row.menu.panel", "the chat's settings", ui.PANEL, seconds=20)
+    machine.click(*pill.middle, "the chat's settings")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "defaults 1 the panel")
+    found = ui.walk(machine, "the panel's parts", ui.PANEL)
+    headings = {w.identifier: (w.title or w.value or w.description) for w in found if w.identifier.endswith(".section") and w.frame}
+    print("headings:", headings)
+    expect("row.menu.new-model.section" in headings, f"no heading over the new chats' rows: {headings}")
+    expect(any(i != "row.menu.new-model.section" for i in headings), f"no heading over the chat's own rows: {headings}")
+    expect("НОВЫЕ ЧАТЫ" in headings.get("row.menu.new-model.section", "").upper(), f"the heading says {headings}")
+    effort = ui.wait_for(machine, "row.menu.new-effort", "the new chats' effort", ui.PANEL, seconds=10)
+    machine.click(*effort.middle, "the new chats' effort, its list opened")
+    machine.sleep(1)
+    best = ui.wait_for(machine, "row.menu.new-effort.max", "«Максимум»", ui.PANEL, seconds=10)
+    machine.click(*best.middle, "«Максимум» for new chats")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, "defaults 2 max chosen")
+    kept = machine.ssh.run(f"cat {UDECK_HOME}/agents/new-chats.json 2>/dev/null || cat ~/.udeck/agents/new-chats.json",
+                           "what Agents keeps for new chats").stdout
+    print("kept:", kept)
+    expect('"max"' in kept, f"Agents keeps {kept!r} for new chats, not max")
+    _key(machine, 53, "Escape: the settings closed")
+    machine.sleep(1)
+    new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=20)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, f"{home}/Workspace/udeck", "the folder")
+    machine.sleep(6)
+    machine.screenshot(check_dir, "defaults 3 the new chat")
+    runs = [json.loads(line) for line in machine.ssh.run("cat ~/.claude/fake-claude-log", "how the claudes started").stdout.splitlines()
+            if line.strip()]
+    chats = [run for run in runs if "--no-session-persistence" not in run and "auth" not in run]
+    print("runs:", chats[-2:])
+    expect(chats, f"no claude started for the new chat: {runs}")
+    last = chats[-1]
+    expect("--effort" in last and last[last.index("--effort") + 1] == "max", f"the new chat started with {last}, not --effort max")
+
+
 def check_agents_offer_fresh(machine, check_dir, lab):
     """A chat's model offers a new one as its context fills: the strip over the field, the summary read before, «Не сейчас» puts it aside; taken, a new chat under the same name goes on from the summary (Q275 «1»)."""
     _look(machine, check_dir, lab, "offer 0 first answer", True, {"fresh_at": 20})

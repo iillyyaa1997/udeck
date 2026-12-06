@@ -503,7 +503,8 @@ extension AgentsApp {
             let key = String(rest.dropFirst(4))
             let name = groupName(key)
             let folder = conversations.last { group(of: $0)?.key == key }?.folder ?? home
-            Task { await newConversation(in: folder, provider: .claude, group: (key, name, .person)) }
+            // Claude's, or Codex's when new chats start with a model of Codex (Q287 «1»).
+            Task { await newConversation(in: folder, provider: newChats.provider ?? .claude, group: (key, name, .person)) }
         } else if rest.hasPrefix("rename:") {
             let key = String(rest.dropFirst(7))
             guard let conversation = selected else { return }

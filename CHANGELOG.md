@@ -10,6 +10,16 @@ for what that promises.
 
 ## [Unreleased]
 
+- **A field's settings panel in parts, under headings of their own** — for
+  plugins: a row's `section` begins a part, its heading over it, a line
+  before it; `hello` says the newer fields of rows it draws (`fields`).
+  Agents puts its new chats' model and effort under «Новые чаты» there.
+- Agents: the model and the effort new chats start with — any of Claude's or
+  Codex's models, any level, «Максимум» too, which Claude Code will not keep
+  in its own settings — chosen in the panel by the field under «Новые чаты»
+  (with an older uDeck: «Модель новых чатов», «Усилие новых чатов»). A level
+  a model does not take is brought down to the nearest it does; a chat going
+  on «Новый с итогом» keeps what was chosen in the one before.
 - Agents (installed separately): the limits' tiles begin their lines with a
   capital again — «Основная», «Неделя», «Сброс Пт 04:00», «Исчерпана — до
   Вс 23:59» — as everything standing alone does; small letters only after

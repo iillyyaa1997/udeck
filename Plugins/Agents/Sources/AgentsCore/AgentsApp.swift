@@ -29,6 +29,9 @@ public final class AgentsApp {
         /// Its uDeck draws tiles — `group` and `note` rows — as it said in
         /// `hello` (0.9.52): the limits' list is tiles.
         public var drawsTiles = false
+        /// Its uDeck heads the parts of a picker's panel — `menu.section` in
+        /// the `fields` of its `hello` (the release after 0.9.52).
+        public var drawsSections = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -152,6 +155,8 @@ public final class AgentsApp {
     var paused: PausedStore
     /// What of the session's panel stands beside it under the field (11-28).
     var pins: PanelPins
+    /// The model and effort new chats start with (Q287 «1»).
+    var newChats: NewChatDefaults
     /// What it decided as it started and stopped (`AgentsLog`).
     lazy var log = AgentsLog(home: home)
     /// The open conversations as last written (`keepOpen`), and whether the
@@ -209,6 +214,7 @@ public final class AgentsApp {
         unsent = UnsentStore.load(home: home)
         paused = PausedStore.load(home: home)
         pins = PanelPins.load(home: home)
+        newChats = NewChatDefaults.load(home: home)
         recentCommands = RecentCommands.load(home: home)
         knownModels[.claude] = Self.claudeAliases
     }
@@ -252,6 +258,7 @@ public final class AgentsApp {
                 if knownModels[.codex] == nil || codexHistory.isEmpty { Task { await learnCodex() } }
                 log.say("hello \(here.isEmpty ? "-" : here): keep \(event["keep"]?.string.map { String($0.prefix(160)) } ?? "none")")
                 places[here, default: Place()].drawsTiles = Set((event["rows"]?.array ?? []).compactMap(\.string)).isSuperset(of: ["group", "note"])
+                places[here, default: Place()].drawsSections = (event["fields"]?.array ?? []).contains { $0.string == "menu.section" }
                 if let keep = event["keep"]?.string { restore(keep) }
                 // Every place says hello with what it keeps; then the rest of
                 // what was open comes back.
@@ -479,7 +486,9 @@ public final class AgentsApp {
 
     private func select(_ id: String) {
         if id == "new" || id.hasPrefix("new:") {
-            let provider = id.hasPrefix("new:") ? String(id.dropFirst(4)) : "claude"
+            // Named, as ＋'s menu names it; else the provider whose model new
+            // chats start with (Q287 «1»).
+            let provider = id.hasPrefix("new:") ? String(id.dropFirst(4)) : (newChats.provider ?? .claude).rawValue
             send(["pick": ["id": .string("new:" + provider + (here.isEmpty ? "" : "@" + here)),
                            "prompt": .string(t("Папка для новой сессии", "Choose the folder to work in"))]])
         } else if id == "history" {
@@ -536,6 +545,12 @@ public final class AgentsApp {
             if let conversation = selected { chooseModel(option, in: conversation) }
         case "effort":
             if let conversation = selected { chooseEffort(option, in: conversation) }
+        case "new-model", "new-effort":
+            // What new chats start with (Q287 «1»): «auto» — as the CLI has it.
+            let value = option == "auto" || option.isEmpty ? nil : option
+            if menu == "new-model" { newChats.model = value } else { newChats.effort = value }
+            newChats.save(home: home)
+            log.say("new chats start with \(newChats.model ?? "the CLI's model") at \(newChats.effort ?? "the CLI's effort")")
         case "chrome":
             // On or off: the session continues with Chrome, or without it.
             guard let conversation = selected, let session = conversation.claude, conversation.active == .claude else { return }
@@ -610,8 +625,9 @@ public final class AgentsApp {
         if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id.hasPrefix("task:") { pressTask(id); return }
         if id.hasPrefix("grp:") { pressGroup(id); return }
-        // ＋ on the side: a new Claude chat, its folder chosen next.
-        if id == "side:new" { select("new:claude"); return }
+        // ＋ on the side: a new chat — Claude's, or Codex's when new chats
+        // start with a model of Codex — its folder chosen next.
+        if id == "side:new" { select("new"); return }
         if id == "side:history" { select("history"); render(); return }
         if id.hasPrefix("side:") { pressSide(id); return }
         if id.hasPrefix("signin:") { signIn(String(id.dropFirst("signin:".count))); return }
@@ -662,11 +678,23 @@ public final class AgentsApp {
 
     // MARK: - Conversations
 
+    /// A new chat in `folder`: with the model and effort new chats start with
+    /// (Q287 «1») — or, going on from another («Новый с итогом»), with the
+    /// ones chosen in that one, `carrying`, where it chose them.
     public func newConversation(in folder: URL, provider: Provider = .claude, message: String? = nil,
-                                group: (key: String, name: String, by: SessionGroups.By)? = nil) async {
+                                group: (key: String, name: String, by: SessionGroups.By)? = nil,
+                                carrying: (model: String?, effort: String?)? = nil) async {
+        let model = carrying?.model ?? newChats.model(for: provider)
+        // Its effort as its model takes it: max is brought down to the
+        // highest level a model offers, for Codex's too.
+        let offered = (knownModels[provider] ?? []).first { $0.value == (model ?? "default") }?.efforts
+            ?? (knownModels[provider] ?? []).first?.efforts ?? []
+        let effort = carrying?.effort ?? NewChatDefaults.level(newChats.effort, offered: offered, provider: provider)
         switch provider {
         case .claude:
             let session = ChatSession(folder: folder, account: autoAccount ? (autoPick()?.account ?? account) : account)
+            session.chosenModel = model
+            session.effort = effort
             let conversation = adopt(.claude(session))
             startedHere.insert(conversation.id)
             if let group { groupPending[conversation.id] = group }
@@ -674,6 +702,8 @@ public final class AgentsApp {
             if let message, !message.isEmpty { conversation.send(message) }
         case .codex:
             let session = CodexSession(folder: folder)
+            session.chosenModel = model
+            session.effort = effort
             let conversation = adopt(.codex(session))
             startedHere.insert(conversation.id)
             await startCodex(session)
