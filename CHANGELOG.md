@@ -8,6 +8,13 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- Agents (installed separately): the limits' tiles begin their lines with a
+  capital again — «Основная», «Неделя», «Сброс Пт 04:00», «Исчерпана — до
+  Вс 23:59» — as everything standing alone does; small letters only after
+  «·». 0.9.52's small letters were a misreading.
+
 ## [0.9.52] — 2026-12-05
 
 - **The limits' list as tiles**: «Лимит» clicked by the context shows each

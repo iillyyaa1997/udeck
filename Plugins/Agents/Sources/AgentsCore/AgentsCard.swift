@@ -521,13 +521,15 @@ enum AgentsCard {
 
     /// One window used, on a line: «5 часов ▬▬ 30%» (12-05: used, not left).
     /// The badge's list as tiles, for a uDeck that draws them (12-05, the
-    /// operator's «1» of the page of tiles: «1 но как-то получше, и с
-    /// маленьких букв»): an account a tile — the chat's first, tinted, «· этот
-    /// чат» by its name — with ✳ for Claude, ◎ for Codex, when it resets at
-    /// the right, its 5 hours and week used on a line each; a window used up
-    /// pink and said under it, «исчерпана — до вс 23:59»; for the chat's, a
-    /// word on its pace only when the week ends before it resets. All in
-    /// small letters; an account nothing is known of is left out.
+    /// operator's «1» of the page of tiles): an account a tile — the chat's
+    /// first, tinted, «· этот чат» by its name — with ✳ for Claude, ◎ for
+    /// Codex, when it resets at the right, its 5 hours and week used on a line
+    /// each; a window used up pink and said under it, «Исчерпана — до Вс
+    /// 23:59»; for the chat's, a word on its pace only when the week ends
+    /// before it resets. An account nothing is known of is left out. Capitals
+    /// as everywhere (Q240 «1»: what stands alone with a capital, small only
+    /// after «·»): «с маленьких букв» was read as small letters, and he had
+    /// asked for capitals (12-06: «я же просил с большой»).
     static func limitsTiles(_ chat: ChatSession, _ app: AgentsApp, now: Date) -> [JSONValue] {
         var tiles: [JSONValue] = []
         let accounts = app.accounts.filter { $0.name == chat.account.name } + app.accounts.filter { $0.name != chat.account.name }
@@ -540,16 +542,16 @@ enum AgentsCard {
             // At its limit with no window said to be full: the fullest is the one.
             let fullest = limited && !windows.contains { $0.used >= 0.999 } ? windows.max { $0.used < $1.used }?.name : nil
             var head: [JSONValue] = [["mark": ["text": "✳", "tone": "wait"]],
-                                     ["title": ["text": .string(accountName(account, app).lowercased())]]]
+                                     ["title": ["text": .string(accountName(account, app))]]]
             if mine { head.append(["note": ["text": .string(app.t("· этот чат", "· this chat")), "tone": "info"]]) }
             head.append(["spacer": true])
             if let resets = limited ? limits.limitedUntil : week?.resetsAt, resets > now {
-                head.append(["note": ["text": .string(app.t("сброс ", "resets ") + time(resets, app, now: now).lowercased())]])
+                head.append(["note": ["text": .string(app.t("Сброс ", "Resets ") + time(resets, app, now: now))]])
             }
             var rows: [JSONValue] = [["bar": ["id": .string("limits-" + account.name), "items": .array(head)]]]
             for window in windows {
                 let spent = window.used >= 0.999 || window.name == fullest
-                rows.append(tileMeter(window.isWeekly ? app.t("неделя", "week") : app.t("5 часов", "5 hours"), used: window.used, spent: spent))
+                rows.append(tileMeter(window.isWeekly ? app.t("Неделя", "Week") : app.t("5 часов", "5 hours"), used: window.used, spent: spent))
                 if spent {
                     rows.append(spentNote(weekly: window.isWeekly, until: (limited ? limits.limitedUntil : nil) ?? window.resetsAt, app, now: now))
                 }
@@ -557,7 +559,7 @@ enum AgentsCard {
             if mine, !limited, let week, let resets = week.resetsAt, let rate = limits.weekPerHour(now: now), rate > 0.001 {
                 let lasts = now.addingTimeInterval((1 - week.used) / rate * 3600)
                 if lasts < resets {
-                    rows.append(["note": ["text": .string(app.t("так неделя кончится через ", "at this pace the week ends in ")
+                    rows.append(["note": ["text": .string(app.t("Так неделя кончится через ", "At this pace the week ends in ")
                                                           + ContextCard.until(lasts, app) + app.t(" — раньше сброса", " — before it resets")),
                                           "tone": "warn", "dot": true]])
                 }
@@ -569,24 +571,24 @@ enum AgentsCard {
         if let codex = app.conversations.lazy.compactMap({ $0.codex?.rateLimits }).first ?? app.codexLimits, codex.primary != nil || codex.secondary != nil {
             let windows = [codex.primary, codex.secondary].compactMap { $0 }
             let weekResets = windows.first { $0.minutes == 7 * 24 * 60 }?.usage.resetsAt
-            var head: [JSONValue] = [["mark": ["text": "◎", "tone": "info"]], ["title": ["text": "codex"]]]
-            if let plan = codex.planType, !plan.isEmpty { head.append(["note": ["text": .string(plan.lowercased())]]) }
+            var head: [JSONValue] = [["mark": ["text": "◎", "tone": "info"]], ["title": ["text": "Codex"]]]
+            if let plan = codex.planType, !plan.isEmpty { head.append(["note": ["text": .string(plan.capitalFirst)]]) }
             head.append(["spacer": true])
             if let resets = weekResets, resets > now {
-                head.append(["note": ["text": .string(app.t("сброс ", "resets ") + time(resets, app, now: now).lowercased())]])
+                head.append(["note": ["text": .string(app.t("Сброс ", "Resets ") + time(resets, app, now: now))]])
             }
             var rows: [JSONValue] = [["bar": ["id": "limits-codex", "items": .array(head)]]]
             for window in windows {
                 let used = (window.usage.resetsAt.map { $0 <= now } ?? false) ? 0 : window.usage.used
                 let weekly = window.minutes == 7 * 24 * 60
-                let label = weekly ? app.t("неделя", "week") : window.minutes == 300 ? app.t("5 часов", "5 hours")
-                    : windowName(window.minutes, app).lowercased()
+                let label = weekly ? app.t("Неделя", "Week") : window.minutes == 300 ? app.t("5 часов", "5 hours")
+                    : windowName(window.minutes, app).capitalFirst
                 rows.append(tileMeter(label, used: used, spent: used >= 0.999))
                 if used >= 0.999 { rows.append(spentNote(weekly: weekly, until: window.usage.resetsAt, app, now: now)) }
             }
             tiles.append(["group": ["rows": .array(rows)]])
         }
-        return tiles.isEmpty ? [["note": ["text": .string(app.t("лимиты пока не известны", "limits not known yet"))]]] : tiles
+        return tiles.isEmpty ? [["note": ["text": .string(app.t("Лимиты пока не известны", "Limits not known yet"))]]] : tiles
     }
 
     /// A window's line on a tile: used, green — yellow from 60%, red from
@@ -597,10 +599,10 @@ enum AgentsCard {
                           "state": .string(spent || used >= 0.85 ? "crit" : used >= 0.6 ? "warn" : "ok")]]
     }
 
-    /// What a window used up says under it: «исчерпана — до вс 23:59».
+    /// What a window used up says under it: «Исчерпана — до Вс 23:59».
     static func spentNote(weekly: Bool, until: Date?, _ app: AgentsApp, now: Date) -> JSONValue {
-        var text = weekly ? app.t("исчерпана", "used up") : app.t("исчерпаны", "used up")
-        if let until, until > now { text += " — " + app.t("до ", "until ") + time(until, app, now: now).lowercased() }
+        var text = weekly ? app.t("Исчерпана", "Used up") : app.t("Исчерпаны", "Used up")
+        if let until, until > now { text += " — " + app.t("до ", "until ") + time(until, app, now: now) }
         return ["note": ["text": .string(text), "tone": "crit"]]
     }
 

@@ -9073,8 +9073,9 @@ def check_field_menu_room(machine, check_dir, lab):
 
 def check_limits_list(machine, check_dir, lab):
     """«Лимит N%» beside the context, and its list on a click, as tiles (12-05, the operator's «1» of the page of tiles:
-    «1 но как-то получше, и с маленьких букв»): an account a tile, the chat's tinted with «· этот чат» by its name, its
-    5 hours and week in small letters, pers2's week used up — 100% and «исчерпана» — and Codex's tile last."""
+    «1»): an account a tile, the chat's tinted with «· этот чат» by its name, its 5 hours and week with capitals, as
+    everything standing alone (Q240 «1»; 12-06: «я же просил с большой»), pers2's week used up — 100% and «Исчерпана» —
+    and Codex's tile last."""
     # A second account, its limits what the stand-in CLI says for it: its week used up.
     machine.ssh.run(
         "mkdir -p ~/.claude-pers2 && printf '%s' '{\"oauthAccount\": {\"emailAddress\": \"lab@example.com\"}}' > ~/.claude-pers2/.claude.json"
@@ -9112,10 +9113,10 @@ def check_limits_list(machine, check_dir, lab):
     expect("этот чат" in words, f"no badge's list says «этот чат»: {words[:300]}")
     expect(len(tiles) >= 3, f"the list is {len(tiles)} tiles, not one an account — the chat's, pers2's and Codex's: {words[:300]}")
     expect([w.identifier for w in tiles].count("row.group.accent") == 1, f"not one tile tinted as the chat's: {[w.identifier for w in tiles]}")
-    expect("неделя" in words and "Неделя" not in words, f"the list is not in small letters: {words[:300]}")
-    expect("pers2" in words and "100%" in words and "исчерпана" in words,
+    expect("Неделя" in words and "неделя" not in words, f"the list's lines do not begin with a capital: {words[:300]}")
+    expect("pers2" in words and "100%" in words and "Исчерпана" in words,
            f"pers2, its week used up, is not said so in the list: {words[:300]}")
-    expect("codex" in words, f"Codex's tile is not in the list: {words[:300]}")
+    expect("Codex" in words, f"Codex's tile is not in the list: {words[:300]}")
 
 def check_panel_tabs(machine, check_dir, lab):
     """Q280 «3»: the tabs stand in the band over the cards, beside the notch; each has a panel size of its own — one dragged, another's is as it was; another tab pressed, the panel takes its size and the tab stays under the pointer; kept when uDeck is started again."""
