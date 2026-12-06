@@ -8,6 +8,17 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **The chats' list at the panel's text size** — names, lines, headings,
+  notes and the search follow the text size chosen in Settings (at 13.5:
+  names 13.5, lines and headings 12) instead of a fixed 10.5–12; the switch
+  «По состоянию | По проектам» in a frame, the chosen part filled blue.
+- Agents: with the list on the left, chats are picked there alone — the
+  menu by the chat's name is about this chat (Переименовать…, Предложить
+  имя, Закрепить наверху, Новый с итогом, Закрыть чат, Перенести в…, the
+  history to continue), and the counter beside it lists no chats.
+
 ## [0.9.54] — 2026-12-06
 
 - **Chats pinned on top, and groups in groups** — for plugins: a side's

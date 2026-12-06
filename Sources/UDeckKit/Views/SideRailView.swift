@@ -66,6 +66,26 @@ struct SideRailView: View {
     }
 }
 
+/// The list's type at the panel's text size (Q299 «2», 12-06: «текст слишком
+/// мелкий» — it was 10.5 to 12 whatever the size chosen): at 13.5, names
+/// 13.5, lines and headings 12, notes 11.5; at 12, about what it was.
+struct SideType {
+    let name, line, heading, part, note, caption, search, mode, button, square: CGFloat
+
+    init(_ textSize: CGFloat, full: Bool) {
+        name = textSize
+        line = textSize - 1.5
+        heading = textSize - 1.5
+        part = textSize - 2
+        note = textSize - 2
+        caption = textSize - 3.5
+        search = textSize - 0.5
+        mode = textSize - 1
+        button = textSize - 1.5
+        square = (textSize + (full ? 14.5 : 10.5)).rounded()
+    }
+}
+
 // MARK: - The handle
 
 private struct SideHandle: View {
@@ -408,6 +428,8 @@ private struct SideList: View {
     let onBoard: () -> Void
     @Environment(\.strings) private var strings
 
+    private var type: SideType { SideType(theme.textSize, full: full) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if full { top }
@@ -418,7 +440,7 @@ private struct SideList: View {
                     ForEach(Array(shown.enumerated()), id: \.offset) { index, one in
                         if one.pinsBegin {
                             Text(strings(.sidePinned).uppercased())
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.system(size: type.caption, weight: .semibold))
                                 .tracking(0.5)
                                 .foregroundStyle(theme.dim)
                                 .padding(.horizontal, 4).padding(.top, 4)
@@ -449,7 +471,7 @@ private struct SideList: View {
         if let search = side.search {
             TextField(search, text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 11))
+                .font(.system(size: type.search))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(theme.windowFill.opacity(0.7)))
@@ -457,25 +479,29 @@ private struct SideList: View {
                 .accessibilityIdentifier("side.\(pluginID.rawValue).search")
         }
         if let modes = side.modes, modes.count > 1 {
+            // In a frame, the chosen filled blue as «Да» is, the other
+            // readable (Q299 «2», page 82-mockups/21 variant 2).
             HStack(spacing: 2) {
                 ForEach(modes, id: \.id) { mode in
                     let chosen = mode.id == side.mode
                     Button { send(.press(id: mode.id)) } label: {
                         Text(mode.label)
-                            .font(.system(size: 10.5, weight: chosen ? .semibold : .regular))
-                            .foregroundStyle(chosen ? theme.text : theme.dim)
+                            .font(.system(size: type.mode, weight: chosen ? .semibold : .regular))
+                            .foregroundStyle(chosen ? Color.white : theme.muted)
                             .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: 5).fill(chosen ? theme.windowFill : .clear))
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(chosen ? Color.accentColor : .clear))
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("side.\(pluginID.rawValue).mode.\(mode.id)")
                 }
-                Spacer(minLength: 0)
             }
             .padding(2)
-            .background(RoundedRectangle(cornerRadius: 7).fill(theme.line.opacity(0.35)))
+            .background(RoundedRectangle(cornerRadius: 8).fill(theme.recess.opacity(0.6)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
             .padding(.horizontal, 8)
         }
     }
@@ -505,6 +531,8 @@ private struct SideListSection: View {
     @Binding var unfolded: Set<String>
     let send: (ResidentEvent) -> Void
 
+    private var type: SideType { SideType(theme.textSize, full: full) }
+
     private var folded: Bool { section.folded == true && !unfolded.contains(key) && !searching }
 
     var body: some View {
@@ -533,7 +561,7 @@ private struct SideListSection: View {
                     if unfolded.contains(key) { unfolded.remove(key) } else { unfolded.insert(key) }
                 } label: {
                     Text((folded ? "▸ " : "▾ ") + section.title + " · \(section.items.count)")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: type.heading, weight: .medium))
                         .foregroundStyle(theme.dim)
                 }
                 .buttonStyle(.plain)
@@ -546,35 +574,35 @@ private struct SideListSection: View {
                         .frame(width: 7, height: 7)
                 } else if let color = section.color, let short = section.short, short.count <= 2 {
                     Text(short)
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.system(size: type.heading - 3, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 13, height: 12)
+                        .frame(width: type.heading + 2.5, height: type.heading + 1.5)
                         .background(RoundedRectangle(cornerRadius: 3).fill(BarStyle.color(color)))
                 }
                 if section.pinned == true {
                     Image(systemName: "pin.fill")
-                        .font(.system(size: 8.5))
+                        .font(.system(size: type.heading - 2))
                         .foregroundStyle(Color.yellow.opacity(0.9))
                         .accessibilityLabel("📌")
                 }
                 Text(section.title)
-                    .font(.system(size: part ? 10 : 10.5, weight: part ? .medium : .semibold))
+                    .font(.system(size: part ? type.part : type.heading, weight: part ? .medium : .semibold))
                     .foregroundStyle(section.tone.map { BarStyle.color($0, theme) } ?? theme.muted)
                     .lineLimit(1)
                     // Found by its title: the lab right-clicks a heading.
                     .accessibilityIdentifier("side.\(pluginID.rawValue).section.\(section.title)")
                 Text("· \(count ?? section.items.count)")
-                    .font(.system(size: part ? 10 : 10.5))
+                    .font(.system(size: part ? type.part : type.heading))
                     .foregroundStyle(theme.dim)
                     .accessibilityIdentifier("side.\(pluginID.rawValue).count.\(section.title)")
             }
             Spacer(minLength: 4)
             if full, let note = section.note {
-                Text(note).font(.system(size: 10)).foregroundStyle(theme.dim).lineLimit(1)
+                Text(note).font(.system(size: type.note)).foregroundStyle(theme.dim).lineLimit(1)
             }
             if full, let button = section.button {
                 Button { send(.press(id: button.id)) } label: {
-                    Text(button.short ?? button.label).font(.system(size: 11)).foregroundStyle(theme.muted)
+                    Text(button.short ?? button.label).font(.system(size: type.button)).foregroundStyle(theme.muted)
                 }
                 .buttonStyle(.plain)
                 .help(button.label)
@@ -596,27 +624,29 @@ private struct SideListRow: View {
 
     @State private var hovering = false
 
+    private var type: SideType { SideType(theme.textSize, full: full) }
+
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             SideSquare(item: SideItem(id: item.id, text: item.text, code: item.code, color: item.color,
                                       corner: item.corner, cornerColor: item.cornerColor, mark: item.mark),
-                       theme: theme, size: full ? 24 : 22)
+                       theme: theme, size: type.square)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if item.pinned == true {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 9))
+                            .font(.system(size: type.name - 3))
                             .foregroundStyle(Color.yellow.opacity(0.9))
                             .accessibilityLabel("📌")
                     }
                     Text(item.text)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: type.name, weight: .semibold))
                         .foregroundStyle(theme.text)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if full, let note = item.note {
                         Text(note)
-                            .font(.system(size: 10))
+                            .font(.system(size: type.note))
                             .foregroundStyle(item.tone.map { BarStyle.color($0, theme) } ?? theme.dim)
                             .lineLimit(1)
                             .fixedSize()
@@ -624,7 +654,7 @@ private struct SideListRow: View {
                 }
                 if full, let line = item.line, !line.isEmpty {
                     Text(line)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: type.line))
                         .foregroundStyle(theme.muted)
                         .lineLimit(1)
                 }
@@ -669,11 +699,11 @@ private struct SideAskButtons: View {
             ForEach(ask.buttons, id: \.id) { button in
                 if button.primary == true {
                     Button(button.label) { send(.press(id: button.id)) }
-                        .buttonStyle(.borderedProminent).controlSize(.mini)
+                        .buttonStyle(.borderedProminent).controlSize(theme.textSize >= 13 ? .small : .mini)
                         .accessibilityIdentifier("side.ask.\(button.id)")
                 } else {
                     Button(button.label) { send(.press(id: button.id)) }
-                        .buttonStyle(.bordered).controlSize(.mini)
+                        .buttonStyle(.bordered).controlSize(theme.textSize >= 13 ? .small : .mini)
                         .accessibilityIdentifier("side.ask.\(button.id)")
                 }
             }
@@ -701,7 +731,7 @@ private struct SideListButtons: View {
                     Button { send(.press(id: button.id)) } label: {
                         Text(full ? [button.short, button.label].compactMap { $0 }.joined(separator: " ")
                                   : (button.short ?? button.label))
-                            .font(.system(size: 11))
+                            .font(.system(size: theme.textSize - 1.5))
                             .foregroundStyle(theme.muted)
                             .lineLimit(1)
                     }
@@ -712,8 +742,8 @@ private struct SideListButtons: View {
                 if side.board != nil {
                     Button(action: onBoard) {
                         HStack(spacing: 4) {
-                            Image(systemName: "square.grid.2x2").font(.system(size: 10))
-                            if full { Text(strings(.sideBoardOpen)).font(.system(size: 11)).lineLimit(1) }
+                            Image(systemName: "square.grid.2x2").font(.system(size: theme.textSize - 2.5))
+                            if full { Text(strings(.sideBoardOpen)).font(.system(size: theme.textSize - 1.5)).lineLimit(1) }
                         }
                         .foregroundStyle(theme.muted)
                     }

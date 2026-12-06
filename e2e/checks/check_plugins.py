@@ -9081,6 +9081,47 @@ def check_agents_side_pins_parts(machine, check_dir, lab):
     expect("uDeck › Agents" in titles, f"no column «uDeck › Agents» on the board: {[t for t in titles if '›' in t or t in ('uDeck', 'Agents', 'Warren')]}")
 
 
+def check_agents_side_look(machine, check_dir, lab):
+    """The chats' list at the panel's text size, 13.5, its switch in a frame with the chosen part blue (Q299 «2», page
+    82-mockups/21 variant 2); with the list shown, the menu by the chat's name is about this chat — no chats to pick in it
+    (Q300 «1», page 22 variant 1)."""
+    project = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip() + "/Workspace/udeck"
+    _look(machine, check_dir, lab, "list 0 first chat", True, {}, extra={"textSize": 13.5})
+    machine.ssh.run(f"touch {shlex.quote(project)}/.fake-unique-session", "a session of its own for each new chat")
+    new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=20)
+    machine.click(*new.middle, "＋")
+    machine.sleep(1)
+    option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "a new Claude session")
+    machine.sleep(2)
+    ui.choose_folder(machine, project, "the folder")
+    machine.sleep(4)
+    _say(machine, "about the release", 4)
+    handle = ui.wait_for(machine, "side.agents.handle", "the side's handle", ui.PANEL, seconds=10)
+    machine.double_click(*handle.middle, "the side opened to its list")
+    machine.sleep(1.5)
+    by_project = ui.wait_for(machine, "side.agents.mode.side:mode:project", "«По проектам»", ui.PANEL, seconds=10)
+    machine.click(*by_project.middle, "«По проектам»")
+    machine.sleep(1.5)
+    found = [w for w in ui.walk(machine, "the list at 13.5", ui.PANEL) if w.frame]
+    machine.screenshot(check_dir, "list 1 the list at 13.5")
+    modes = [w for w in found if w.identifier.startswith("side.agents.mode.")]
+    print("modes:", [(w.identifier, w.frame) for w in modes])
+    expect(len(modes) == 2 and abs(modes[0].frame[2] - modes[1].frame[2]) <= 2,
+           f"the switch's two parts are not as wide as each other: {[(w.identifier, w.frame) for w in modes]}")
+    rows = [w for w in found if w.identifier.startswith("side.agents.item.")]
+    expect(rows and min(w.frame[3] for w in rows) >= 34, f"the list's rows are as low as at a small text: {[w.frame for w in rows]}")
+    menu = ui.wait_for(machine, "row.menu.session", "the menu by the name", ui.PANEL, seconds=10)
+    machine.click(*menu.middle, "the menu by the name")
+    machine.sleep(1.5)
+    found = [w for w in ui.walk(machine, "the menu about this chat", ui.PANEL) if w.frame]
+    machine.screenshot(check_dir, "list 2 the menu about this chat")
+    ids = [w.identifier.removeprefix("row.menu.session.") for w in found if w.identifier.startswith("row.menu.session.")]
+    print("menu:", ids[:12])
+    expect(any(i.startswith("chat:rename:") for i in ids) and "ctx:fresh" in ids, f"the menu is not about this chat: {ids[:12]}")
+    expect(not any(i.startswith("s:") for i in ids), f"the menu still lists chats to pick: {ids[:12]}")
+    _key(machine, 53, "Escape: the menu closed")
+
 def _panel_shows(machine, identifier, step, seconds):
     """The element of the panel with `identifier` once it is there, or None — the panel may be away."""
     try:
