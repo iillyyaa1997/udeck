@@ -54,7 +54,9 @@ extension AgentsCard {
     /// waiting first, each with what it waits for and how long, one click
     /// from being shown. Nothing while there is one session: its dot by the
     /// title says it.
-    static func statesBadge(_ app: AgentsApp, now: Date = Date()) -> JSONValue? {
+    /// Without `menu`, the numbers alone: the list on the left picks the
+    /// chats (Q300 «1»).
+    static func statesBadge(_ app: AgentsApp, now: Date = Date(), menu: Bool = true) -> JSONValue? {
         guard app.conversations.count > 1 else { return nil }
         let by = Dictionary(grouping: app.conversations) { app.sessionState($0) }
         let count = { (state: SessionState) in by[state]?.count ?? 0 }
@@ -68,14 +70,15 @@ extension AgentsCard {
         }
         let said = app.t("Работают: \(working) · Ждут тебя: \(waiting) · Готовы: \(ready)",
                          "Working: \(working) · Waiting for you: \(waiting) · Ready: \(ready)")
-        return ["badge": [
+        var badge: [String: JSONValue] = [
             "text": .string(said),
             // The colours of the dot by a session's name (Q269 «1»).
             "tone": .string(waiting > 0 ? "wait" : working > 0 ? "info" : "idle"),
             "parts": [part(working, tone: "info", busy: true), part(waiting, tone: "wait", icon: "wait"),
                       part(ready, tone: "ok", icon: "done")],
-            "menu": statesMenu(app, by: by, now: now),
-        ]]
+        ]
+        if menu { badge["menu"] = statesMenu(app, by: by, now: now) }
+        return ["badge": .object(badge)]
     }
 
     /// The sessions under «Ждут тебя», «Работают», «Готовы»: the longest

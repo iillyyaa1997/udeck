@@ -26,6 +26,13 @@ extension AgentsApp {
     /// `head_states`, on by default, Q251).
     var headStatesShown: Bool { settings.bool("head_states", true) }
 
+    /// Whether the card here has the chats' list on its left: tall enough for
+    /// the side, a chat to show, and a uDeck that draws it — said by the side's
+    /// newer fields in `hello` (0.9.54). Then the chats are picked there alone.
+    var sideDrawn: Bool {
+        size.rows > 2 && !conversations.isEmpty && places[here]?.drawsSideParts == true
+    }
+
     /// A press on the side: a chat or a mode (＋ is `select`'s, in `press`).
     func pressSide(_ id: String) {
         let rest = String(id.dropFirst("side:".count))

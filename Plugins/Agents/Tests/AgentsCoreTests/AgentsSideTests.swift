@@ -115,6 +115,61 @@ struct AgentsSideTests {
         try await until("its turn ends") { asking.claude?.state == .idle }
     }
 
+    @Test("with the list on the left the menu by the name is about this chat and the counter lists no chats; without the list both list them (Q300 «1»)")
+    func chatMenuWithTheList() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let home = testHome("agents-chat-menu")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: home) }
+        let said = Said()
+        let app = AgentsApp(home: home) { said.lines.append($0) }
+        // A uDeck that does not say it draws the side's newer fields: the menu lists the chats, as before.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        var chats: [Conversation] = []
+        for name in ["Планирование", "Вызов Agents"] {
+            await app.newConversation(in: home, provider: .claude)
+            let chat = try #require(app.conversations.last)
+            try await until("idle") { chat.claude?.state == .idle }
+            chat.send("[rich] hi")
+            try await until("answered") { chat.claude?.state == .idle && chat.first.nameKey != nil
+                && chat.claude?.items.contains { if case .assistant = $0 { true } else { false } } == true }
+            chat.first.name(name, from: .person)
+            chats.append(chat)
+        }
+        app.render()
+        func head() -> [JSONValue] {
+            said.cards.last?["rows"]?.array?.first { $0["bar"]?["id"]?.string == "head" }?["bar"]?["items"]?.array ?? []
+        }
+        func menuIDs() -> [String] {
+            head().first { $0["menu"] != nil }?["menu"]?["options"]?.array?.compactMap { $0["id"]?.string } ?? []
+        }
+        func counter() -> JSONValue? { head().first { $0["badge"]?["parts"] != nil }?["badge"] }
+        #expect(menuIDs().contains("s:" + chats[0].id.uuidString), "\(menuIDs())")
+        #expect(counter()?["menu"] != nil)
+
+        // 0.9.54 says it draws the side's parts: the list picks the chats, the menu is about this one.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru","fields":["side.sections.parent"]}"#)
+        app.render()
+        let ids = menuIDs()
+        let shown = try #require(app.selected).id.uuidString
+        #expect(!ids.contains { $0.hasPrefix("s:") }, "no chats to pick in the menu: \(ids)")
+        #expect(Array(ids.prefix(5)) == ["chat:rename:" + shown, "side:rename:" + shown, "grp:pinchat:" + shown, "ctx:fresh", "close:" + shown],
+                "\(ids)")
+        #expect(ids.contains("grp:movenew:" + shown), "moved to a group from here too: \(ids)")
+        #expect(counter() != nil && counter()?["menu"] == nil, "the counter lists no chats")
+        await app.handle(#"{"event":"choose","menu":"session","option":"chat:rename:\#(shown)"}"#)
+        #expect(app.selected?.fill?.text == "/rename ", "«Переименовать…» puts the command into the field")
+        await app.handle(#"{"event":"choose","menu":"session","option":"grp:pinchat:\#(shown)"}"#)
+        let key = try #require(app.selected?.first.nameKey)
+        #expect(app.sessionGroups.pinnedChats == [key], "«Закрепить наверху» pins it")
+        // Too low for the side: the menu lists the chats again.
+        await app.handle(#"{"event":"size","size":{"columns":8,"rows":2}}"#)
+        app.render()
+        #expect(menuIDs().contains("s:" + chats[0].id.uuidString), "\(menuIDs())")
+    }
+
     @Test("by project: pinned groups first, a group's parts right after it, pinned chats first, the headings' menus; an older uDeck gets «uDeck › Agents» (Q288–Q290)")
     func pinsAndParts() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)

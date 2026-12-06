@@ -528,7 +528,13 @@ public final class AgentsApp {
     private func choose(menu: String, option: String) {
         switch menu {
         case "session", "new", "states":
-            select(option)
+            // The menu about this chat (Q300 «1») says what it does as the
+            // side's and the context's presses do.
+            if ["chat:", "side:", "grp:", "ctx:", "close:"].contains(where: option.hasPrefix) {
+                press(option)
+            } else {
+                select(option)
+            }
         case "mcp-sort", "mcp-show":
             chooseMcp(menu: menu, option: option)
         case "look":
@@ -630,6 +636,13 @@ public final class AgentsApp {
         if id.hasPrefix("mcp:") { pressMcp(id); return }
         if id.hasPrefix("task:") { pressTask(id); return }
         if id.hasPrefix("grp:") { pressGroup(id); return }
+        if id.hasPrefix("chat:rename:"), let uuid = UUID(uuidString: String(id.dropFirst("chat:rename:".count))),
+           let conversation = conversations.first(where: { $0.id == uuid }) {
+            // «Переименовать…»: the command in the field, the name the person's to write.
+            show(uuid)
+            conversation.fill = ("rename-" + UUID().uuidString, "/rename ")
+            return
+        }
         // ＋ on the side: a new chat — Claude's, or Codex's when new chats
         // start with a model of Codex — its folder chosen next.
         if id == "side:new" { select("new"); return }

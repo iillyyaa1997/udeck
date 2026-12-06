@@ -86,7 +86,9 @@ enum AgentsCard {
         // The counter and the chat menu, unless the person keeps them to the
         // rail only (setting `head_states`, Q251: «лучше сделать настройкой»).
         let states = app.headStatesShown
-        if states { items.append(["menu": sessionMenu(app)]) }
+        // With the list on the left, chats are picked there alone and the
+        // menu is about this chat (Q300 «1», page 82-mockups/22 variant 1).
+        if states { items.append(["menu": app.sideDrawn ? chatMenu(app) : sessionMenu(app)]) }
         if let session {
             // How it goes is the dot by its name (Q269 «1»): no badge of it here.
             if !compact(app) {
@@ -97,7 +99,7 @@ enum AgentsCard {
         }
         // Every session by state, three numbers (11-29) — «ещё 7» said how
         // many, not what they need.
-        if states, let badge = statesBadge(app) { items.append(badge) }
+        if states, let badge = statesBadge(app, menu: !app.sideDrawn) { items.append(badge) }
         items.append(["spacer": true])
         if let session, !narrow(app) { items.append(app.lookButton(session)) }
         items.append(["button": [
@@ -130,8 +132,17 @@ enum AgentsCard {
         // none is in a group, under «Открытые» as before.
         let grouped = app.groupedMenu(option: option)
         var options: [JSONValue] = grouped?.options ?? app.conversations.map { .object(option($0)) }
+        options += historyOptions(app)
+        var menu: [String: JSONValue] = ["id": "session", "text": "", "options": .array(options)]
+        if let grouped { menu["groups"] = .array(grouped.groups) }
+        if let selection = app.selection { menu["selected"] = .string("s:" + selection.uuidString) }
+        return .object(menu)
+    }
+
+    /// The saved chats to continue, Claude's and Codex's, but the ones open.
+    static func historyOptions(_ app: AgentsApp) -> [JSONValue] {
         let open = Set(app.conversations.compactMap { $0.claude?.sessionID })
-        options += app.history.filter { !open.contains($0.sessionID) }.map { saved in
+        var options: [JSONValue] = app.history.filter { !open.contains($0.sessionID) }.map { saved in
             ["id": .string("h:" + saved.sessionID), "text": .string(app.name(of: saved)),
              "group": .string(app.t("История Claude — продолжить", "Claude history — continue")),
              "note": .string(savedNote(saved.folderName, saved.modified, app))]
@@ -142,10 +153,32 @@ enum AgentsCard {
              "group": .string(app.t("История Codex — продолжить", "Codex history — continue")),
              "note": .string(savedNote(saved.folderName, saved.updated, app))]
         }
-        var menu: [String: JSONValue] = ["id": "session", "text": "", "options": .array(options)]
-        if let grouped { menu["groups"] = .array(grouped.groups) }
-        if let selection = app.selection { menu["selected"] = .string("s:" + selection.uuidString) }
-        return .object(menu)
+        return options
+    }
+
+    /// The menu by the name while the list on the left picks the chats (Q300
+    /// «1»): what is done to this chat — renamed, named by Haiku, pinned,
+    /// begun anew with a summary, closed — the groups to move it to, and the
+    /// saved chats to continue.
+    static func chatMenu(_ app: AgentsApp) -> JSONValue {
+        guard let session = app.selected else { return sessionMenu(app) }
+        let id = session.id.uuidString
+        let mine = app.t("Этот чат", "This chat")
+        var options: [JSONValue] = [
+            ["id": .string("chat:rename:" + id), "text": .string(app.t("Переименовать…", "Rename…")), "group": .string(mine)],
+            ["id": .string("side:rename:" + id), "text": .string(app.t("Предложить имя", "Suggest a name")), "group": .string(mine)],
+        ]
+        if let key = session.first.nameKey {
+            let pinned = app.sessionGroups.pinnedChats?.contains(key) == true
+            options.append(["id": .string((pinned ? "grp:unpinchat:" : "grp:pinchat:") + id),
+                            "text": .string(pinned ? app.t("Открепить", "Unpin") : app.t("Закрепить наверху", "Pin on top")),
+                            "group": .string(mine)])
+        }
+        options.append(["id": "ctx:fresh", "text": .string(app.t("Новый с итогом", "New, with a summary")), "group": .string(mine)])
+        options.append(["id": .string("close:" + id), "text": .string(app.t("Закрыть чат", "Close the chat")), "group": .string(mine)])
+        options += app.moveActions(session, from: app.group(of: session)?.key, movable: app.movableGroups())
+        options += historyOptions(app)
+        return ["id": "session", "text": "", "options": .array(options)]
     }
 
     // MARK: - The body
