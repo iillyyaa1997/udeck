@@ -1165,6 +1165,11 @@ enum AgentsCard {
             return app.t("Чат перестал слушать «", "The chat stopped listening to “") + text.dropFirst(17)
                 + app.t("» — uDeck включает его снова", "” — uDeck starts it again")
         }
+        if text.hasPrefix("report:") {
+            let first = String(text.dropFirst(7))
+            return first.isEmpty ? app.t("Помощник закончил и вернул отчёт", "A helper finished and reported")
+                : app.t("Помощник закончил: ", "A helper finished: ") + first
+        }
         if text.hasPrefix("task:") {
             let summary = String(text.dropFirst(5))
             return summary.isEmpty ? app.t("Фоновая задача закончилась", "A background task ended")

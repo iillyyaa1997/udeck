@@ -15,6 +15,18 @@ struct AgentsCardTests {
             == .said("/plan do it"))
         #expect(SessionHistory.spoken("This session is being continued from a previous conversation that ran out of context.")
             == .compacted)
+        // Put in by the CLI as the person's turn, never typed by them (12-07).
+        let report = "<agent-message from=\"a9c07e061a58e99c1\">\n[Subagent hand-back] The text below is the final report of a "
+            + "subagent this session delegated to. The report follows:\n  Отчёт по Outline (все 5 страниц прочитаны).\n\n  1. Эмбеды"
+        #expect(SessionHistory.spoken(report) == .machine)
+        #expect(SessionHistory.spoken("[Subagent hand-back] The text below…") == .machine)
+        #expect(SessionHistory.spoken("[Request interrupted by user]") == .machine)
+        #expect(SessionHistory.spoken("[Request interrupted by user for tool use]") == .machine)
+        #expect(SessionHistory.spoken("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification><summary>done</summary>") == .machine)
+        #expect(SessionHistory.spoken("[draft] my own words") == .said("[draft] my own words"), "a bracket of the person's own")
+        #expect(ChatSession.handBack(report) == "Отчёт по Outline (все 5 страниц прочитаны).")
+        #expect(ChatSession.handBack("hello") == nil)
+        #expect(ChatSession.taskNotice("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification><summary>Tests</summary>") == "Tests")
     }
 
     @Test("a string setting is read as the JSON uDeck passes")
