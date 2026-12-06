@@ -417,8 +417,9 @@ SYSTEM_PROMPT = args[args.index("--system-prompt") + 1] if "--system-prompt" in 
 
 def name(text):
     russian = any("а" <= ch.lower() <= "я" for ch in text)
-    if "Put this chat in a group" in SYSTEM_PROMPT:
-        # Placing only (Q276 «1»): one line, the group by what the chat is about.
+    if "Reply with one line: «Group: »" in SYSTEM_PROMPT:
+        # Placing only (Q276 «1»): one line, the group by what the chat is about — told by its reply line, for
+        # the naming call puts the chat in a group by the same steps (12-06).
         group = "Warren" if "Warren" in text else "Заметки"
         out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": "Group: " + group,
              "session_id": SESSION, "total_cost_usd": 0})

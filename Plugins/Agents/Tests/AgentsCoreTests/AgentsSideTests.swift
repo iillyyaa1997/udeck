@@ -190,8 +190,8 @@ struct AgentsMilestoneNamesTests {
     @Test("asked for the letters in both forms of the question")
     func asked() {
         #expect(AgentsApp.namingInstructions.contains("«Letters: »"))
-        #expect(AgentsApp.namingInstructions(groups: ["Warren"]).contains("«Group: »"))
-        #expect(AgentsApp.namingInstructions(groups: ["Warren"]).contains("«Letters: »"))
+        #expect(AgentsApp.namingInstructions(groups: [.init(name: "Warren")]).contains("«Group: »"))
+        #expect(AgentsApp.namingInstructions(groups: [.init(name: "Warren")]).contains("«Letters: »"))
         #expect(AgentsApp.namingInstructions.contains(AgentsApp.nameOnly))
     }
 

@@ -14,6 +14,13 @@ for what that promises.
   capital again — «Основная», «Неделя», «Сброс Пт 04:00», «Исчерпана — до
   Вс 23:59» — as everything standing alone does; small letters only after
   «·». 0.9.52's small letters were a misreading.
+- Agents: a chat is put in a group by the same steps as all of them at once —
+  a plugin, a module or a release goes with its product, so a chat about
+  Agents stays in «uDeck» and is no longer made a group of its own. Haiku now
+  sees each group with some of its chats, and the group a chat is in stays
+  unless the chat is now about another group's thing. Tried on the
+  operator's 20 chats with the real Haiku: 95 % in the group he keeps them
+  in, against 59 % before.
 
 ## [0.9.52] — 2026-12-05
 

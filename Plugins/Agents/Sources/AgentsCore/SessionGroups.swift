@@ -457,6 +457,21 @@ extension AgentsApp {
         return order.map { key in (key, key.map { haiku.contains($0) } ?? false, members[key] ?? []) }
     }
 
+    /// The groups as Haiku is shown them when it places `conversation`: the
+    /// ones with open chats, each with up to four of them — what it is about —
+    /// and the one it is in. A group kept with no open chat is left out: an
+    /// old one named as a repository («marketplace-assistant») drew its chat
+    /// from the helpers it is in now, 3 times of 3 (12-06, real Haiku).
+    func groupSketches(besides conversation: Conversation) -> [GroupSketch] {
+        let current = group(of: conversation)?.key
+        return groupedConversations().compactMap { entry in
+            guard let key = entry.key else { return nil }
+            let chats = entry.conversations.filter { $0.id != conversation.id }.map(\.title)
+            guard !chats.isEmpty || key == current else { return nil }
+            return GroupSketch(name: groupName(key), chats: Array(chats.prefix(4)))
+        }
+    }
+
     /// Every group a session can be moved to: the ones shown now, then the
     /// ones kept and not dissolved.
     func movableGroups() -> [String] {

@@ -83,33 +83,66 @@ extension AgentsApp {
     /// Q223: «чтобы хайку собирал» — no request of its own).
     static let nameOnly = "Reply with three lines: the name — no quotes, no full stop — then «Letters: » with the two letters, then «Sound: » with the sound as JSON on one line. Nothing else."
 
-    static func namingInstructions(groups: [String]) -> String {
+    static func namingInstructions(groups: [GroupSketch], current: String? = nil) -> String {
         namingInstructions.replacingOccurrences(of: nameOnly, with: """
-            The person keeps chats in groups\(groups.isEmpty ? "" : ": " + groups.joined(separator: ", ")). \
-            Put this one in a group too: \(groupRule) The message may say the places the session works in.
+            \(groupRules(groups: groups, current: current))
             Leave the group's name out of the chat's name: the list shows the group beside it.
             Reply with four lines: the name — no quotes, no full stop — then «Group: » with the group, then \
             «Letters: » with the two letters, then «Sound: » with the sound as JSON on one line. Nothing else.
             """)
     }
 
-    /// How a chat's group is chosen (Q276 «1»: by what it is about — six
-    /// chats on six subjects had gathered in «Planning-workflow», the skill
-    /// their plans are kept by).
-    static let groupRule = """
-        one of those when one fits, else a new one of one or two words. A project of its own — an app, a service, a \
-        product, a helper with a repository of its own — is a group of its own, named as it is; a chat that builds none \
-        goes into a broad area, as games, the home, papers or the person's servers. Name it in the language the groups \
-        are in, or the person writes in when there are none. Never a tool, a skill, a way of working or a folder of notes the chat uses \
-        (planning-workflow, session-log, .claude, scripts): the group is what the work is for.
-        """
+    /// A group as Haiku is shown it: its name and some of its open chats —
+    /// what it is about, not only what it is called (12-06: «Agents», uDeck's
+    /// own plugin, was made a group of its own beside «uDeck»).
+    struct GroupSketch: Equatable, Sendable {
+        var name: String
+        var chats: [String] = []
+    }
+
+    /// How one chat's group is chosen, as all of them are at once
+    /// (`ChatGist.instructions`, tried on the real chats on 12-03): the same
+    /// thing whatever part of it, helpers, a thing of its own, matters of
+    /// life — the groups shown with their chats, and the group it is in kept
+    /// unless it is now another's (12-06, the operator: «Напиши более
+    /// адекватный, который будет хорошо работать для всего»).
+    static func groupRules(groups: [GroupSketch], current: String?) -> String {
+        let listed = groups.map { group in
+            "- " + group.name + ": " + (group.chats.isEmpty ? "no other open chats" : group.chats.joined(separator: "; "))
+        }
+        var lines = [groups.isEmpty
+            ? "The person has no groups of chats yet."
+            : "The person keeps chats in groups. The groups now, each with some of its open chats:\n" + listed.joined(separator: "\n")]
+        lines.append("""
+            Put this chat in a group as the person would, by these steps in order:
+            1. The same thing. A chat about a thing a group is about — a product, a client, a course, a piece of research, \
+            a trip, a house — goes in that group, whatever part of it the chat is about: a plugin, a module, a page, a \
+            release, a bug, its builds or its servers. The places the message says it works in name that thing most \
+            surely: a group named as one of them is its group.
+            2. Helpers. A chat that works by itself to answer people elsewhere — behind a bot, a mailbox or a channel — \
+            goes with the helpers. Waiting for one's own builds or tests is not that.
+            3. A thing of its own. A chat about something with a name that the person makes or runs for the long run or \
+            with others — an app, a site, a company, a book — that no group is about gets a new group, named as the \
+            thing is. It is never put under work or projects.
+            4. The rest are matters of life: it goes with others of its kind — studies, looking for a job, papers and \
+            claims, the home, health, games and whatever is made for them, servers — in a group of them, or a new one \
+            named so.
+            """)
+        if let current {
+            lines.append("It is in «\(current)» now: keep it there, unless it is now about another group's thing "
+                         + "or «\(current)» is itself a part of another group's thing.")
+        }
+        lines.append("A new group's name is one or two words in the language "
+                     + (groups.isEmpty ? "the person writes in" : "the groups are in")
+                     + ", never a tool's, a skill's, a folder's or a single chat's: the group is what the work is for.")
+        return lines.joined(separator: "\n")
+    }
 
     /// What Haiku is told to put a chat already named in a group, and no more:
     /// its name, letters and sound stay as they are.
-    static func placingInstructions(groups: [String]) -> String {
+    static func placingInstructions(groups: [GroupSketch], current: String? = nil) -> String {
         """
-        You sort a person's chats with AI agents into groups. The person keeps chats in groups\
-        \(groups.isEmpty ? "" : ": " + groups.joined(separator: ", ")). Put this chat in a group: \(groupRule)
+        You sort a person's chats with AI agents into groups. \(groupRules(groups: groups, current: current))
         Reply with one line: «Group: » and the group. Nothing else.
         """
     }
@@ -379,7 +412,9 @@ extension AgentsApp {
             let tally = groupTally(conversation)
             let places = tally.weights.sorted { $0.value > $1.value }.prefix(4).compactMap { tally.names[$0.key] }
             if !places.isEmpty { excerpt = "Places it works in: " + places.joined(separator: ", ") + "\n" + excerpt }
-            instructions = Self.namingInstructions(groups: movableGroups().map(groupName))
+            excerpt = worksByItself(conversation) + excerpt
+            instructions = Self.namingInstructions(groups: groupSketches(besides: conversation),
+                                                   current: group(of: conversation).map { groupName($0.key) })
         }
         namingNow.insert(key)
         return Task {
@@ -429,9 +464,11 @@ extension AgentsApp {
         let tally = groupTally(conversation)
         let places = tally.weights.sorted { $0.value > $1.value }.prefix(4).compactMap { tally.names[$0.key] }
         if !places.isEmpty { excerpt += "Places it works in: " + places.joined(separator: ", ") + "\n\n" }
+        excerpt += worksByItself(conversation)
         let summary = conversation.claude?.contextTrack.compactions.last?.summary
         excerpt += summary.map { Self.nowExcerpt($0, agent.items) } ?? start
-        let instructions = Self.placingInstructions(groups: movableGroups().map(groupName))
+        let instructions = Self.placingInstructions(groups: groupSketches(besides: conversation),
+                                                    current: group(of: conversation).map { groupName($0.key) })
         namingNow.insert(key)
         return Task {
             defer { namingNow.remove(key) }
@@ -446,6 +483,15 @@ extension AgentsApp {
             log.say("placed \(key) in «\(group)»")
             render()
         }
+    }
+
+    /// A line saying the chat works by itself behind what it watches — a
+    /// bot's inbox — when Agents has found that out (`lookAfterListeners`),
+    /// as the sorting of all of them says it (`ChatGist.list`): the helpers'
+    /// group is known by it. Empty when not known.
+    func worksByItself(_ conversation: Conversation) -> String {
+        guard let id = conversation.claude?.sessionID, case .some(.some(let what)) = listeners[id]?.listensTo else { return "" }
+        return "It works by itself: most of its turns are begun by what it watches, as «\(what)».\n\n"
     }
 
     /// What a conversation is named by again, in its first hour.

@@ -96,13 +96,22 @@ struct AgentsGroupsTests {
         #expect(AgentsApp.nameAndGroup("Кондиционер днём не греет\nGroup: Умный дом") == ("Кондиционер днём не греет", "Умный дом"))
         #expect(AgentsApp.nameAndGroup("Flaky login test\n\ngroup: «uDeck».") == ("Flaky login test", "uDeck"))
         #expect(AgentsApp.nameAndGroup("Flaky login test") == ("Flaky login test", nil))
-        let instructions = AgentsApp.namingInstructions(groups: ["Warren", "uDeck"])
-        #expect(instructions.contains("groups: Warren, uDeck") && instructions.contains("«Group: »"))
-        #expect(!instructions.contains(AgentsApp.nameOnly))
-        #expect(instructions.contains("Never a tool, a skill"), "the group is what the work is for (Q276 «1»)")
+        let groups: [AgentsApp.GroupSketch] = [.init(name: "Warren", chats: ["Сборка Windows-версии Warren", "Лаборатория телефонов Warren"]),
+                                               .init(name: "uDeck")]
+        let instructions = AgentsApp.namingInstructions(groups: groups)
+        #expect(instructions.contains("- Warren: Сборка Windows-версии Warren; Лаборатория телефонов Warren\n- uDeck: no other open chats"),
+                "each group with some of its chats: what it is about, not only its name (12-06)")
+        #expect(instructions.contains("«Group: »") && !instructions.contains(AgentsApp.nameOnly))
+        #expect(instructions.contains("never a tool's, a skill's, a folder's or a single chat's"), "the group is what the work is for (Q276 «1»)")
+        #expect(instructions.contains("whatever part of it the chat is about: a plugin"), "a plugin goes with its product (12-06: «Agents» beside «uDeck»)")
+        #expect(!instructions.contains("It is in «"), "a chat in no group is told of none")
+        #expect(AgentsApp.namingInstructions(groups: groups, current: "uDeck").contains("It is in «uDeck» now: keep it there"))
+        #expect(AgentsApp.namingInstructions(groups: []).contains("no groups of chats yet")
+                && AgentsApp.namingInstructions(groups: []).contains("in the language the person writes in"))
         // Placing only: the groups, the rule, one line back — no name, letters or sound asked for.
-        let placing = AgentsApp.placingInstructions(groups: ["Warren", "uDeck"])
-        #expect(placing.contains("groups: Warren, uDeck") && placing.contains("Never a tool, a skill"))
+        let placing = AgentsApp.placingInstructions(groups: groups, current: "Warren")
+        #expect(placing.contains("- uDeck: no other open chats") && placing.contains("never a tool's, a skill's"))
+        #expect(placing.contains("It is in «Warren» now"))
         #expect(placing.contains("Reply with one line: «Group: »") && !placing.contains("Letters") && !placing.contains("Sound"))
         #expect(AgentsApp.named("Group: Warren").group == "Warren")
     }

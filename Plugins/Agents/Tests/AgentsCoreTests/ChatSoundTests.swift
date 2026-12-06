@@ -102,7 +102,7 @@ struct ChatSoundTests {
 
     @Test("the sound's rules: no sound for an example, a mode and a motif none of the others has, the whole range, the JSON's fields")
     func rules() {
-        for instructions in [AgentsApp.namingInstructions, AgentsApp.namingInstructions(groups: ["Warren"])] {
+        for instructions in [AgentsApp.namingInstructions, AgentsApp.namingInstructions(groups: [.init(name: "Warren")])] {
             #expect(instructions.contains("a mode and a motif none of them has if you can, a timbre few of them have"))
             #expect(instructions.contains("Use the whole range"))
             #expect(instructions.contains(#"The sound as JSON on one line, with these fields: {"mode": …, "root": …, "motif": […], "timbre": …, "tempo": …}"#))
