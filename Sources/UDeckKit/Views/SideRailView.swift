@@ -561,9 +561,12 @@ private struct SideListSection: View {
                     .font(.system(size: part ? 10 : 10.5, weight: part ? .medium : .semibold))
                     .foregroundStyle(section.tone.map { BarStyle.color($0, theme) } ?? theme.muted)
                     .lineLimit(1)
+                    // Found by its title: the lab right-clicks a heading.
+                    .accessibilityIdentifier("side.\(pluginID.rawValue).section.\(section.title)")
                 Text("· \(count ?? section.items.count)")
                     .font(.system(size: part ? 10 : 10.5))
                     .foregroundStyle(theme.dim)
+                    .accessibilityIdentifier("side.\(pluginID.rawValue).count.\(section.title)")
             }
             Spacer(minLength: 4)
             if full, let note = section.note {

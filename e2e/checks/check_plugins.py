@@ -8945,6 +8945,142 @@ def check_agents_new_chat_defaults(machine, check_dir, lab):
     expect("--effort" in last and last[last.index("--effort") + 1] == "max", f"the new chat started with {last}, not --effort max")
 
 
+def check_agents_side_pins_parts(machine, check_dir, lab):
+    """«По проектам» with a group pinned on top, a group in a group and a chat pinned in its group (Q288 «1», Q289 «1»;
+    pages 82-mockups/15 and 17, variant 1): four chats moved by «/move-to» into «uDeck» (two), «Warren» and «Agents»; on
+    the side, widened to its list by project, a right-click on «Agents» puts it into «uDeck» («Вложить в…»), one on
+    «Warren» pins it on top, one on uDeck's second chat pins that chat. Drawn: «Закреплённые» over Warren with its pin,
+    uDeck under them counting its part's chat too, Agents right after uDeck's chats and indented, the pinned chat first in
+    uDeck with its pin; the board's column for the part says «uDeck › Agents». groups.json keeps each choice."""
+    project = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip() + "/Workspace/udeck"
+    _look(machine, check_dir, lab, "pins 0 first chat", True, {})
+    # The stand-in gives every chat of a folder one session, and a chat's group is kept by its session: the chats made
+    # from here on get one each (run 47689046522: all four landed where the last «/move-to» put that one session).
+    machine.ssh.run(f"touch {shlex.quote(project)}/.fake-unique-session", "a session of its own for each new chat")
+    item = "side.agents.item."
+
+    def walk(step):
+        return [w for w in ui.walk(machine, step, ui.PANEL) if w.frame]
+
+    def chats(found):
+        return {w.identifier: w for w in found if w.identifier.startswith(item)}
+
+    def heading(found, title):
+        return next((w for w in found if w.identifier == f"side.agents.section.{title}"), None)
+
+    def headings(found):
+        return {w.identifier.removeprefix("side.agents.section."): w.frame for w in found
+                if w.identifier.startswith("side.agents.section.")}
+
+    def kept(step):
+        text = machine.ssh.run(f"cat {UDECK_HOME}/agents/groups.json 2>/dev/null", step).stdout.strip()
+        return json.loads(text) if text else {}
+
+    def menu(target, keys, step):
+        """A right-click on `target`, and its menu walked by keys: (key, what it reaches)."""
+        machine.right_click(*_middle(target.frame), f"right-clicking {step}")
+        machine.sleep(1)
+        machine.screenshot(check_dir, f"pins menu of {step}")
+        for key, what in keys:
+            machine.key(key, f"in the menu of {step}: {what}")
+            machine.sleep(0.5)
+        machine.sleep(1.5)
+
+    def new_chat(first, group):
+        before = set(chats(walk(f"the chats before the one for «{group}»")))
+        new = ui.wait_for(machine, "row.button.new", "＋", ui.PANEL, seconds=20)
+        machine.click(*new.middle, "＋")
+        machine.sleep(1)
+        option = ui.wait_for(machine, "row.button.new.new:claude", "a new Claude session", ui.PANEL, seconds=8)
+        machine.click(*option.middle, "a new Claude session")
+        machine.sleep(2)
+        ui.choose_folder(machine, project, "the folder")
+        machine.sleep(4)
+        _say(machine, first, 4)
+        found = _say(machine, f"/move-to {group}", 2)
+        made = [i for i in chats(found) if i not in before]
+        expect(len(made) == 1, f"the chat for «{group}» is not one new chat on the side: {sorted(chats(found))}, before {sorted(before)}")
+        return made[0]
+
+    found = _say(machine, "/move-to uDeck", 2)
+    first = list(chats(found))
+    expect(len(first) == 1, f"one chat on the side before the others are made: {first}")
+    first = first[0]
+    new_chat("about the network", "Warren")
+    new_chat("about the plugin", "Agents")
+    second = new_chat("about the release", "uDeck")
+    groups = kept("the groups after four «/move-to»")
+    print("groups after /move-to:", json.dumps(groups, ensure_ascii=False)[:600])
+    expect({"udeck", "warren", "agents"} <= set(groups.get("groups", {})), f"groups.json has {sorted(groups.get('groups', {}))}")
+
+    handle = ui.wait_for(machine, "side.agents.handle", "the side's handle", ui.PANEL, seconds=10)
+    machine.double_click(*handle.middle, "the side opened to its list")
+    machine.sleep(1.5)
+    by_project = ui.wait_for(machine, "side.agents.mode.side:mode:project", "«По проектам»", ui.PANEL, seconds=10)
+    machine.click(*by_project.middle, "«По проектам»")
+    machine.sleep(1.5)
+    found = walk("the list by project")
+    machine.screenshot(check_dir, "pins 1 by project")
+    print("headings:", headings(found))
+    for title in ("uDeck", "Warren", "Agents"):
+        expect(heading(found, title) is not None, f"no heading «{title}» on the side: {headings(found)}")
+    expect(not any(w.identifier == "side.agents.pinned" for w in found), "«Закреплённые» drawn with nothing pinned")
+
+    # «Вложить в…» is the menu's second line, after «Закрепить наверху»; in it uDeck, picked by its letter.
+    menu(heading(found, "Agents"), (("down", "«Закрепить наверху»"), ("down", "«Вложить в…»"), ("right", "its list"),
+                                    ("u", "«uDeck»"), ("return", "taking it")), "«Agents»")
+    groups = kept("the groups after «Вложить в… › uDeck»")
+    expect(groups.get("groups", {}).get("agents", {}).get("parent") == "udeck",
+           f"after «Вложить в… › uDeck» on «Agents», groups.json has {groups.get('groups')}")
+    menu(heading(walk("the list, Agents in uDeck"), "Warren"), (("down", "«Закрепить наверху»"), ("return", "taking it")),
+         "«Warren»")
+    groups = kept("the groups after «Закрепить наверху» on «Warren»")
+    expect(groups.get("groups", {}).get("warren", {}).get("pinned") is True,
+           f"after «Закрепить наверху» on «Warren», groups.json has {groups.get('groups')}")
+    found = walk("the list, Warren pinned")
+    menu(chats(found)[second], (("down", "«Закрепить наверху»"), ("return", "taking it")), "uDeck's second chat")
+    groups = kept("the groups after a chat pinned")
+    expect(len(groups.get("pinnedChats") or []) == 1, f"after «Закрепить наверху» on a chat, groups.json pins {groups.get('pinnedChats')}")
+
+    found = walk("the list, pinned and in parts")
+    machine.screenshot(check_dir, "pins 2 pinned and in parts")
+    tops = headings(found)
+    print("headings now:", tops)
+    caption = next((w for w in found if w.identifier == "side.agents.pinned"), None)
+    expect(caption is not None, "no «Закреплённые» over the pinned group")
+    expect(all(title in tops for title in ("uDeck", "Warren", "Agents")), f"headings after the choices: {tops}")
+    expect(caption.frame[1] < tops["Warren"][1] < tops["uDeck"][1] < tops["Agents"][1],
+           f"top to bottom not «Закреплённые», Warren, uDeck, Agents: caption at {caption.frame[1]}, headings {tops}")
+    expect(tops["Agents"][0] >= tops["uDeck"][0] + 8, f"«Agents» not indented under «uDeck»: {tops['Agents']} against {tops['uDeck']}")
+    count = next((w for w in found if w.identifier == "side.agents.count.uDeck"), None)
+    said = count and (count.value or count.title or count.description)
+    expect(said == "· 3", f"uDeck counts {said!r}, not its two chats and its part's one")
+    rows = chats(found)
+    expect(rows[second].frame[1] < rows[first].frame[1] < tops["Agents"][1],
+           f"in uDeck the pinned chat is not first, or its chats not before its part: pinned {rows[second].frame}, "
+           f"the other {rows[first].frame}, Agents at {tops['Agents']}")
+    # A pin is an image labelled 📌; the walk may read the label or only the image: on the side, nothing else is one.
+    side = next(w.frame for w in found if w.identifier == "side.agents")
+    pins = [w for w in found if ("📌" in (w.description, w.title, w.value) or w.role == "AXImage")
+            and side[0] <= w.frame[0] <= side[0] + side[2] and side[1] <= w.frame[1] <= side[1] + side[3]]
+    print("pins:", [(w.role, w.description, w.frame) for w in pins])
+
+    def pinned(frame):
+        return any(frame[1] - 2 <= w.frame[1] + w.frame[3] / 2 <= frame[1] + frame[3] + 2 for w in pins)
+
+    expect(pinned(tops["Warren"]), f"no pin by «Warren»: pins at {[w.frame for w in pins]}, Warren at {tops['Warren']}")
+    expect(pinned(rows[second].frame), f"no pin on the pinned chat: pins at {[w.frame for w in pins]}, the chat at {rows[second].frame}")
+    expect(not pinned(rows[first].frame), f"a pin on the chat not pinned: pins at {[w.frame for w in pins]}")
+
+    board = ui.wait_for(machine, "side.agents.board.open", "▦", ui.PANEL, seconds=10)
+    machine.click(*board.middle, "▦ the board")
+    machine.sleep(1.5)
+    found = walk("the board")
+    machine.screenshot(check_dir, "pins 3 the board")
+    titles = [w.value or w.title for w in found if w.role == "AXStaticText"]
+    expect("uDeck › Agents" in titles, f"no column «uDeck › Agents» on the board: {[t for t in titles if '›' in t or t in ('uDeck', 'Agents', 'Warren')]}")
+
+
 def check_agents_offer_fresh(machine, check_dir, lab):
     """A chat's model offers a new one as its context fills: the strip over the field, the summary read before, «Не сейчас» puts it aside; taken, a new chat under the same name goes on from the summary (Q275 «1»)."""
     _look(machine, check_dir, lab, "offer 0 first answer", True, {"fresh_at": 20})
