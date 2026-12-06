@@ -9111,6 +9111,10 @@ def check_agents_side_look(machine, check_dir, lab):
            f"the switch's two parts are not as wide as each other: {[(w.identifier, w.frame) for w in modes]}")
     rows = [w for w in found if w.identifier.startswith("side.agents.item.")]
     expect(rows and min(w.frame[3] for w in rows) >= 34, f"the list's rows are as low as at a small text: {[w.frame for w in rows]}")
+    # On a card this narrow the list lies over the title line (run 47715118536): back to the rail, the side still drawn.
+    handle = ui.wait_for(machine, "side.agents.handle", "the side's handle", ui.PANEL, seconds=10)
+    machine.double_click(*handle.middle, "the side back to its rail")
+    machine.sleep(1.5)
     menu = ui.wait_for(machine, "row.menu.session", "the menu by the name", ui.PANEL, seconds=10)
     machine.click(*menu.middle, "the menu by the name")
     machine.sleep(1.5)
