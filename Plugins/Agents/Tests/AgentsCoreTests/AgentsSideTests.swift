@@ -115,6 +115,75 @@ struct AgentsSideTests {
         try await until("its turn ends") { asking.claude?.state == .idle }
     }
 
+    @Test("by project: pinned groups first, a group's parts right after it, pinned chats first, the headings' menus; an older uDeck gets «uDeck › Agents» (Q288–Q290)")
+    func pinsAndParts() async throws {
+        setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)
+        setenv("FAKE_CLAUDE_DELAY", "0", 1)
+        let home = testHome("agents-side-parts")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: home.appendingPathComponent(".fake-unique-session").path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: home) }
+        let said = Said()
+        let app = AgentsApp(home: home) { said.lines.append($0) }
+        let fields = #"["menu.section","side.items.pinned","side.sections.actions","side.sections.parent","side.sections.pinned"]"#
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru","fields":\#(fields)}"#)
+        var chats: [Conversation] = []
+        for name in ["Планирование", "Вызов Agents", "Сборка Windows"] {
+            await app.newConversation(in: home, provider: .claude)
+            let chat = try #require(app.conversations.last)
+            try await until("idle") { chat.claude?.state == .idle }
+            chat.send("[rich] hi")
+            try await until("answered") { chat.claude?.state == .idle && chat.first.nameKey != nil
+                && chat.claude?.items.contains { if case .assistant = $0 { true } else { false } } == true }
+            chat.first.name(name, from: .person)
+            chats.append(chat)
+        }
+        let keys = chats.compactMap(\.first.nameKey)
+        try #require(keys.count == 3)
+        app.sessionGroups.place(keys[0], in: "udeck", name: "uDeck")
+        app.sessionGroups.groups["udeck › agents"] = SessionGroups.Group(name: "Agents", parent: "udeck")
+        app.sessionGroups.place(keys[1], in: "udeck › agents")
+        app.sessionGroups.place(keys[2], in: "warren", name: "Warren")
+        app.sessionGroups.pin("warren", true, name: "Warren")
+        await app.handle(#"{"event":"press","id":"grp:pinchat:\#(chats[0].id.uuidString)"}"#)
+        #expect(app.sessionGroups.pinnedChats == [keys[0]])
+        await app.handle(#"{"event":"press","id":"side:mode:project"}"#)
+        app.render()
+        var rail = try #require(side(said))
+        let list = rail["sections"]?.array ?? []
+        #expect(sections(rail).map(\.title) == ["Warren", "uDeck", "Agents"], "\(sections(rail).map(\.title))")
+        #expect(list.map { $0["pinned"]?.bool } == [true, nil, nil])
+        #expect(list.map { $0["parent"]?.string } == [nil, nil, "uDeck"])
+        #expect(list[2]["short"] == nil, "a part has no letter of its own")
+        #expect(item(rail, chats[0])?["pinned"]?.bool == true && item(rail, chats[1])?["pinned"] == nil)
+        #expect(item(rail, chats[0])?["actions"]?.array?.first?["id"]?.string == "grp:unpinchat:" + chats[0].id.uuidString)
+        #expect(item(rail, chats[2])?["actions"]?.array?.first?["text"]?.string == "Закрепить наверху")
+        let udeckMenu = list[1]["actions"]?.array?.compactMap { $0["id"]?.string } ?? []
+        #expect(udeckMenu.first == "grp:pin:udeck")
+        #expect(!udeckMenu.contains { $0.hasPrefix("grp:nest:") }, "a group with a part of its own goes in no other: \(udeckMenu)")
+        #expect(list[2]["actions"]?.array?.first?["id"]?.string == "grp:unnest:udeck › agents")
+        #expect(list[0]["actions"]?.array?.contains { $0["id"]?.string == "grp:nest:warren|udeck" && $0["group"]?.string == "Вложить в…" } == true)
+
+        // Put into uDeck from Warren's menu: a part now, after uDeck's own; no longer pinned.
+        await app.handle(#"{"event":"press","id":"grp:nest:warren|udeck"}"#)
+        app.render()
+        rail = try #require(side(said))
+        #expect(sections(rail).map(\.title).first == "uDeck")
+        #expect(Set(sections(rail).map(\.title).dropFirst()) == ["Agents", "Warren"])
+        #expect(app.sessionGroups.groups["warren"]?.pinned == nil && app.sessionGroups.groups["warren"]?.parent == "udeck")
+        #expect(SessionGroups.load(home: home).groups["warren"]?.parent == "udeck", "kept on disk")
+
+        // An older uDeck: parts as groups named by their path, no pins, no menus on headings.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        app.render()
+        rail = try #require(side(said))
+        #expect(sections(rail).map(\.title).contains("uDeck › Agents"))
+        #expect((rail["sections"]?.array ?? []).allSatisfy { $0["parent"] == nil && $0["pinned"] == nil && $0["actions"] == nil })
+        #expect(item(rail, chats[0])?["pinned"] == nil)
+        #expect(AgentsApp.placingInstructions(groups: [.init(name: "uDeck"), .init(name: "uDeck › Agents")]).contains("«Group › Part»"))
+        for chat in chats { for agent in chat.agents.values { await agent.close() } }
+    }
+
     @Test("the counter and the chat menu stay in the title line by default; switched off, the history opens from the rail")
     func headStates() async throws {
         setenv("UDECK_SETTING_CLAUDE", "\"\(fakeClaude.path)\"", 1)

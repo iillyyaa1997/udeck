@@ -193,20 +193,70 @@ extension AgentsCard {
         return sections
     }
 
+    /// By project (Q288 «1», Q289 «1»): the pinned groups first, each
+    /// group's parts right after it, a group with parts shown though none of
+    /// its own chats is open; in each, the pinned chats first, then the ones
+    /// waiting, working, ready. A uDeck that draws no parts gets them as
+    /// groups named «uDeck › Agents», and no pins.
     static func projectSections(_ app: AgentsApp, codes: [UUID: String], now: Date) -> [JSONValue] {
         let order: [SessionState: Int] = [.waiting: 0, .working: 1, .ready: 2]
-        return app.groupedConversations().map { key, _, members in
-            let sorted = members.enumerated().sorted {
+        let draws = app.places[app.here]?.drawsSideParts == true
+        let groups = app.sessionGroups.groups
+        let pinnedChats = app.sessionGroups.pinnedChats ?? []
+        var keys: [String?] = []
+        var members: [String?: [Conversation]] = [:]
+        for (key, _, list) in app.groupedConversations() {
+            keys.append(key)
+            members[key] = list
+        }
+        for case let key? in keys {
+            guard let parent = groups[key]?.parent, groups[parent] != nil, !keys.contains(parent) else { continue }
+            keys.insert(parent, at: keys.firstIndex(of: key) ?? keys.endIndex)
+            members[parent] = []
+        }
+        let tops = keys.filter { !app.isPart($0) }
+        let pinnedTops = tops.filter { $0.map { groups[$0]?.pinned == true } ?? false }
+        var shown: [(key: String?, parent: String?)] = []
+        for top in pinnedTops + tops.filter({ !pinnedTops.contains($0) }) {
+            shown.append((top, nil))
+            guard let top else { continue }
+            for part in keys where part.flatMap({ groups[$0]?.parent }) == top { shown.append((part, top)) }
+        }
+        return shown.map { key, parent in
+            let sorted = (members[key] ?? []).enumerated().sorted {
+                let pins = ($0.element.first.nameKey.flatMap { pinnedChats.firstIndex(of: $0) } ?? Int.max,
+                            $1.element.first.nameKey.flatMap { pinnedChats.firstIndex(of: $0) } ?? Int.max)
+                if pins.0 != pins.1 { return pins.0 < pins.1 }
                 let (a, b) = (order[app.sessionState($0.element)] ?? 3, order[app.sessionState($1.element)] ?? 3)
                 return a != b ? a < b : $0.offset < $1.offset
             }.map(\.element)
             var section: [String: JSONValue] = [
-                "items": .array(sorted.map { sideItem($0, app, codes: codes, corner: false, now: now) }),
+                "items": .array(sorted.map { conversation in
+                    var item = sideItem(conversation, app, codes: codes, corner: false, now: now)
+                    if draws, case .object(var fields) = item {
+                        let pinned = conversation.first.nameKey.map(pinnedChats.contains) == true
+                        if pinned { fields["pinned"] = true }
+                        var actions = fields["actions"]?.array ?? []
+                        actions.insert(["id": .string((pinned ? "grp:unpinchat:" : "grp:pinchat:") + conversation.id.uuidString),
+                                        "text": .string(pinned ? app.t("Открепить", "Unpin") : app.t("Закрепить наверху", "Pin on top"))],
+                                       at: 0)
+                        fields["actions"] = .array(actions)
+                        item = .object(fields)
+                    }
+                    return item
+                }),
             ]
             if let key {
                 let name = app.groupName(key)
-                section["title"] = .string(name)
-                section["short"] = .string(SessionGroups.badge(name))
+                if draws {
+                    section["title"] = .string(name)
+                    if let parent { section["parent"] = .string(app.groupName(parent)) }
+                    if groups[key]?.pinned == true, parent == nil { section["pinned"] = true }
+                    section["actions"] = .array(app.sideGroupActions(key))
+                } else {
+                    section["title"] = .string(app.groupPath(key))
+                }
+                if parent == nil { section["short"] = .string(SessionGroups.badge(name)) }
                 section["color"] = .string(app.sessionGroups.color(key))
                 if app.groupsPlusShown {
                     section["button"] = ["id": .string("grp:new:" + key), "label": .string(app.t("Новый чат в «\(name)»",

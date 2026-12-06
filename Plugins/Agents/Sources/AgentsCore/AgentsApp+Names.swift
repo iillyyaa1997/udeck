@@ -127,6 +127,9 @@ extension AgentsApp {
             4. The rest are matters of life: it goes with others of its kind — studies, looking for a job, papers and \
             claims, the home, health, games and whatever is made for them, servers — in a group of them, or a new one \
             named so.
+            A group may have parts, written «Group › Part»: one part of its thing — a plugin, the builds, the site, the \
+            phones' lab — that chats of it are about. Put the chat in a part when it is about one: a part there is when \
+            one fits, else a new part named as that part of the thing is — never named after this chat alone.
             """)
         if let current {
             lines.append("It is in «\(current)» now: keep it there, unless it is now about another group's thing "
@@ -414,7 +417,7 @@ extension AgentsApp {
             if !places.isEmpty { excerpt = "Places it works in: " + places.joined(separator: ", ") + "\n" + excerpt }
             excerpt = worksByItself(conversation) + excerpt
             instructions = Self.namingInstructions(groups: groupSketches(besides: conversation),
-                                                   current: group(of: conversation).map { groupName($0.key) })
+                                                   current: group(of: conversation).map { groupPath($0.key) })
         }
         namingNow.insert(key)
         return Task {
@@ -468,7 +471,7 @@ extension AgentsApp {
         let summary = conversation.claude?.contextTrack.compactions.last?.summary
         excerpt += summary.map { Self.nowExcerpt($0, agent.items) } ?? start
         let instructions = Self.placingInstructions(groups: groupSketches(besides: conversation),
-                                                    current: group(of: conversation).map { groupName($0.key) })
+                                                    current: group(of: conversation).map { groupPath($0.key) })
         namingNow.insert(key)
         return Task {
             defer { namingNow.remove(key) }

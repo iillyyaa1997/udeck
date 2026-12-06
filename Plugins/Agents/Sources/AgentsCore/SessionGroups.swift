@@ -25,11 +25,18 @@ public struct SessionGroups: Codable, Equatable, Sendable {
         public var color: String?
         /// Dissolved by the person: no session gathers into it by itself.
         public var dissolved: Bool?
+        /// Pinned on top of the list (Q288 «1»).
+        public var pinned: Bool?
+        /// The key of the group it is a part of — a subgroup, one level deep
+        /// (Q289 «1»): «Agents» in «uDeck».
+        public var parent: String?
 
-        public init(name: String, color: String? = nil, dissolved: Bool? = nil) {
+        public init(name: String, color: String? = nil, dissolved: Bool? = nil, pinned: Bool? = nil, parent: String? = nil) {
             self.name = name
             self.color = color
             self.dissolved = dissolved
+            self.pinned = pinned
+            self.parent = parent
         }
     }
 
@@ -44,11 +51,16 @@ public struct SessionGroups: Codable, Equatable, Sendable {
         /// The rules Haiku placed it by (`SessionGroups.haikuRules`); none:
         /// the first ones, by the folders it worked in.
         public var rules: Int?
+        /// A part of its group Haiku said it is about, waiting for a second
+        /// chat of that part to become a subgroup (Q290 «1»: never a
+        /// subgroup of one chat).
+        public var candidate: String?
 
-        public init(group: String?, by: By, rules: Int? = nil) {
+        public init(group: String?, by: By, rules: Int? = nil, candidate: String? = nil) {
             self.group = group
             self.by = by
             self.rules = rules
+            self.candidate = candidate
         }
     }
 
@@ -70,6 +82,9 @@ public struct SessionGroups: Codable, Equatable, Sendable {
     public var order: [String]? = nil
     /// The rules the open chats were last sorted by, all at once; nil: never.
     public var sortedBy: Int? = nil
+    /// Chats pinned on top of their group, in the order pinned (Q288 «1»):
+    /// their name keys.
+    public var pinnedChats: [String]? = nil
 
     /// `moved` put before `before`, in `shown` — the order the menu shows now.
     public mutating func move(_ moved: String, before: String, shown: [String]) {
@@ -150,13 +165,76 @@ public struct SessionGroups: Codable, Equatable, Sendable {
         }
     }
 
-    /// Haiku put a session in `name` — unless the person did already.
+    /// Haiku put a session in `name` — unless the person did already. A
+    /// name «Group › Part» is a part of a group (Q290 «1»): its subgroup when
+    /// there is one; made when another chat of that group waits for the same
+    /// part, both moved into it; else the group, the part remembered.
     public mutating func placeByHaiku(_ session: String, in name: String) {
         guard placed[session]?.by != .person else { return }
-        let key = key(named: name)
+        let path = Self.path(name)
+        let key = key(named: path.group)
         guard !isDissolved(key) else { return }
-        if groups[key] == nil { groups[key] = Group(name: name) }
-        placed[session] = Placement(group: key, by: .haiku, rules: Self.haikuRules)
+        // A part of a part is not made: a group that is a part already takes
+        // the chat as it is.
+        let top = groups[key]?.parent.flatMap { groups[$0] != nil ? $0 : nil } ?? key
+        if groups[key] == nil { groups[key] = Group(name: path.group) }
+        guard let part = path.part, top == key else {
+            placed[session] = Placement(group: key, by: .haiku, rules: Self.haikuRules)
+            return
+        }
+        if let sub = subgroup(named: part, of: key) {
+            placed[session] = Placement(group: sub, by: .haiku, rules: Self.haikuRules)
+            return
+        }
+        let waiting = placed.filter { other in
+            other.key != session && other.value.group == key && other.value.by == .haiku
+                && other.value.candidate.map(Self.key) == Self.key(part)
+        }.keys
+        guard !waiting.isEmpty else {
+            placed[session] = Placement(group: key, by: .haiku, rules: Self.haikuRules, candidate: part)
+            return
+        }
+        let sub = Self.key(key + " › " + part)
+        groups[sub] = Group(name: part, parent: key)
+        for chat in waiting + [session] { placed[chat] = Placement(group: sub, by: .haiku, rules: Self.haikuRules) }
+    }
+
+    /// «uDeck › Agents» as a group and a part of it; a name with no «›» as a
+    /// group alone.
+    public static func path(_ name: String) -> (group: String, part: String?) {
+        let parts = name.split(separator: "›", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return (name.trimmingCharacters(in: .whitespaces), nil) }
+        return (parts[0], parts[1])
+    }
+
+    /// The subgroup of `parent` called `name`, if there is one.
+    public func subgroup(named name: String, of parent: String) -> String? {
+        groups.first { $0.value.parent == parent && $0.value.dissolved != true && Self.key($0.value.name) == Self.key(name) }?.key
+    }
+
+    /// The person pinned a group on top, or no longer (Q288 «1»).
+    public mutating func pin(_ key: String, _ on: Bool, name: String) {
+        groups[key, default: Group(name: name)].pinned = on ? true : nil
+    }
+
+    /// The person pinned a chat on top of its group, or no longer.
+    public mutating func pinChat(_ session: String, _ on: Bool) {
+        var list = (pinnedChats ?? []).filter { $0 != session }
+        if on { list.append(session) }
+        pinnedChats = list.isEmpty ? nil : list
+    }
+
+    /// The person made `key` a part of `parent`, or no longer (`nil`) — one
+    /// level: a group with parts of its own, or a part, is no part of
+    /// another; nor is a group of itself.
+    @discardableResult
+    public mutating func nest(_ key: String, in parent: String?, name: String) -> Bool {
+        if let parent {
+            guard parent != key, groups[parent]?.parent == nil,
+                  !groups.values.contains(where: { $0.parent == key }) else { return false }
+        }
+        groups[key, default: Group(name: name)].parent = parent
+        return true
     }
 
     /// Every open chat's group, found at once: a new start. The placements of
@@ -166,7 +244,10 @@ public struct SessionGroups: Codable, Equatable, Sendable {
     /// person gave it and a dissolved one stay.
     public mutating func sort(_ found: [(session: String, group: String)]) {
         placed = [:]
-        groups = groups.filter { $0.value.color != nil || $0.value.dissolved == true || Self.key($0.value.name) != $0.key }
+        groups = groups.filter {
+            $0.value.color != nil || $0.value.dissolved == true || Self.key($0.value.name) != $0.key
+                || $0.value.pinned == true || $0.value.parent != nil
+        }
         for (session, group) in found { placeByHaiku(session, in: group) }
         sortedBy = Self.haikuRules
     }
@@ -184,9 +265,12 @@ public struct SessionGroups: Codable, Equatable, Sendable {
     /// not gather any by itself again.
     public mutating func dissolve(_ key: String, name: String) {
         groups[key, default: Group(name: name)].dissolved = true
+        groups[key]?.pinned = nil
         for (session, placement) in placed where placement.group == key {
             placed[session] = nil
         }
+        // Its parts stand on their own.
+        for (part, group) in groups where group.parent == key { groups[part]?.parent = nil }
     }
 }
 
@@ -464,12 +548,19 @@ extension AgentsApp {
     /// from the helpers it is in now, 3 times of 3 (12-06, real Haiku).
     func groupSketches(besides conversation: Conversation) -> [GroupSketch] {
         let current = group(of: conversation)?.key
-        return groupedConversations().compactMap { entry in
+        // A part is shown by its path, «uDeck › Agents», right after its group (Q290 «1»).
+        let sketches = groupedConversations().compactMap { entry -> (key: String, sketch: GroupSketch)? in
             guard let key = entry.key else { return nil }
             let chats = entry.conversations.filter { $0.id != conversation.id }.map(\.title)
             guard !chats.isEmpty || key == current else { return nil }
-            return GroupSketch(name: groupName(key), chats: Array(chats.prefix(4)))
+            return (key, GroupSketch(name: groupPath(key), chats: Array(chats.prefix(4))))
         }
+        let tops = sketches.filter { !isPart($0.key) }
+        return tops.flatMap { top in
+            [top.sketch] + sketches.filter { sessionGroups.groups[$0.key]?.parent == top.key }.map(\.sketch)
+        } + sketches.filter { part in
+            isPart(part.key) && !tops.contains { top in sessionGroups.groups[part.key]?.parent == top.key }
+        }.map(\.sketch)
     }
 
     /// Every group a session can be moved to: the ones shown now, then the
@@ -526,6 +617,31 @@ extension AgentsApp {
             guard parts.count == 2, let uuid = UUID(uuidString: parts[0]),
                   let conversation = conversations.first(where: { $0.id == uuid }) else { return }
             move(conversation, to: parts[1] == "-" ? nil : parts[1])
+        } else if rest.hasPrefix("pin:") || rest.hasPrefix("unpin:") {
+            // Pinned on top, or no longer (Q288 «1»).
+            let on = rest.hasPrefix("pin:")
+            let key = String(rest.dropFirst(on ? 4 : 6))
+            sessionGroups.pin(key, on, name: groupName(key))
+            sessionGroups.save(home: home)
+        } else if rest.hasPrefix("nest:") {
+            // `grp:nest:<key>|<group>`: a part of that group (Q289 «1»).
+            let parts = rest.dropFirst(5).components(separatedBy: "|")
+            guard parts.count == 2 else { return }
+            if sessionGroups.nest(parts[0], in: parts[1], name: groupName(parts[0])) {
+                sessionGroups.groups[parts[0]]?.pinned = nil
+                sessionGroups.save(home: home)
+            }
+        } else if rest.hasPrefix("unnest:") {
+            let key = String(rest.dropFirst(7))
+            sessionGroups.nest(key, in: nil, name: groupName(key))
+            sessionGroups.save(home: home)
+        } else if rest.hasPrefix("pinchat:") || rest.hasPrefix("unpinchat:") {
+            // A chat pinned on top of its group, or no longer (Q288 «1»).
+            let on = rest.hasPrefix("pinchat:")
+            guard let uuid = UUID(uuidString: String(rest.dropFirst(on ? 8 : 10))),
+                  let key = conversations.first(where: { $0.id == uuid })?.first.nameKey else { return }
+            sessionGroups.pinChat(key, on)
+            sessionGroups.save(home: home)
         } else if rest.hasPrefix("movenew:") {
             guard let uuid = UUID(uuidString: String(rest.dropFirst(8))),
                   let conversation = conversations.first(where: { $0.id == uuid }) else { return }
@@ -543,8 +659,8 @@ extension AgentsApp {
             move(conversation, to: nil)
             return
         }
-        guard let key = groupedConversations().compactMap(\.key).first(where: { groupName($0) == group })
-            ?? movableGroups().first(where: { groupName($0) == group }) else { return }
+        guard let key = groupedConversations().compactMap(\.key).first(where: { groupPath($0) == group })
+            ?? movableGroups().first(where: { groupPath($0) == group }) else { return }
         move(conversation, to: key)
     }
 
@@ -552,8 +668,8 @@ extension AgentsApp {
     /// `group` goes before `before`, both by the names shown.
     func movedGroup(_ group: String, before: String) {
         let shown = groupedConversations().compactMap(\.key)
-        guard let moved = shown.first(where: { groupName($0) == group }),
-              let target = shown.first(where: { groupName($0) == before }) else { return }
+        guard let moved = shown.first(where: { groupPath($0) == group }),
+              let target = shown.first(where: { groupPath($0) == before }) else { return }
         sessionGroups.move(moved, before: target, shown: shown)
         sessionGroups.save(home: home)
     }
@@ -606,7 +722,8 @@ extension AgentsApp {
         var options: [JSONValue] = []
         var headings: [JSONValue] = []
         for (key, byHaiku, members) in grouped.prefix(32) {
-            let name = key.map(groupName) ?? noGroupName
+            // A part by its path: «uDeck › Agents» (Q289 «1»).
+            let name = key.map(groupPath) ?? noGroupName
             for conversation in members {
                 var fields = option(conversation)
                 fields["group"] = .string(name)
@@ -618,7 +735,7 @@ extension AgentsApp {
                 continue
             }
             var heading: [String: JSONValue] = [
-                "name": .string(name), "badge": .string(SessionGroups.badge(name)),
+                "name": .string(name), "badge": .string(SessionGroups.badge(groupName(key))),
                 "color": .string(sessionGroups.color(key)), "count": true, "drop": true,
                 "actions": .array(groupActions(key, name: name)),
             ]
@@ -641,7 +758,7 @@ extension AgentsApp {
     func moveActions(_ conversation: Conversation, from key: String?, movable: [String]) -> [JSONValue] {
         let menu = t("Перенести в…", "Move to…")
         var actions: [JSONValue] = movable.filter { $0 != key }.prefix(13).map { other in
-            ["id": .string("grp:move:\(conversation.id.uuidString):" + other), "text": .string(groupName(other)),
+            ["id": .string("grp:move:\(conversation.id.uuidString):" + other), "text": .string(groupPath(other)),
              "group": .string(menu)]
         }
         if key != nil {
@@ -651,6 +768,43 @@ extension AgentsApp {
         actions.append(["id": .string("grp:movenew:" + conversation.id.uuidString),
                         "text": .string(t("Новая группа…", "New group…")), "group": .string(menu)])
         return actions
+    }
+
+    /// A group's name with its group's before it, for a part: «uDeck › Agents».
+    func groupPath(_ key: String) -> String {
+        guard let parent = sessionGroups.groups[key]?.parent, sessionGroups.groups[parent] != nil else { return groupName(key) }
+        return groupName(parent) + " › " + groupName(key)
+    }
+
+    /// Whether `key` is a part of another group (Q289 «1»).
+    func isPart(_ key: String?) -> Bool {
+        guard let key, let parent = sessionGroups.groups[key]?.parent else { return false }
+        return sessionGroups.groups[parent] != nil
+    }
+
+    /// A heading's right-click menu on the side (Q288 «1», Q289 «1»):
+    /// pinned or not, put in another group or taken out of it, then what
+    /// every group's has.
+    func sideGroupActions(_ key: String) -> [JSONValue] {
+        var actions: [JSONValue] = []
+        let part = isPart(key)
+        if !part {
+            let pinned = sessionGroups.groups[key]?.pinned == true
+            actions.append(["id": .string((pinned ? "grp:unpin:" : "grp:pin:") + key),
+                            "text": .string(pinned ? t("Открепить", "Unpin") : t("Закрепить наверху", "Pin on top"))])
+        }
+        if let parent = sessionGroups.groups[key]?.parent, part {
+            actions.append(["id": .string("grp:unnest:" + key),
+                            "text": .string(t("Вынуть из «\(groupName(parent))»", "Take out of «\(groupName(parent))»"))])
+        } else if !sessionGroups.groups.values.contains(where: { $0.parent == key }) {
+            // One level: a group with parts of its own goes in no other.
+            let into = t("Вложить в…", "Put into…")
+            for other in movableGroups() where other != key && !isPart(other) {
+                actions.append(["id": .string("grp:nest:" + key + "|" + other), "text": .string(groupName(other)),
+                                "group": .string(into)])
+            }
+        }
+        return actions + groupActions(key, name: groupName(key))
     }
 
     /// A group heading's right-click menu.

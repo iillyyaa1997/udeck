@@ -14,6 +14,10 @@ for what that promises.
   section can be pinned (a pin, the pinned ones headed «Закреплённые» with a
   line after them), a part of another one (drawn under it, indented, counted
   in it, one level deep) and have a right-click menu; an item can be pinned.
+- Agents: groups and chats pinned on top of the list «По проектам» by a
+  right-click «Закрепить наверху»; a group put into another with «Вложить
+  в…» — one level — and taken out again; Haiku puts a chat into a part of
+  its group and makes a new part only when a second chat is about it.
 
 ## [0.9.53] — 2026-12-06
 

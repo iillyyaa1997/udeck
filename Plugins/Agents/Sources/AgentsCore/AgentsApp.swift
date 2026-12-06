@@ -32,6 +32,10 @@ public final class AgentsApp {
         /// Its uDeck heads the parts of a picker's panel — `menu.section` in
         /// the `fields` of its `hello` (0.9.53).
         public var drawsSections = false
+        /// Its uDeck draws pinned sections and chats and a section a part of
+        /// another on the side — `side.sections.parent` in its `fields` (the
+        /// release after 0.9.53).
+        public var drawsSideParts = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -259,6 +263,7 @@ public final class AgentsApp {
                 log.say("hello \(here.isEmpty ? "-" : here): keep \(event["keep"]?.string.map { String($0.prefix(160)) } ?? "none")")
                 places[here, default: Place()].drawsTiles = Set((event["rows"]?.array ?? []).compactMap(\.string)).isSuperset(of: ["group", "note"])
                 places[here, default: Place()].drawsSections = (event["fields"]?.array ?? []).contains { $0.string == "menu.section" }
+                places[here, default: Place()].drawsSideParts = (event["fields"]?.array ?? []).contains { $0.string == "side.sections.parent" }
                 if let keep = event["keep"]?.string { restore(keep) }
                 // Every place says hello with what it keeps; then the rest of
                 // what was open comes back.

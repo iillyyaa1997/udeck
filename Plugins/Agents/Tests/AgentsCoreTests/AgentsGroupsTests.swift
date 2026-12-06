@@ -91,6 +91,57 @@ struct AgentsGroupsTests {
         #expect(!again, "nothing more to let go")
     }
 
+    @Test("a part of a group (Q290 «1»): made when a second chat is about it, never for one; pins and parts kept, one level deep")
+    func parts() {
+        var groups = SessionGroups()
+        #expect(SessionGroups.path("uDeck › Agents") == ("uDeck", "Agents") && SessionGroups.path("Warren") == ("Warren", nil))
+        groups.placeByHaiku("a", in: "uDeck › Agents")
+        #expect(groups.placed["a"]?.group == "udeck" && groups.placed["a"]?.candidate == "Agents", "one chat: in the group, the part remembered")
+        #expect(groups.subgroup(named: "agents", of: "udeck") == nil)
+        groups.placeByHaiku("b", in: "uDeck › agents")
+        let part = groups.subgroup(named: "Agents", of: "udeck")
+        #expect(part != nil && groups.groups[part ?? ""]?.parent == "udeck" && groups.groups[part ?? ""]?.name == "agents")
+        #expect(groups.placed["a"]?.group == part && groups.placed["b"]?.group == part, "both moved into the part")
+        #expect(groups.placed["a"]?.candidate == nil)
+        groups.placeByHaiku("c", in: "uDeck › Agents")
+        #expect(groups.placed["c"]?.group == part, "a third goes into the part there is")
+        // A part of a part is not made: the chat goes into the part as it is.
+        groups.placeByHaiku("d", in: "\(groups.groups[part ?? ""]?.name ?? "") › Deeper")
+        #expect(groups.placed["d"]?.group == part)
+        // The person's placement stays.
+        groups.place("e", in: "warren", name: "Warren")
+        groups.placeByHaiku("e", in: "uDeck › Agents")
+        #expect(groups.placed["e"]?.group == "warren")
+
+        // Pins: a group, and chats in the order pinned.
+        groups.pin("warren", true, name: "Warren")
+        #expect(groups.groups["warren"]?.pinned == true)
+        groups.pinChat("c", true)
+        groups.pinChat("a", true)
+        groups.pinChat("c", true)
+        #expect(groups.pinnedChats == ["a", "c"])
+        groups.pinChat("a", false)
+        groups.pinChat("c", false)
+        #expect(groups.pinnedChats == nil)
+
+        // One level: no group in itself, none in a part, none with parts of its own in another.
+        let inItself = groups.nest("warren", in: "warren", name: "Warren")
+        let inAPart = groups.nest("warren", in: part ?? "", name: "Warren")
+        let withParts = groups.nest("udeck", in: "warren", name: "uDeck")
+        #expect(!inItself && !inAPart && !withParts, "uDeck has a part")
+        let nested = groups.nest("warren", in: "udeck", name: "Warren")
+        #expect(nested && groups.groups["warren"]?.parent == "udeck")
+        let out = groups.nest("warren", in: nil, name: "Warren")
+        #expect(out && groups.groups["warren"]?.parent == nil)
+
+        // Dissolved, its parts stand on their own; kept across a sort of all.
+        groups.dissolve("udeck", name: "uDeck")
+        #expect(groups.groups[part ?? ""]?.parent == nil && groups.groups["udeck"]?.pinned == nil)
+        groups.pin("warren", true, name: "Warren")
+        groups.sort([])
+        #expect(groups.groups["warren"]?.pinned == true, "a pinned group is kept when all are sorted again")
+    }
+
     @Test("Haiku's answer: the name, then the group")
     func haikuAnswer() {
         #expect(AgentsApp.nameAndGroup("Кондиционер днём не греет\nGroup: Умный дом") == ("Кондиционер днём не греет", "Умный дом"))
