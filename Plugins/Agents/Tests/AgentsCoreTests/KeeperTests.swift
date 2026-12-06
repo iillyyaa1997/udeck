@@ -57,6 +57,8 @@ struct KeeperTests {
         second.kept = again
         await second.start(channel: again, reattached: true)
         try await until("told again") { !second.asks.isEmpty && second.state == .working }
+        // The context asked again at once, mid-turn: the card has it before the turn ends (12-06).
+        try await until("the context asked again") { second.context != nil }
         #expect(!second.models.isEmpty, "the models as initialize answered them")
         #expect(second.sessionID == id)
         let ask = try #require(second.asks.first)

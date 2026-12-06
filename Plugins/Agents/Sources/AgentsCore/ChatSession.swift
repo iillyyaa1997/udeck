@@ -336,6 +336,11 @@ public final class ChatSession: Identifiable {
         }
         if reattached {
             if state == .starting { state = .idle }
+            // Asked again at once, even mid-turn: until a turn ended the card
+            // had no context and no limits (12-06, after an install: «А почему
+            // пропало лимиты и контекст?»).
+            refreshContext()
+            refreshUsage()
             sendWhatWaitedForTheStart()
             return
         }

@@ -155,6 +155,11 @@ def answer_to(request_id):
             continue
         if obj.get("type") == "control_response" and obj.get("response", {}).get("request_id") == request_id:
             return obj["response"].get("response", {})
+        # What only reads is answered at once, mid-turn, as the real one answers it (12-06: a card asks for the
+        # context and the usage as it attaches to a chat in the middle of a turn).
+        if obj.get("type") == "control_request" and obj.get("request", {}).get("subtype") in ("get_context_usage", "get_usage"):
+            control_answer(obj)
+            continue
         waiting.append(obj)
 
 
