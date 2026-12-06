@@ -229,6 +229,7 @@ struct Russian: Vocabulary {
         case .pluginMoreActions: "Ещё"
         case .pluginOpenPage: "Настроить"
         case .menuPanelDefaults: "По умолчанию…"
+        case .sidePinned: "Закреплённые"
         case .menuPanelPin: "Закрепить рядом с полем"
         case .menuPanelUnpin: "Убрать из-под поля"
         case .pluginSettingsPreview: "Как это выглядит"

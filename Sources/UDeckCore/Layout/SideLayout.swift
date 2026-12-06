@@ -77,4 +77,46 @@ public enum SideLayout: Equatable, Sendable {
     }
 
     public static func key(_ section: SideSection, _ index: Int) -> String { "\(index)·" + section.title }
+
+    /// A section as the list draws it (Q288 «1», Q289 «1»): a part of
+    /// another right after that one, indented; a section's count with its
+    /// parts'; the pinned ones headed «Закреплённые», a line after them.
+    public struct Shown: Equatable, Sendable {
+        public var section: SideSection
+        /// Drawn as a part of the section above it.
+        public var part: Bool
+        /// Its items and its parts' items.
+        public var count: Int
+        /// «Закреплённые» is said above it.
+        public var pinsBegin = false
+        /// A line under it and its parts: the pinned end there.
+        public var pinsEnd = false
+    }
+
+    /// `sections` in the list's order: each with its parts after it — one
+    /// level: a part of a part, or of a section not among them, is one of
+    /// its own. The pinned are headed only when some are not.
+    public static func nested(_ sections: [SideSection]) -> [Shown] {
+        let tops = sections.filter { section in
+            guard let parent = section.parent else { return true }
+            return !sections.contains { $0.parent == nil && $0.title == parent && $0.title != section.title }
+        }
+        var shown: [Shown] = []
+        for top in tops {
+            let parts = top.parent == nil ? sections.filter { $0.parent == top.title && $0.title != top.title } : []
+            shown.append(Shown(section: top, part: false, count: top.items.count + parts.reduce(0) { $0 + $1.items.count }))
+            shown += parts.map { Shown(section: $0, part: true, count: $0.items.count) }
+        }
+        let pinned = shown.indices.filter { !shown[$0].part && shown[$0].section.pinned == true }
+        let others = shown.contains { !$0.part && $0.section.pinned != true }
+        if let first = pinned.first, others {
+            shown[first].pinsBegin = true
+            // The last pinned one's parts end with it.
+            let last = pinned.last ?? first
+            var end = last
+            while end + 1 < shown.count, shown[end + 1].part { end += 1 }
+            shown[end].pinsEnd = true
+        }
+        return shown
+    }
 }

@@ -8,6 +8,13 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **Chats pinned on top, and groups in groups** — for plugins: a side's
+  section can be pinned (a pin, the pinned ones headed «Закреплённые» with a
+  line after them), a part of another one (drawn under it, indented, counted
+  in it, one level deep) and have a right-click menu; an item can be pinned.
+
 ## [0.9.53] — 2026-12-06
 
 - **A field's settings panel in parts, under headings of their own** — for

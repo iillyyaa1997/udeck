@@ -180,8 +180,9 @@ struct ContractFeaturesTests {
         // 0.9.40: a group heading's markNote, a card's side.
         let side: Set<ContractFeature> = Set([.rowField(row: "menu.groups", field: "markNote"), .cardField("side")]
             + CardSide.CodingKeys.allCases.map { .rowField(row: "side", field: $0.stringValue) }
-            + SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) }
-            + SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) }
+            + SideSection.CodingKeys.allCases.filter { ![.pinned, .parent, .actions].contains($0) }
+                .map { .rowField(row: "side.sections", field: $0.stringValue) }
+            + SideItem.CodingKeys.allCases.filter { $0 != .pinned }.map { .rowField(row: "side.items", field: $0.stringValue) }
             + SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
         // 0.9.42: an answer's pages.
         let pages: Set<ContractFeature> = [.rowField(row: "feed", field: "pages")]
@@ -200,8 +201,13 @@ struct ContractFeaturesTests {
             + ["bar.mark", "bar.note"].flatMap { row in ["text", "tone"].map { .rowField(row: row, field: $0) } })
         // 0.9.53: a heading over a part of a picker's panel.
         let sections: Set<ContractFeature> = [.rowField(row: "menu", field: "section")]
+        // After 0.9.53: pinned sections and chats, a section a part of another, a heading's menu.
+        let pins: Set<ContractFeature> = Set(["pinned", "parent", "actions"].map { .rowField(row: "side.sections", field: $0) }
+            + [.rowField(row: "side.items", field: "pinned")])
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
+            case _ where pins.contains(feature):
+                #expect(release == .next, "\(feature)")
             case _ where sections.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 53)), "\(feature)")
             case _ where tiles.contains(feature):
@@ -251,7 +257,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == pins, "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

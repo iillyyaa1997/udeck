@@ -220,6 +220,7 @@ struct English: Vocabulary {
         case .pluginMoreActions: "More"
         case .pluginOpenPage: "Settings"
         case .menuPanelDefaults: "Defaults…"
+        case .sidePinned: "Pinned"
         case .menuPanelPin: "Pin beside the field"
         case .menuPanelUnpin: "Unpin"
         case .pluginSettingsPreview: "How it looks"

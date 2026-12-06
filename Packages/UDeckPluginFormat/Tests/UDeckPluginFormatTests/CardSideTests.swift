@@ -48,6 +48,32 @@ struct CardSideTests {
         #expect(side.items.map(\.id) == ["show:1", "show:2", "show:3"])
     }
 
+    @Test("by project: groups pinned on top, a subgroup under its group, a heading's menu, a pinned chat (Q288 «1», Q289 «1»)")
+    func pinsAndParts() throws {
+        let side = try #require(try card(#"""
+            {"rows":[],"side":{"sections":[
+              {"title":"uDeck","short":"U","color":"purple","pinned":true,
+               "actions":[{"id":"grp:unpin:udeck","text":"Открепить"},{"id":"grp:nest:udeck:warren","text":"Warren","group":"Вложить в…"}],
+               "items":[{"id":"s:1","text":"Планирование","pinned":true},{"id":"s:2","text":"Отладка"}]},
+              {"title":"Agents","parent":"uDeck","items":[{"id":"s:3","text":"Вызов Agents"}]},
+              {"title":"Warren","pinned":"yes","parent":7,"actions":"no","items":[{"id":"s:4","text":"Сборка","pinned":1}]}
+            ]}}
+            """#).side)
+        #expect(side.sections.map(\.pinned) == [true, nil, nil], "a pin that is not true or false is none")
+        #expect(side.sections.map(\.parent) == [nil, "uDeck", nil])
+        #expect(side.sections[0].actions?.map(\.id) == ["grp:unpin:udeck", "grp:nest:udeck:warren"])
+        #expect(side.sections[0].actions?.last?.group == "Вложить в…")
+        #expect(side.sections[2].actions == nil && side.sections[2].items.count == 1, "what cannot be read is left out, not the section")
+        #expect(side.items.map(\.pinned) == [true, nil, nil, nil])
+        // Written back as read.
+        let again = try JSONDecoder().decode(CardSide.self, from: JSONEncoder().encode(side))
+        #expect(again == side)
+        // Dated: sent only to a uDeck that says it draws them.
+        #expect(ContractFeatures.release(of: .rowField(row: "side.sections", field: "parent")) == .next)
+        #expect(ContractFeatures.fieldsSaidInHello.contains("side.sections.pinned")
+                && ContractFeatures.fieldsSaidInHello.contains("side.items.pinned"))
+    }
+
     @Test("with no code, a square says the name's first two letters")
     func square() {
         #expect(SideItem(id: "a", text: "Плагины uDeck").square == "Пл")

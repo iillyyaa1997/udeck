@@ -256,6 +256,8 @@ public enum Phrase: Sendable, Equatable {
     case menuPanelDefaults
     case menuPanelPin
     case menuPanelUnpin
+    /// Over a side list's pinned groups (Q288 «1»).
+    case sidePinned
     /// Above the card a plugin draws beside a group of its settings.
     case pluginSettingsPreview
     /// Where that card is while the plugin is not running.

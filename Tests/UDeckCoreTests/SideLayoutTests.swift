@@ -76,4 +76,28 @@ struct SideLayoutTests {
         #expect(SideLayout.boardColumn(of: 16, on: 640) == 200)
         #expect(SideLayout.boardColumn(of: 0, on: 640) == 200)
     }
+
+    @Test("by project: parts right after their section, counted in it; the pinned headed when some are not (Q288 «1», Q289 «1»)")
+    func nested() {
+        func section(_ title: String, _ items: Int, pinned: Bool? = nil, parent: String? = nil) -> SideSection {
+            SideSection(title: title, items: (0 ..< items).map { SideItem(id: "\(title)\($0)", text: "\(title) \($0)") },
+                        pinned: pinned, parent: parent)
+        }
+        // A part sent before its section, and one whose section is not there.
+        let shown = SideLayout.nested([section("Agents", 2, parent: "uDeck"), section("uDeck", 1, pinned: true),
+                                       section("Warren", 3), section("Сборки", 2, parent: "Warren"),
+                                       section("Сайт", 1, parent: "Нет такой"), section("Кластер", 2)])
+        #expect(shown.map(\.section.title) == ["uDeck", "Agents", "Warren", "Сборки", "Сайт", "Кластер"])
+        #expect(shown.map(\.part) == [false, true, false, true, false, false])
+        #expect(shown.map(\.count) == [3, 2, 5, 2, 1, 2], "a section counts its parts' chats")
+        #expect(shown.map(\.pinsBegin) == [true, false, false, false, false, false])
+        #expect(shown.map(\.pinsEnd) == [false, true, false, false, false, false], "the line after the pinned one's parts")
+        // One level: a part of a part is a section of its own.
+        let deep = SideLayout.nested([section("A", 1), section("B", 1, parent: "A"), section("C", 1, parent: "B")])
+        #expect(deep.map(\.part) == [false, true, false])
+        // All pinned, or none: no heading, no line.
+        let all = SideLayout.nested([section("A", 1, pinned: true), section("B", 1, pinned: true)])
+        #expect(!all.contains { $0.pinsBegin || $0.pinsEnd })
+        #expect(SideLayout.nested([section("A", 1), section("B", 1)]).allSatisfy { !$0.pinsBegin && !$0.pinsEnd })
+    }
 }

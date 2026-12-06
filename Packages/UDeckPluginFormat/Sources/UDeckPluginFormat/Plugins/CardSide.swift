@@ -92,13 +92,26 @@ public struct SideSection: Codable, Equatable, Sendable {
     /// group.
     public var button: SideButton?
     public var items: [SideItem]
+    /// Pinned by the person (the release after 0.9.53; Q288 «1»): a pin
+    /// before its title; the plugin puts the pinned first, and uDeck heads
+    /// them «Закреплённые» with a line after them.
+    public var pinned: Bool?
+    /// The title of the section it is a part of (the release after 0.9.53;
+    /// Q289 «1»): drawn right after that one's own items, indented, under a
+    /// smaller heading, its items counted in that one's. One level: a part of
+    /// a part, or of a section not there, is drawn as a section of its own.
+    public var parent: String?
+    /// Its heading's right-click menu (the release after 0.9.53), each
+    /// `press` with its `id`: «Закрепить», «Вложить в…».
+    public var actions: [MenuAction]?
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
-        case title, short, color, tone, note, folded, button, items
+        case title, short, color, tone, note, folded, button, items, pinned, parent, actions
     }
 
     public init(title: String, short: String? = nil, color: MenuColor? = nil, tone: CardTone? = nil,
-                note: String? = nil, folded: Bool? = nil, button: SideButton? = nil, items: [SideItem])
+                note: String? = nil, folded: Bool? = nil, button: SideButton? = nil, items: [SideItem],
+                pinned: Bool? = nil, parent: String? = nil, actions: [MenuAction]? = nil)
     {
         self.title = title
         self.short = short
@@ -108,6 +121,9 @@ public struct SideSection: Codable, Equatable, Sendable {
         self.folded = folded
         self.button = button
         self.items = items
+        self.pinned = pinned
+        self.parent = parent
+        self.actions = actions
     }
 
     public init(from decoder: any Decoder) throws {
@@ -121,7 +137,11 @@ public struct SideSection: Codable, Equatable, Sendable {
                   folded: (try? c.decodeIfPresent(Bool.self, forKey: .folded)) ?? nil,
                   button: (try? c.decodeIfPresent(SideButton.self, forKey: .button)) ?? nil,
                   items: ((try? c.decodeIfPresent([JSONValueSkippable<SideItem>].self, forKey: .items)) ?? nil)?
-                      .compactMap(\.value) ?? [])
+                      .compactMap(\.value) ?? [],
+                  pinned: (try? c.decodeIfPresent(Bool.self, forKey: .pinned)) ?? nil,
+                  parent: string(.parent),
+                  actions: ((try? c.decodeIfPresent([JSONValueSkippable<MenuAction>].self, forKey: .actions)) ?? nil)?
+                      .compactMap(\.value))
     }
 }
 
@@ -156,14 +176,18 @@ public struct SideItem: Codable, Equatable, Sendable {
     public var selected: Bool?
     /// Its right-click menu, each `press` with its `id`, as a menu option's.
     public var actions: [MenuAction]?
+    /// Pinned by the person (the release after 0.9.53; Q288 «1»): a pin
+    /// before its name; the plugin puts the pinned first in their section.
+    public var pinned: Bool?
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, text, code, color, corner, cornerColor, mark, note, tone, line, ask, selected, actions
+        case id, text, code, color, corner, cornerColor, mark, note, tone, line, ask, selected, actions, pinned
     }
 
     public init(id: String, text: String, code: String? = nil, color: MenuColor? = nil, corner: String? = nil,
                 cornerColor: MenuColor? = nil, mark: CardTone? = nil, note: String? = nil, tone: CardTone? = nil,
-                line: String? = nil, ask: AskRow? = nil, selected: Bool? = nil, actions: [MenuAction]? = nil)
+                line: String? = nil, ask: AskRow? = nil, selected: Bool? = nil, actions: [MenuAction]? = nil,
+                pinned: Bool? = nil)
     {
         self.id = id
         self.text = text
@@ -178,6 +202,7 @@ public struct SideItem: Codable, Equatable, Sendable {
         self.ask = ask
         self.selected = selected
         self.actions = actions
+        self.pinned = pinned
     }
 
     public init(from decoder: any Decoder) throws {
@@ -193,7 +218,8 @@ public struct SideItem: Codable, Equatable, Sendable {
                   ask: (try? c.decodeIfPresent(AskRow.self, forKey: .ask)) ?? nil,
                   selected: (try? c.decodeIfPresent(Bool.self, forKey: .selected)) ?? nil,
                   actions: ((try? c.decodeIfPresent([JSONValueSkippable<MenuAction>].self, forKey: .actions)) ?? nil)?
-                      .compactMap(\.value))
+                      .compactMap(\.value),
+                  pinned: (try? c.decodeIfPresent(Bool.self, forKey: .pinned)) ?? nil)
     }
 
     /// What its square says: `code`, or the first two letters of its name.

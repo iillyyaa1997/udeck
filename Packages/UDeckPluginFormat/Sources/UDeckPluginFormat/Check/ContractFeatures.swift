@@ -315,8 +315,9 @@ public enum ContractFeatures {
         // dragging its edge (Q246, variant 8): 0.9.40.
         add(sideRelease, [.cardField("side")])
         add(sideRelease, CardSide.CodingKeys.allCases.map { .rowField(row: "side", field: $0.stringValue) })
-        add(sideRelease, SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) })
-        add(sideRelease, SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) })
+        add(sideRelease, SideSection.CodingKeys.allCases.filter { ![.pinned, .parent, .actions].contains($0) }
+            .map { .rowField(row: "side.sections", field: $0.stringValue) })
+        add(sideRelease, SideItem.CodingKeys.allCases.filter { $0 != .pinned }.map { .rowField(row: "side.items", field: $0.stringValue) })
         add(sideRelease, SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) })
 
         // A meter on one line in the card's own text, and a line over a bar:
@@ -334,6 +335,12 @@ public enum ContractFeatures {
         // A heading over a part of a picker's panel — the chat's own rows,
         // then the new chats' model and effort (Q287 «1», 12-06).
         add(.released(SemanticVersion(major: 0, minor: 9, patch: 53)), [.rowField(row: "menu", field: "section")])
+
+        // Pinned sections and chats, a section a part of another, a
+        // heading's right-click menu: groups pinned on top and subgroups one
+        // level deep (Q288 «1», Q289 «1», 12-06).
+        add(.next, ["pinned", "parent", "actions"].map { .rowField(row: "side.sections", field: $0) })
+        add(.next, [.rowField(row: "side.items", field: "pinned")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

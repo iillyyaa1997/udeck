@@ -406,17 +406,33 @@ private struct SideList: View {
     @Binding var query: String
     let send: (ResidentEvent) -> Void
     let onBoard: () -> Void
+    @Environment(\.strings) private var strings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if full { top }
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 2) {
-                    let sections = SideLayout.filtered(side, query: full ? query : "")
-                    ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
-                        SideListSection(section: section, key: SideLayout.key(section, index), theme: theme,
+                    // Parts under their sections, the pinned headed (Q288 «1», Q289 «1»).
+                    let shown = SideLayout.nested(SideLayout.filtered(side, query: full ? query : ""))
+                    ForEach(Array(shown.enumerated()), id: \.offset) { index, one in
+                        if one.pinsBegin {
+                            Text(strings(.sidePinned).uppercased())
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .tracking(0.5)
+                                .foregroundStyle(theme.dim)
+                                .padding(.horizontal, 4).padding(.top, 4)
+                                .accessibilityIdentifier("side.\(pluginID.rawValue).pinned")
+                        }
+                        SideListSection(section: one.section, key: SideLayout.key(one.section, index), theme: theme,
                                         pluginID: pluginID, full: full, searching: !query.isEmpty && full,
-                                        unfolded: $unfolded, send: send)
+                                        part: one.part, count: one.count, unfolded: $unfolded, send: send)
+                        if one.pinsEnd {
+                            PinsEndLine()
+                                .stroke(theme.line, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                .frame(height: 1)
+                                .padding(.horizontal, 4).padding(.vertical, 3)
+                        }
                     }
                 }
                 .padding(.horizontal, 6)
@@ -465,6 +481,16 @@ private struct SideList: View {
     }
 }
 
+/// The line after the pinned sections: across, through its middle.
+private struct PinsEndLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
 private struct SideListSection: View {
     let section: SideSection
     let key: String
@@ -472,6 +498,10 @@ private struct SideListSection: View {
     let pluginID: PluginIdentifier
     let full: Bool
     let searching: Bool
+    /// A part of the section above (Q289 «1»): indented, a smaller heading.
+    var part = false
+    /// Its items and its parts'.
+    var count: Int? = nil
     @Binding var unfolded: Set<String>
     let send: (ResidentEvent) -> Void
 
@@ -480,13 +510,20 @@ private struct SideListSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             heading
+                .contentShape(Rectangle())
+                .contextMenu {
+                    if let actions = section.actions, !actions.isEmpty {
+                        ActionsMenu(actions: actions) { send(.press(id: $0)) }
+                    }
+                }
             if !folded {
                 ForEach(section.items, id: \.id) { item in
                     SideListRow(item: item, theme: theme, pluginID: pluginID, full: full, send: send)
                 }
             }
         }
-        .padding(.bottom, 4)
+        .padding(.leading, part ? 14 : 0)
+        .padding(.bottom, part ? 2 : 4)
     }
 
     private var heading: some View {
@@ -502,19 +539,30 @@ private struct SideListSection: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("side.\(pluginID.rawValue).unfold.\(key)")
             } else {
-                if let color = section.color, let short = section.short, short.count <= 2 {
+                if part {
+                    // A part's mark: a dot of its colour, not a letter.
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(section.color.map { BarStyle.color($0) } ?? theme.dim)
+                        .frame(width: 7, height: 7)
+                } else if let color = section.color, let short = section.short, short.count <= 2 {
                     Text(short)
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 13, height: 12)
                         .background(RoundedRectangle(cornerRadius: 3).fill(BarStyle.color(color)))
                 }
+                if section.pinned == true {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 8.5))
+                        .foregroundStyle(Color.yellow.opacity(0.9))
+                        .accessibilityLabel("📌")
+                }
                 Text(section.title)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: part ? 10 : 10.5, weight: part ? .medium : .semibold))
                     .foregroundStyle(section.tone.map { BarStyle.color($0, theme) } ?? theme.muted)
                     .lineLimit(1)
-                Text("· \(section.items.count)")
-                    .font(.system(size: 10.5))
+                Text("· \(count ?? section.items.count)")
+                    .font(.system(size: part ? 10 : 10.5))
                     .foregroundStyle(theme.dim)
             }
             Spacer(minLength: 4)
@@ -552,6 +600,12 @@ private struct SideListRow: View {
                        theme: theme, size: full ? 24 : 22)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
+                    if item.pinned == true {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Color.yellow.opacity(0.9))
+                            .accessibilityLabel("📌")
+                    }
                     Text(item.text)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(theme.text)
@@ -784,7 +838,7 @@ private struct SideBoardColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Text(section.title)
+                Text(section.parent.map { $0 + " › " + section.title } ?? section.title)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(section.tone.map { BarStyle.color($0, theme) } ?? theme.muted)
                     .lineLimit(1)

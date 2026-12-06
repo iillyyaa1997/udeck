@@ -52,7 +52,8 @@ struct ResidentPlacesTests {
         // The row types this uDeck draws, said in hello: a plugin sends a newer one only to a uDeck that says it.
         #expect(ResidentEvent.hello(columns: 6, rows: 12, language: "ru").line.contains(#""group","note""#))
         // And the fields of rows that came after 0.9.52: a panel's headings (Q287 «1»).
-        #expect(ResidentEvent.hello(columns: 6, rows: 12, language: "ru").line.contains(#""fields":["menu.section"]"#))
+        let hello = ResidentEvent.hello(columns: 6, rows: 12, language: "ru").line
+        #expect(hello.contains(#""fields":["#) && hello.contains(#""menu.section""#) && hello.contains(#""side.sections.parent""#))
         #expect(ResidentEvent.size(columns: 4, rows: 3).line(about: .init(view: "M", place: "mini"))
             == #"{"event":"size","place":"mini","size":{"columns":4,"rows":3},"view":"M"}"#)
         #expect(ResidentEvent.closed(to: "B").line(about: .init(view: "W", keep: "k"))
