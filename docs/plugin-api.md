@@ -389,8 +389,8 @@ What uDeck writes:
 #### Each thing in a place of its own
 
 A card that shows one of several things — one conversation among many — can
-let the person show each in a place of its own: one in a window, another in a
-mini window, a third on the board (uDeck 0.9.9 and later).
+show a different one in each place its card is in: a window of it on one tab,
+another on another tab (uDeck 0.9.9 and later).
 
 ```json
 {"event":"hello","view":"4F2A…","place":"card","keep":"s-41","language":"en","size":{"columns":8,"rows":6}}
@@ -408,14 +408,17 @@ mini window, a third on the board (uDeck 0.9.9 and later).
   its `view`; a card without one is the card of your windows on the board.
 * `keep` is a short string of your own, up to 1024 characters, saying what
   the place shows. uDeck keeps it with the place, across restarts, and hands
-  it back in that place's `hello`. While your window on the board has one,
-  its place menu sends *that thing* to a place of its own: the window stays,
-  a new place opens with your `keep`, and the board shows something else —
-  your choice. `name`, up to 200 characters, is what the place shows by name:
-  its window's title, its tab's, the place menu's heading.
-* `closed` — a place of its own was closed. With `to`, the person asked for
-  what it showed back on the board: show it in the place `to`. Without, it
-  stays yours, shown nowhere.
+  it back in that place's `hello`. `name`, up to 200 characters, is what the
+  place shows by name: its window's title, its tab's.
+* The place menu moves the whole card — to a whole tab, a window of its own, a
+  mini window — and its cell on the board says where it went and draws nothing
+  else of it (the release after 0.9.53). uDeck 0.9.9 to 0.9.53 sent *the
+  thing* a window showed to a place of its own and kept the card live on the
+  board, two copies of it; a layout with such a place apart is read with the
+  card moved there instead, its `keep` and frame with it.
+* `closed` — a place of its own, left from such a layout, was closed. With
+  `to`, the person asked for what it showed back on the board: show it in the
+  place `to`. Without, it stays yours, shown nowhere.
 * `show` — bring a place forward: its window, its mini window, its tab, or
   the panel at the tab of a window on the board. Show one thing in one place:
   when the person picks a thing another place shows, bring that place.

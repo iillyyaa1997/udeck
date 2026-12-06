@@ -7,21 +7,16 @@ extension DeckModel {
     /// tab, a window of its own or a mini window — or, shown there already,
     /// brings it to the front.
     ///
-    /// A window on its cell whose plugin says what it shows there (`keep`)
-    /// stays, and that thing goes to a place of its own (`openApart`); a
-    /// place apart sent back to the board closes, and what it showed comes
-    /// back to the plugin's window there.
+    /// The whole card goes, whatever its plugin shows in it: its cell says
+    /// where, and draws nothing else of it (Q297 «1», 12-06 — the operator:
+    /// «теперь у меня и окно есть и виджет, Это плохо, так как
+    /// дублирование»). A place apart — opened by uDeck 0.9.9 to 0.9.53 for
+    /// one thing a card showed, and folded into its card when a layout is
+    /// read (`DeckLayout.normalized`) — sent back to the board closes, and
+    /// what it showed comes back to the plugin's window there.
     public func show(_ id: UUID, in place: WindowPlace) {
         if layout.isApart(id), place == .card {
             closeApart(id, back: true)
-            return
-        }
-        if place.isAway, sendsApart(id), let apart = layout.openApart(from: id, in: place) {
-            DeckLog.plugins.info("window \(id.uuidString, privacy: .public) sent what it shows to a \(place.rawValue, privacy: .public) of its own")
-            if place == .tab { tabShown = apart }
-            saveLayout()
-            onBringPlaceForward?(apart)
-            restartPolling()
             return
         }
         guard layout.show(id, in: place) else {
@@ -39,19 +34,10 @@ extension DeckModel {
         restartPolling()
     }
 
-    /// Whether the place menu of the window `id` sends what it shows to a
-    /// place of its own, rather than the whole card: a window on its cell
-    /// whose running plugin names its places and says what this one shows.
-    public func sendsApart(_ id: UUID) -> Bool {
-        guard let window = layout.window(withID: id)?.window, !layout.isApart(id), window.place == .card,
-              window.keep != nil else { return false }
-        return speaksOfPlaces(window.pluginID)
-    }
-
-    /// What the place menu of `window` is about, by name: the thing it shows
-    /// when that is what moves, nil when the whole card does.
+    /// What the place menu of `window` is about, by name: the thing a place
+    /// apart shows, nil for a card — the whole of which moves.
     public func placeMenuSubject(of window: GridWindow) -> String? {
-        guard layout.isApart(window.id) || sendsApart(window.id) else { return nil }
+        guard layout.isApart(window.id) else { return nil }
         return window.showing
     }
 

@@ -230,7 +230,15 @@ struct PlacedWindowContent: View {
     @Bindable var shell: ShellState
 
     var body: some View {
-        let theme = model.placeTheme
+        content(model.placeTheme)
+            // In the panel's colours, what it is on too: a light Mac drew the
+            // material white under a dark panel's light words (lab 47692876121),
+            // as a badge's details once did.
+            .preferredColorScheme(model.placeTheme.colorScheme)
+    }
+
+    @ViewBuilder
+    private func content(_ theme: DeckTheme) -> some View {
         if place == .mini {
             // The title bar is see-through and the card goes up under it, its
             // close button alone above the card's title line.

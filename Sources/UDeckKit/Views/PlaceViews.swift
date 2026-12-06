@@ -74,8 +74,10 @@ struct PlaceMenuItems: View {
 }
 
 /// A cell whose card is shown elsewhere: it keeps its place on the board,
-/// says where the card went, brings that place forward, and brings the card
-/// back.
+/// says where the card went — the plugin by name, nothing else of it drawn
+/// here — brings that place forward, and brings the card back (Q297 «1»,
+/// page 82-mockups/19 variant 1: «Agents — в окне», «Показать окно»,
+/// «Вернуть в панель»).
 struct AwaySlot: View {
     @Environment(\.strings) private var strings
     var model: DeckModel
@@ -86,26 +88,42 @@ struct AwaySlot: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            Image(systemName: "rectangle.on.rectangle")
+                .font(.system(size: 21))
+                .foregroundStyle(theme.dim)
+                .accessibilityHidden(true)
             Text(strings(.placeAway(title: title, place: window.place)))
-                .font(theme.bodyFont)
-                .foregroundStyle(theme.muted)
+                .font(.system(size: theme.textSize + 0.5, weight: .semibold))
+                .foregroundStyle(theme.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .accessibilityIdentifier("card.\(window.pluginID.rawValue).away")
-            HStack(spacing: 6) {
-                Button(strings(.placeShow)) {
+            Text(strings(.placeAwayNote))
+                .font(theme.smallFont)
+                .foregroundStyle(theme.muted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(maxWidth: 240)
+                .accessibilityIdentifier("card.\(window.pluginID.rawValue).away.note")
+            // The system's buttons, as «Разрешить» under a chat: white on the
+            // theme's light accent read as nothing (lab 47691718760).
+            HStack(spacing: 7) {
+                Button(strings(.placeShow(window.place))) {
                     onInteract()
                     model.show(window.id, in: window.place)
                 }
-                .buttonStyle(GhostButtonStyle(theme: theme))
+                .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("card.\(window.pluginID.rawValue).away.show")
-                Button(strings(.placeBringBack)) {
+                Button(strings(.placeBringBack(window.place))) {
                     onInteract()
                     model.show(window.id, in: .card)
                 }
-                .buttonStyle(GhostButtonStyle(theme: theme))
+                .buttonStyle(.bordered)
                 .accessibilityIdentifier("card.\(window.pluginID.rawValue).away.back")
             }
+            .controlSize(.small)
+            .environment(\.colorScheme, theme.colorScheme)
+            .padding(.top, 2)
         }
         .padding(theme.windowPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -114,7 +132,7 @@ struct AwaySlot: View {
                 .strokeBorder(theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
         )
         .contextMenu {
-            Button(strings(.placeBringBack)) { model.show(window.id, in: .card) }
+            Button(strings(.placeBringBack(window.place))) { model.show(window.id, in: .card) }
         }
     }
 }

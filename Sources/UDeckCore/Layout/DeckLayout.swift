@@ -337,8 +337,37 @@ public struct DeckLayout: Codable, Equatable, Sendable {
         if result.selectedTabID == nil || !result.tabs.contains(where: { $0.id == result.selectedTabID }) {
             result.selectedTabID = result.tabs.first?.id
         }
+        result.foldApart()
         result.pruneApart()
         return result
+    }
+
+    /// A place apart read from a file — uDeck 0.9.9 to 0.9.53 opened one for
+    /// the thing a card showed, the card staying live on the board — becomes
+    /// its card's place: the plugin's first window on a cell goes where the
+    /// place apart was, with what it showed there and its frame, and the
+    /// place apart goes (Q297 «1»: no second copy, «теперь у меня и окно
+    /// есть и виджет»). One whose plugin has no window on a cell left stays.
+    private mutating func foldApart() {
+        guard let places = apart else { return }
+        var left: [GridWindow] = []
+        for place in places {
+            let onCell = { (window: GridWindow) in window.pluginID == place.pluginID && window.place == .card }
+            guard place.place.isAway, let tabIndex = tabs.firstIndex(where: { $0.windows.contains(where: onCell) }),
+                  let index = tabs[tabIndex].windows.firstIndex(where: onCell) else {
+                left.append(place)
+                continue
+            }
+            var window = tabs[tabIndex].windows[index]
+            window.place = place.place
+            window.keep = place.keep
+            window.showing = place.showing
+            if let frame = place.placeFrames?[place.place.rawValue] {
+                window.placeFrames = (window.placeFrames ?? [:]).merging([place.place.rawValue: frame]) { $1 }
+            }
+            tabs[tabIndex].windows[index] = window
+        }
+        apart = left.isEmpty ? nil : left
     }
 
     /// Gives a fresh identifier to any tab or window that shares one with

@@ -853,8 +853,11 @@ public enum Phrase: Sendable, Equatable {
     case placeName(WindowPlace)
     case placeMiniNote
     case placeAway(title: String, place: WindowPlace)
-    case placeShow
-    case placeBringBack
+    /// Under it (Q297 «1»): no second copy is left here.
+    case placeAwayNote
+    /// Its buttons: that place brought forward, the card brought back.
+    case placeShow(WindowPlace)
+    case placeBringBack(WindowPlace)
     /// The place menu of a card that sends what it shows elsewhere: its
     /// heading names that thing, and *As a card* in a place apart says it
     /// goes back to the board.

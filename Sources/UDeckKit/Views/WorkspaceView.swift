@@ -207,7 +207,7 @@ struct WorkspaceView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("tab.placed.\(window.pluginID.rawValue)")
         .contextMenu {
-            Button(strings(.placeBringBack)) { model.show(window.id, in: .card) }
+            Button(strings(.placeBringBack(.tab))) { model.show(window.id, in: .card) }
             if model.layout.isApart(window.id) {
                 Button(strings(.placeClose)) { model.closePlace(window.id) }
             }

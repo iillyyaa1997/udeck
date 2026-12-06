@@ -18,6 +18,13 @@ for what that promises.
   right-click «Закрепить наверху»; a group put into another with «Вложить
   в…» — one level — and taken out again; Haiku puts a chat into a part of
   its group and makes a new part only when a second chat is about it.
+- **A card shown in a window is not shown twice** — «Окном», «Вкладкой» and
+  «Мини-окном» move the whole card, Agents too: its cell in the panel says
+  «Agents — в окне» with «Показать окно» and «Вернуть в панель», and draws
+  nothing else of it. Before, Agents sent the chat it showed to a window and
+  kept a second live card in the panel; such a window is now the card's own,
+  where it was, with that chat. A card's own window and mini window are in
+  the panel's colours: on a light Mac a dark panel's words were pale on white.
 
 ## [0.9.53] — 2026-12-06
 

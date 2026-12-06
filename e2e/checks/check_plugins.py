@@ -9081,6 +9081,94 @@ def check_agents_side_pins_parts(machine, check_dir, lab):
     expect("uDeck › Agents" in titles, f"no column «uDeck › Agents» on the board: {[t for t in titles if '›' in t or t in ('uDeck', 'Agents', 'Warren')]}")
 
 
+def _panel_shows(machine, identifier, step, seconds):
+    """The element of the panel with `identifier` once it is there, or None — the panel may be away."""
+    try:
+        return ui.wait_for(machine, identifier, step, ui.PANEL, seconds=seconds)
+    except (NotThere, LabError):
+        return None
+
+
+def check_agents_in_window(machine, check_dir, lab):
+    """«Окном» on Agents' card moves the whole card into a window of its own (Q297 «1», page 82-mockups/19 variant 1): its
+    cell in the panel draws only a dashed frame «Agents — в окне» with «Показать окно» and «Вернуть в панель», no second
+    live copy (the operator, 12-06: «теперь у меня и окно есть и виджет, Это плохо, так как дублирование»); the layout
+    keeps the card itself there and no place apart; «Вернуть в панель» brings the card back and its window goes. A layout
+    of 0.9.53 — the card on its cell, its chat sent to a place apart in a window — is read as the card in that window: one
+    window of Agents, the frame in the panel, no second copy."""
+    _look(machine, check_dir, lab, "window 0 first chat", True, {})
+
+    def agents_windows(step):
+        layout = _read_json(machine, LAYOUT, step)
+        return layout, [w for tab in layout.get("tabs", []) for w in tab.get("windows", []) if w.get("pluginID") == "agents"]
+
+    place = ui.wait_for(machine, "card.agents.place", "the place button", ui.PANEL, seconds=20)
+    machine.click(*place.middle, "the place button")
+    machine.sleep(1)
+    machine.screenshot(check_dir, "window 1 the place menu")
+    option = ui.wait_for(machine, "card.agents.place.window", "«Окном»", ui.PANEL, seconds=8)
+    machine.click(*option.middle, "«Окном»")
+    machine.sleep(3)
+    machine.screenshot(check_dir, "window 2 its own window")
+    titles = ui.windows(machine, "uDeck's windows with Agents in one")
+    print("windows:", titles)
+    expect(any("Agents" in title for title in titles), f"no window of Agents' own: {titles}")
+    layout, agents = agents_windows("the layout after «Окном»")
+    print("agents' windows:", agents, "apart:", layout.get("apart"))
+    expect(len(agents) == 1 and agents[0].get("shownIn") == "window", f"the card itself is not in its window: {agents}")
+    expect(not layout.get("apart"), f"a place apart was opened beside the card, a second copy: {layout.get('apart')}")
+
+    away = _panel_shows(machine, "card.agents.away", "the card's cell in the panel", 3)
+    if away is None:
+        _open_the_panel(machine, "opening the panel")
+        away = _panel_shows(machine, "card.agents.away", "the card's cell in the panel", 15)
+    expect(away is not None, "the panel's cell does not say Agents is in a window")
+    machine.sleep(1)
+    found = [w for w in ui.walk(machine, "the panel with Agents away", ui.PANEL) if w.frame]
+    machine.screenshot(check_dir, "window 3 the panel")
+    said = {w.identifier: (w.title or w.value or w.description) for w in found if w.identifier.startswith("card.agents.away")}
+    print("away:", said)
+    expect(said.get("card.agents.away") == "Agents — в окне", f"the cell says {said.get('card.agents.away')!r}, not «Agents — в окне»")
+    expect({"card.agents.away.show", "card.agents.away.back", "card.agents.away.note"} <= set(said), f"the cell has {sorted(said)}")
+    expect(not any(w.identifier == "row.input.message" for w in found), "the panel still draws Agents' field: a second copy")
+
+    back = next(w for w in found if w.identifier == "card.agents.away.back")
+    machine.click(*_middle(back.frame), "«Вернуть в панель»")
+    machine.sleep(3)
+    layout, agents = agents_windows("the layout after «Вернуть в панель»")
+    expect(len(agents) == 1 and agents[0].get("shownIn") in (None, "card"), f"the card is not back on its cell: {agents}")
+    field = _panel_shows(machine, "row.input.message", "the card back in the panel", 5)
+    if field is None:
+        _open_the_panel(machine, "opening the panel again")
+        field = _panel_shows(machine, "row.input.message", "the card back in the panel", 15)
+    machine.screenshot(check_dir, "window 4 back in the panel")
+    expect(field is not None, "Agents' card did not come back to the panel")
+    titles = ui.windows(machine, "uDeck's windows after «Вернуть в панель»")
+    expect(not any("Agents" in title for title in titles), f"Agents' window is still open: {titles}")
+
+    # The operator's own case: a layout from 0.9.53 with the chat sent to a place apart of its own beside the live card.
+    app.quit_app(machine, "ending uDeck to write a layout of 0.9.53")
+    layout, agents = agents_windows("the layout to make old")
+    board = agents[0]
+    board.pop("shownIn", None)
+    old = dict(board, id=str(uuid.uuid4()).upper(), shownIn="window", column=0, row=0)
+    layout["apart"] = [old]
+    _write(machine, LAYOUT, layout, "a layout of 0.9.53: the card on its cell and a place apart in a window")
+    app.launch(machine)
+    machine.sleep(6)
+    machine.screenshot(check_dir, "window 5 an old layout read")
+    titles = ui.windows(machine, "uDeck's windows after an old layout")
+    print("windows after an old layout:", titles)
+    expect(sum("Agents" in title for title in titles) == 1, f"not one window of Agents after an old layout: {titles}")
+    away = _panel_shows(machine, "card.agents.away", "the cell after an old layout", 3)
+    if away is None:
+        _open_the_panel(machine, "opening the panel after an old layout")
+        away = _panel_shows(machine, "card.agents.away", "the cell after an old layout", 20)
+    found = [w for w in ui.walk(machine, "the panel after an old layout", ui.PANEL) if w.frame]
+    machine.screenshot(check_dir, "window 6 the panel after an old layout")
+    expect(away is not None, "after a layout of 0.9.53 the panel's cell does not say Agents is in a window")
+    expect(not any(w.identifier == "row.input.message" for w in found), "after a layout of 0.9.53 the panel draws a second copy")
+
 def check_agents_offer_fresh(machine, check_dir, lab):
     """A chat's model offers a new one as its context fills: the strip over the field, the summary read before, «Не сейчас» puts it aside; taken, a new chat under the same name goes on from the summary (Q275 «1»)."""
     _look(machine, check_dir, lab, "offer 0 first answer", True, {"fresh_at": 20})

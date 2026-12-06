@@ -676,6 +676,13 @@ public final class DeckModel {
             ?? displayManifest(withID: window.pluginID)?.name ?? window.pluginID.rawValue
     }
 
+    /// What the cell of a card shown elsewhere calls it: the whole card went,
+    /// so the plugin by name — «Agents — в окне», not the chat it shows
+    /// (Q297 «1») — or the name the person gave the window.
+    public func awayTitle(of window: GridWindow) -> String {
+        window.title ?? displayManifest(withID: window.pluginID)?.name ?? title(of: window)
+    }
+
     /// A run that failed while `id`'s card is still fresh — what the card says
     /// at once, by the dot beside its name and one line (Q128) — or nil.
     public func failureOnAFreshCard(for id: PluginIdentifier, now: Date = Date()) -> FailureOnAFreshCard? {
@@ -879,7 +886,6 @@ public final class DeckModel {
 
     /// Whether `id`'s running process named a place, and so can show each of
     /// its things in a place of its own.
-    func speaksOfPlaces(_ id: PluginIdentifier) -> Bool { residents.speaksOfPlaces(id) }
 
     /// Tells the plugin its place `view` was closed: with `to`, what it showed
     /// goes back to that window on the board.

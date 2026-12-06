@@ -736,8 +736,20 @@ struct English: Vocabulary {
             case .window: "\(title) is in a window"
             case .mini: "\(title) is in a mini window"
             }
-        case .placeShow: "Show"
-        case .placeBringBack: "Bring back here"
+        case .placeAwayNote: "Everything is there now. There is no second copy here"
+        case .placeShow(let place):
+            switch place {
+            case .card: "Show"
+            case .tab: "Show the tab"
+            case .window: "Show the window"
+            case .mini: "Show the mini window"
+            }
+        case .placeBringBack(let place):
+            switch place {
+            case .card: "Bring back here"
+            case .tab: "Back to the board"
+            case .window, .mini: "Back to the panel"
+            }
         case .placeShowThing(let name): "Show “\(name)”"
         case .placeBackToBoard: "Back to the board"
         case .placeClose: "Close"

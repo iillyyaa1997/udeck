@@ -56,7 +56,7 @@ struct DeckGridView: View {
                         let placed = draftApplied(to: window)
                         if window.place.isAway {
                             // Shown elsewhere: the cell keeps its place and says where it went.
-                            AwaySlot(model: model, theme: theme, window: window, title: title(of: window),
+                            AwaySlot(model: model, theme: theme, window: window, title: model.awayTitle(of: window),
                                      onInteract: { shell.onInteract() })
                                 .frame(width: metrics.width(cells: placed.width), height: metrics.height(cells: placed.height))
                                 .contentShape(Rectangle())
@@ -159,11 +159,6 @@ struct DeckGridView: View {
     /// to the panel's bottom.
     private func rowsShown(_ window: GridWindow, _ metrics: GridMetrics) -> Int {
         reachesBottom(window) ? max(window.height, room(window, metrics)) : window.height
-    }
-
-    /// What a window is called where its cell says it went elsewhere.
-    private func title(of window: GridWindow) -> String {
-        model.title(of: window)
     }
 
     @ViewBuilder

@@ -174,9 +174,39 @@ struct PlacesApartTests {
         twin.place = .mini
         layout.apart = (layout.apart ?? []) + [stray, cell, twin]
         let read = layout.normalized()
-        #expect(read.apart?.count == 2)
-        #expect(Set(read.apart?.map(\.id) ?? []).count == 2, "each has its own id")
-        #expect(read.apart?.allSatisfy { $0.pluginID == Self.agents && $0.place.isAway } == true)
+        // The first folds into the card on its cell (below); the twin, with no card on a cell left, stays.
+        #expect(read.apart?.count == 1)
+        #expect(read.apart?.first?.id != apart, "the twin has an id of its own")
+        #expect(read.apart?.allSatisfy { $0.pluginID == Self.agents && $0.place == .mini } == true)
+        #expect(read.window(withID: WindowPlaceTests.id)?.window.place == .window)
+    }
+
+    @Test("read from a file, a place apart becomes its card's place: the card goes there with what it showed and its frame, and no second copy is left (Q297 «1»)")
+    func folded() throws {
+        var layout = Self.layout()
+        let apartMade = layout.openApart(from: WindowPlaceTests.id, in: .window)
+        let apart = try #require(apartMade)
+        layout.keep("s-2", showing: "Откат Windows", for: apart)
+        layout.remember(frame: CGRect(x: 40, y: 60, width: 900, height: 700), of: apart, in: .window)
+        layout.remember(frame: CGRect(x: 1, y: 2, width: 300, height: 200), of: WindowPlaceTests.id, in: .mini)
+        let read = layout.normalized()
+        #expect(read.apart == nil, "no place apart is left")
+        let card = try #require(read.window(withID: WindowPlaceTests.id)?.window)
+        #expect(card.place == .window && card.keep == "s-2" && card.showing == "Откат Windows")
+        #expect(card.frame(in: .window) == [40, 60, 900, 700], "the window opens where the place apart was")
+        #expect(card.frame(in: .mini) == [1, 2, 300, 200], "its other frames are kept")
+        #expect(card.column == 0 && card.width == 2 && card.height == 3, "its cell stays on the board")
+        #expect(read.windowsAway.map(\.id) == [WindowPlaceTests.id])
+        #expect(read.normalized() == read, "read again, nothing changes")
+
+        // A card shown elsewhere already keeps the place apart as it was.
+        var away = Self.layout()
+        let keptMade = away.openApart(from: WindowPlaceTests.id, in: .mini)
+        let kept = try #require(keptMade)
+        away.show(WindowPlaceTests.id, in: .tab)
+        let readAway = away.normalized()
+        #expect(readAway.apart?.map(\.id) == [kept])
+        #expect(readAway.window(withID: WindowPlaceTests.id)?.window.place == .tab)
     }
 }
 

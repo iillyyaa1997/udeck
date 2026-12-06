@@ -752,8 +752,20 @@ struct Russian: Vocabulary {
             case .window: "\(title) — в окне"
             case .mini: "\(title) — в мини-окне"
             }
-        case .placeShow: "Показать"
-        case .placeBringBack: "Вернуть сюда"
+        case .placeAwayNote: "Всё сейчас там. Здесь второй копии нет"
+        case .placeShow(let place):
+            switch place {
+            case .card: "Показать"
+            case .tab: "Показать вкладку"
+            case .window: "Показать окно"
+            case .mini: "Показать мини-окно"
+            }
+        case .placeBringBack(let place):
+            switch place {
+            case .card: "Вернуть сюда"
+            case .tab: "Вернуть на доску"
+            case .window, .mini: "Вернуть в панель"
+            }
         case .placeShowThing(let name): "Показывать «\(name)»"
         case .placeBackToBoard: "Вернуть на доску"
         case .placeClose: "Закрыть"
