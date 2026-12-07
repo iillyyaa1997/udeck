@@ -356,6 +356,8 @@ public enum ContractFeatures {
         add(.next, CardFact.CodingKeys.allCases.map { .rowField(row: "facts.items", field: $0.stringValue) })
         add(.next, ["style", "top", "limit", "forecast"].map { .rowField(row: "spark", field: $0) })
         add(.next, SparkMark.CodingKeys.allCases.flatMap { field in ["spark.limit", "spark.forecast"].map { .rowField(row: $0, field: field.stringValue) } })
+        // Return twice in a field (12-07, the operator: «двойное нажатие … отправлять сейчас»).
+        add(.next, [.rowField(row: "input", field: "twice")])
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

@@ -947,6 +947,9 @@ struct InputRowView: View {
     @State private var history = FieldHistory()
     /// What was sent last, until the plugin's own history has changed.
     @State private var justSent: String?
+    /// When Return was last pressed here: the next within the double-click
+    /// interval, with nothing to send, is `twice` (the release after 0.9.55).
+    @State private var lastReturn: Date?
     /// Room above the field in the card, for the list over it: in a box, as
     /// the card's feed height is (`CardRoom`) — it changes on every frame the
     /// panel opens, and as state it redrew the row each time.
@@ -1122,7 +1125,7 @@ struct InputRowView: View {
         MessageEditor(text: draftBinding, placeholder: input.placeholder ?? "",
                       font: .systemFont(ofSize: theme.textSize), textColor: NSColor(theme.text),
                       placeholderColor: NSColor(theme.muted), enabled: input.enabled != false, maxLines: lines,
-                      identifier: "row.input.\(input.id)", owner: key, onSubmit: submit,
+                      identifier: "row.input.\(input.id)", owner: key, onSubmit: returned,
                       onEscape: input.stop.map { stop in { send(.press(id: stop)) } },
                       onPasteFiles: pasteFiles,
                       onCaret: suggest == nil ? nil : { text, caret in typed(text, caret: caret) },
@@ -1310,6 +1313,19 @@ struct InputRowView: View {
     private var canSend: Bool {
         input.enabled != false
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (takesFiles && !files.isEmpty))
+    }
+
+    /// Return: what is in the field is sent; with nothing to send, a Return
+    /// soon after the one before is the field's `twice` — «⏎⏎» in Agents
+    /// sends a waiting message at once.
+    private func returned() {
+        let now = Date()
+        let second = DoubleReturn.isSecond(previous: lastReturn, now: now, interval: NSEvent.doubleClickInterval)
+        lastReturn = now
+        if canSend { submit(); return }
+        guard second, let twice = input.twice, input.enabled != false else { return }
+        lastReturn = nil
+        send(.press(id: twice))
     }
 
     private func submit() {

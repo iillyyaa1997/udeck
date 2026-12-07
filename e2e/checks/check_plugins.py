@@ -8448,6 +8448,51 @@ def _say(machine, text, wait):
         raise CheckFailed(f"uDeck answers no more after «{text}» was sent: {str(error)[:200]}") from None
 
 
+# Return twice in a row in one script: both within the Mac's double-click interval (0.12 s apart).
+_RETURN_TWICE = """
+tell application "System Events" to tell process %(process)s
+  set frontmost to true
+  key code 36
+  delay 0.12
+  key code 36
+end tell
+return "pressed"
+"""
+
+
+def check_agents_return_twice(machine, check_dir, lab):
+    """⏎⏎ sends now (Q314 «Да, дважды Enter», 12-07): while a step waits on a long model call («[hang]»), one Return leaves «[long 2] второе» waiting — no answer of it 3 s later — and «[long 3] третье» with Return twice stops the step: both go at once, and both are answered.
+
+    **Red for**: a second quick Return that does nothing (no `twice`, no `press`), one that sends without stopping the
+    step (nothing answers while the step hangs), and a single Return that no longer waits.
+    """
+    _look(machine, check_dir, lab, "twice 0 first answer", True, {})
+
+    def shown(found, words):
+        return next((w for w in found if words in (w.title + w.value + w.description) and w.shown and w.frame), None)
+
+    _say(machine, "[hang] долгий шаг", 2)
+    found = _say(machine, "[long 2] второе", 3)
+    machine.screenshot(check_dir, "twice 1 one Return: it waits")
+    expect(shown(found, "Paragraph 2 of 2") is None, "one Return sent «второе» past the hanging step: it did not wait")
+    ui.type_text(machine, "[long 3] третье", "typing «третье»")
+    ui.ask(machine, ui._applescript(_RETURN_TWICE, process=ui.PROCESS), "Return twice")
+    answered = None
+    for _ in range(20):
+        machine.sleep(1)
+        try:
+            found = ui.walk(machine, "the card after Return twice", ui.PANEL)
+        except LabError as error:
+            raise CheckFailed(f"uDeck answers no more after Return twice: {str(error)[:200]}") from None
+        if shown(found, "Paragraph 3 of 3") and shown(found, "Paragraph 2 of 2"):
+            answered = found
+            break
+    machine.screenshot(check_dir, "twice 2 after Return twice")
+    expect(answered is not None, "Return twice did not send the waiting messages at once: «второе» and «третье» "
+                                 "are not both answered 20 s later, the step still hanging")
+    lab.note("   ⏎⏎ stopped the hanging step and sent both waiting messages")
+
+
 def check_agents_feed_with_an_ask(machine, check_dir, lab):
     """Three chats, each a rich answer, a short step and a turn that asks for a permission: uDeck answers after every message and shows the question (12-03: it hung in 22 of 26 such chats, its lazy feed measured again and again)."""
     _look(machine, check_dir, lab, "ask 0 a rich answer", True, {})

@@ -662,6 +662,12 @@ knows nothing of what they are for.
   one's, wherever the card is shown. Without it, the text is the field's. Either
   way uDeck keeps it, with its files, for 30 days, through a restart. A uDeck
   before it ignores the field.
+  `twice` (the uDeck release after 0.9.55) — Return twice: a Return pressed
+  again within the Mac's double-click interval, with nothing left in the field
+  to send — the first Return sent the text, or there was none — sends `press`
+  with this id. A third Return is a first again. Agents sends what waits for
+  the current step at once with it. A uDeck before it ignores the field; one
+  that draws it says `input.twice` in the `fields` of its `hello`.
   `suggest` (uDeck 0.9.25 and later) — what the field suggests: commands,
   skills, files. A list opens over the field when the person types a tab's
   `trigger` — at the start of the text only for a tab that is `start`, after a

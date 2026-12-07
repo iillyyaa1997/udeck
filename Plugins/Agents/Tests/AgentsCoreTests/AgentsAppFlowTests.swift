@@ -51,6 +51,23 @@ struct AgentsAppFlowTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("⏎⏎: a uDeck that sends a field's Return twice gets «twice» = «Отправить сейчас»; an older one does not")
+    func returnTwice() async throws {
+        let (app, home) = app()
+        defer { try? FileManager.default.removeItem(at: home) }
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"ru"}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        guard case .claude(let claude) = conversation.current else { Issue.record("not Claude"); return }
+        try await until("idle") { claude.state == .idle }
+        let older = try #require(AgentsCard.body(app).compactMap { $0["input"] }.first)
+        #expect(older["twice"] == nil, "a uDeck that does not say input.twice gets no twice")
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":6},"language":"ru","fields":["input.twice"]}"#)
+        let newer = try #require(AgentsCard.body(app).compactMap { $0["input"] }.first)
+        #expect(newer["twice"]?.string == "waiting:now", "⏎⏎ presses what «Отправить сейчас» presses")
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("Codex asks for more permissions: the card says which and why, in the person's language; «Разрешить» grants them")
     func codexPermissionsAsked() async throws {
         let (app, home) = app()

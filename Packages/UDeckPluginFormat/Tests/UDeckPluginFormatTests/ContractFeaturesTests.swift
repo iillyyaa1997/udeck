@@ -220,9 +220,11 @@ struct ContractFeaturesTests {
             + CardFact.CodingKeys.allCases.map { .rowField(row: "facts.items", field: $0.stringValue) }
             + ["style", "top", "limit", "forecast"].map { .rowField(row: "spark", field: $0) }
             + ["spark.limit", "spark.forecast"].flatMap { row in ["value", "text"].map { .rowField(row: row, field: $0) } })
+        // After 0.9.55: Return twice in a field.
+        let twice: Set<ContractFeature> = [.rowField(row: "input", field: "twice")]
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
-            case _ where context.contains(feature):
+            case _ where context.contains(feature) || twice.contains(feature):
                 #expect(release == .next, "\(feature)")
             case _ where pins.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 54)), "\(feature)")
@@ -275,7 +277,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == context, "what waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == context.union(twice), "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

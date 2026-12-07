@@ -27,6 +27,11 @@ for what that promises.
 - On a light panel the tiles' green, yellow and red words — the limits'
   list, the context's window — are the deeper ones: the soft ones were pale
   on white.
+- **⏎⏎ sends now** — while a chat works, Return once leaves the message
+  waiting for the current step, as before; Return twice quickly stops the step
+  and sends it at once, as «Отправить сейчас» does, and the field says so
+  («Работает · ⏎ — после шага, ⏎⏎ — сейчас»). For plugins: a field's `twice`
+  — the `press` a second quick Return sends with nothing left to send.
 
 ## [0.9.55] — 2026-12-07
 

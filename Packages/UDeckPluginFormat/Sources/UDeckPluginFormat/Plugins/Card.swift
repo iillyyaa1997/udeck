@@ -475,17 +475,24 @@ public struct InputRow: Codable, Equatable, Sendable {
     /// conversation's own for as long as there is one. With another, the field
     /// has what was typed for that one.
     public var draft: String?
+    /// Return twice (the release after 0.9.55): a Return pressed again within
+    /// the Mac's double-click interval, with nothing left in the field to
+    /// send — the first Return sent the text, or there was none — sends a
+    /// `press` event with this id. Agents sends what waits at once with it
+    /// («⏎ — после шага · ⏎⏎ — сейчас»).
+    public var twice: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case id, placeholder, enabled, stop, pickers, files, fill, suggest, history, draft
+        case id, placeholder, enabled, stop, pickers, files, fill, suggest, history, draft, twice
     }
 
     public init(id: String, placeholder: String? = nil, enabled: Bool? = nil, stop: String? = nil,
                 pickers: [CardMenu]? = nil, files: Bool? = nil, fill: InputFill? = nil, suggest: InputSuggest? = nil,
-                history: [String]? = nil, draft: String? = nil)
+                history: [String]? = nil, draft: String? = nil, twice: String? = nil)
     {
         self.history = history
         self.draft = draft
+        self.twice = twice
         self.id = id
         self.placeholder = placeholder
         self.enabled = enabled

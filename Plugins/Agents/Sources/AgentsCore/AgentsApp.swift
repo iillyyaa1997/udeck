@@ -40,6 +40,9 @@ public final class AgentsApp {
         /// another on the side — `side.sections.parent` in its `fields`
         /// (0.9.54).
         public var drawsSideParts = false
+        /// Its uDeck sends a field's Return twice — `input.twice` in its
+        /// `fields` (the release after 0.9.55): ⏎⏎ sends what waits at once.
+        public var drawsTwice = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -270,6 +273,7 @@ public final class AgentsApp {
                     && (event["fields"]?.array ?? []).contains { $0.string == "spark.limit" }
                 places[here, default: Place()].drawsSections = (event["fields"]?.array ?? []).contains { $0.string == "menu.section" }
                 places[here, default: Place()].drawsSideParts = (event["fields"]?.array ?? []).contains { $0.string == "side.sections.parent" }
+                places[here, default: Place()].drawsTwice = (event["fields"]?.array ?? []).contains { $0.string == "input.twice" }
                 if let keep = event["keep"]?.string { restore(keep) }
                 // Every place says hello with what it keeps; then the rest of
                 // what was open comes back.

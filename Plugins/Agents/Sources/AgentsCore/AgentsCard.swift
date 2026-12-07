@@ -667,8 +667,14 @@ enum AgentsCard {
 
     static func input(_ session: Conversation, _ app: AgentsApp, held: Bool, sent: [String] = []) -> JSONValue {
         let agent = session.current
+        // ⏎⏎ sends at once what waits for the step (12-07, the operator:
+        // «двойное нажатие … что нужно отправлять сейчас»), where uDeck sends a
+        // field's Return twice.
+        let twice = app.places[app.here]?.drawsTwice == true && !held && !agent.isEnded
         let placeholder = held ? app.t("Только просмотр — сессия идёт в другом месте", "View only — it runs elsewhere")
             : agent.isEnded ? stateWord(session, app)
+            : agent.state == .working && twice ? (narrow(app) ? app.t("⏎⏎ — сейчас", "⏎⏎ — now")
+                : app.t("Работает · ⏎ — после шага, ⏎⏎ — сейчас", "Working · ⏎ — after the step, ⏎⏎ — now"))
             : agent.state == .working ? (narrow(app) ? app.t("По ходу", "Mid-turn")
                 : app.t("Работает · сообщение войдёт после текущего шага", "Working · a message goes in after the current step"))
             : narrow(app) ? app.t("Сообщение", "Message")
@@ -681,6 +687,8 @@ enum AgentsCard {
         ]
         // What is typed is this chat's own (uDeck 0.9.45).
         input["draft"] = .string(session.draft)
+        // Return twice: «Отправить сейчас» (uDeck after 0.9.55).
+        if twice { input["twice"] = "waiting:now" }
         if agent.state == .working { input["stop"] = "stop" }
         // Files go with a message: pictures as pictures, the rest by path (uDeck 0.9.17).
         if !held, !agent.isEnded { input["files"] = true }
