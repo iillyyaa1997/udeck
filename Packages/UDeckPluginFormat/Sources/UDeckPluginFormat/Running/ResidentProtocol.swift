@@ -27,6 +27,9 @@ public enum ResidentMessage: Equatable, Sendable {
     /// The card that shows what the settings of `group` do, for Settings to
     /// draw beside them — the answer to a `preview` event (0.9.32).
     case preview(group: String, card: Card)
+    /// A setting the plugin fills itself, as it is now (the release after
+    /// 0.9.55): a line in Settings for each thing it found.
+    case list(SettingList)
     /// Something uDeck does not know: kept out of the way, never fatal.
     case unknown(String)
 
@@ -75,6 +78,7 @@ public enum ResidentMessage: Equatable, Sendable {
         var unnotify: Unnotify?
         var pick: Pick?
         var show: Show?
+        var list: SettingList?
     }
 
     /// One line of the plugin's stdout.
@@ -99,6 +103,8 @@ public enum ResidentMessage: Equatable, Sendable {
             self = .show(view: show.view)
         } else if let preview = envelope.preview {
             self = .preview(group: preview.group, card: preview.card)
+        } else if let list = envelope.list, list.problem == nil {
+            self = .list(list)
         } else {
             self = .unknown(String(line.prefix(200)))
         }

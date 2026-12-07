@@ -57,6 +57,89 @@ extension SettingValue: Codable {
     }
 }
 
+/// A setting a resident plugin fills itself (the release after 0.9.55): one
+/// short text for each thing it found — an account's letter — that Settings
+/// shows as a line each, under `section` in the group `group`: the thing's
+/// `text` and a field `label`led, at most `max` characters, `placeholder`
+/// while empty. Printed as `{"list": {…}}` whenever its things change; an
+/// older uDeck leaves the line alone. What the person writes is kept as the
+/// plugin's setting `<key>.<id>` and told it in `settings` events — one is
+/// sent as the list comes. Lenient: an item with no `id` or `text` is left
+/// out, and past `itemsKept` the rest.
+public struct SettingList: Codable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
+        public var id: String
+        public var text: String
+        public var placeholder: String?
+
+        enum CodingKeys: String, CodingKey, CaseIterable { case id, text, placeholder }
+
+        public init(id: String, text: String, placeholder: String? = nil) {
+            self.id = id
+            self.text = text
+            self.placeholder = placeholder
+        }
+    }
+
+    public var key: String
+    public var label: String
+    public var section: String?
+    public var group: String?
+    public var help: String?
+    public var max: Int?
+    public var items: [Item]
+
+    public static let itemsKept = 50
+    /// The longest a text is when `max` says none, and the most it may say.
+    public static let longest = 200
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case key, label, section, group, help, max, items }
+
+    public init(key: String, label: String, section: String? = nil, group: String? = nil, help: String? = nil,
+                max: Int? = nil, items: [Item])
+    {
+        self.key = key
+        self.label = label
+        self.section = section
+        self.group = group
+        self.help = help
+        self.max = max.map { Swift.min(Swift.max($0, 1), Self.longest) }
+        var seen = Set<String>()
+        self.items = Array(items.filter { !$0.id.isEmpty && !$0.text.isEmpty && seen.insert($0.id).inserted }.prefix(Self.itemsKept))
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        struct Loose: Decodable { var id: String?; var text: String?; var placeholder: String? }
+        let loose = (try? c.decodeIfPresent([Loose].self, forKey: .items)) ?? nil
+        self.init(
+            key: try c.decode(String.self, forKey: .key),
+            label: try c.decode(String.self, forKey: .label),
+            section: try c.decodeIfPresent(String.self, forKey: .section),
+            group: try c.decodeIfPresent(String.self, forKey: .group),
+            help: try c.decodeIfPresent(String.self, forKey: .help),
+            max: (try? c.decodeIfPresent(Int.self, forKey: .max)) ?? nil,
+            items: (loose ?? []).compactMap { item in
+                guard let id = item.id, let text = item.text else { return nil }
+                return Item(id: id, text: text, placeholder: item.placeholder)
+            }
+        )
+    }
+
+    /// Why it cannot be shown, if it cannot: its key is a setting's key.
+    public var problem: String? {
+        if !SettingDeclaration.isKey(key) { return "key must be lowercase letters, digits and underscores" }
+        if Blank.isBlank(label) { return "label must not be blank" }
+        return nil
+    }
+
+    /// The setting an item's text is kept as.
+    public func settingKey(_ item: Item) -> String { key + "." + item.id }
+
+    /// What is written, cut to what it may be.
+    public func fitted(_ text: String) -> String { String(text.prefix(max ?? Self.longest)) }
+}
+
 /// One choice in an `enum` setting.
 public struct SettingOption: Codable, Equatable, Sendable {
     public var value: String

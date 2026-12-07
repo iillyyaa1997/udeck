@@ -312,7 +312,12 @@ extension Card {
                                             $0.map { BadgePart(text: trim($0.text), tone: $0.tone, icon: $0.icon,
                                                                busy: $0.busy, quiet: $0.quiet) }
                                         },
-                                        menu: badge.menu.map(menu)))
+                                        menu: badge.menu.map(menu),
+                                        rings: badge.rings.map {
+                                            $0.map { BadgeRing(text: $0.text, help: $0.help.map(trim), outer: $0.outer,
+                                                               outerTone: $0.outerTone, inner: $0.inner, innerTone: $0.innerTone,
+                                                               selected: $0.selected, note: $0.note.map(trim)) }
+                                        }))
                     case .menu(let value): .menu(menu(value))
                     case .button(let button):
                         .button(BarButton(id: button.id, icon: button.icon, label: button.label.map(trim),

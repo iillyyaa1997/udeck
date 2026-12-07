@@ -170,7 +170,11 @@ public enum CardReview {
                     switch entry {
                     case .title(let title): text(title.text, "\(path).bar.items[\(item)].title.text")
                     case .tag(let tag): text(tag, "\(path).bar.items[\(item)].tag")
-                    case .badge(let badge): text(badge.text, "\(path).bar.items[\(item)].badge.text")
+                    case .badge(let badge):
+                        text(badge.text, "\(path).bar.items[\(item)].badge.text")
+                        for (index, ring) in (badge.rings ?? []).enumerated() {
+                            ring.help.map { text($0, "\(path).bar.items[\(item)].badge.rings[\(index)].help") }
+                        }
                     case .menu(let menu):
                         text(menu.text, "\(path).bar.items[\(item)].menu.text")
                         if menu.options.count > CardLimits.menuOptions {

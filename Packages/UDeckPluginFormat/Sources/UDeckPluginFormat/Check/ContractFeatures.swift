@@ -35,6 +35,12 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
     case environment(String)
     case actionEnvironment(String)
 
+    // What a resident plugin says besides its card.
+    /// A line a resident plugin prints that is not a card: `list`.
+    case message(String)
+    /// A field of such a line: `list.items`.
+    case messageField(message: String, field: String)
+
     public var description: String {
         switch self {
         case .manifestField(let name): "the manifest field \"\(name)\""
@@ -61,6 +67,8 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
         case .menuColor(let color): "the menu colour \"\(color)\""
         case .environment(let name): "the environment variable \(name)"
         case .actionEnvironment(let name): "the environment variable \(name) in a card's action"
+        case .message(let name): "the line \"\(name)\" of a resident plugin"
+        case .messageField(let message, let field): "the field \"\(field)\" of a resident plugin's \"\(message)\""
         }
     }
 }
@@ -356,6 +364,17 @@ public enum ContractFeatures {
         add(.next, CardFact.CodingKeys.allCases.map { .rowField(row: "facts.items", field: $0.stringValue) })
         add(.next, ["style", "top", "limit", "forecast"].map { .rowField(row: "spark", field: $0) })
         add(.next, SparkMark.CodingKeys.allCases.flatMap { field in ["spark.limit", "spark.forecast"].map { .rowField(row: $0, field: field.stringValue) } })
+
+        // Every account's limits as rings in the chat's head — the week
+        // outside, the 5 hours inside, the account's letter in them (12-07,
+        // page 31 «1», Decided (G)).
+        add(.next, [.rowField(row: "bar.badge", field: "rings")])
+        add(.next, BadgeRing.CodingKeys.allCases.map { .rowField(row: "bar.badge.rings", field: $0.stringValue) })
+        // A setting the plugin fills itself, a line a thing it found: an
+        // account's letter (12-07, task 40, variant 2).
+        add(.next, [.message("list")])
+        add(.next, SettingList.CodingKeys.allCases.map { .messageField(message: "list", field: $0.stringValue) })
+        add(.next, SettingList.Item.CodingKeys.allCases.map { .messageField(message: "list.items", field: $0.stringValue) })
 
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])

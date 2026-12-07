@@ -61,6 +61,7 @@ struct ContractFeaturesTests {
         features += SparkMark.CodingKeys.allCases.map { .rowField(row: "spark.limit", field: $0.stringValue) }
         features += SparkMark.CodingKeys.allCases.map { .rowField(row: "spark.forecast", field: $0.stringValue) }
         features += BarBadge.CodingKeys.allCases.map { .rowField(row: "bar.badge", field: $0.stringValue) }
+        features += Self.ringsAndLists
         features += CardMenu.CodingKeys.allCases.map { .rowField(row: "menu", field: $0.stringValue) }
         features += BarButton.CodingKeys.allCases.map { .rowField(row: "bar.button", field: $0.stringValue) }
         features += MenuOption.CodingKeys.allCases.map { .rowField(row: "menu.options", field: $0.stringValue) }
@@ -83,6 +84,13 @@ struct ContractFeaturesTests {
         features += SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) }
         return features
     }
+
+    /// After 0.9.55: every account's limits as rings, and a setting the plugin fills itself (task 40).
+    static let ringsAndLists: [ContractFeature] = [.rowField(row: "bar.badge", field: "rings")]
+        + BadgeRing.CodingKeys.allCases.map { .rowField(row: "bar.badge.rings", field: $0.stringValue) }
+        + [.message("list")]
+        + SettingList.CodingKeys.allCases.map { .messageField(message: "list", field: $0.stringValue) }
+        + SettingList.Item.CodingKeys.allCases.map { .messageField(message: "list.items", field: $0.stringValue) }
 
     @Test("every part of the contract the code reads has the release it came in")
     func everythingIsRegistered() {
@@ -222,6 +230,8 @@ struct ContractFeaturesTests {
             + ["spark.limit", "spark.forecast"].flatMap { row in ["value", "text"].map { .rowField(row: row, field: $0) } })
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
+            case _ where Self.ringsAndLists.contains(feature):
+                #expect(release == .next, "\(feature)")
             case _ where context.contains(feature):
                 #expect(release == .next, "\(feature)")
             case _ where pins.contains(feature):
@@ -275,7 +285,8 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == context, "what waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == context.union(Self.ringsAndLists),
+                "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

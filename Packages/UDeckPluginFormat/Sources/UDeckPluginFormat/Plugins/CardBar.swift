@@ -325,14 +325,22 @@ public struct BarBadge: Codable, Equatable, Sendable {
     /// short badge stands for, one click from each of its things. With it,
     /// `details` are not shown.
     public var menu: CardMenu?
+    /// Drawn as rings in one capsule, in place of the text (the release after
+    /// 0.9.55, `bar.badge.rings` in `hello`'s `fields`): one a thing — an
+    /// account — its two shares as an outer and an inner ring around its
+    /// letter, the `selected` one outlined and breathing, its `note` after
+    /// them in the badge's tone. Up to eight are kept; the text is what an
+    /// older uDeck shows, and what is said aloud.
+    public var rings: [BadgeRing]?
 
     public static let partsKept = 4
+    public static let ringsKept = 8
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case text, tone, icon, fill, busy, shorter, details, parts, menu }
+    enum CodingKeys: String, CodingKey, CaseIterable { case text, tone, icon, fill, busy, shorter, details, parts, menu, rings }
 
     public init(text: String, tone: CardTone? = nil, icon: BarIcon? = nil, fill: Double? = nil,
                 busy: Bool? = nil, shorter: [String]? = nil, details: [CardRow]? = nil,
-                parts: [BadgePart]? = nil, menu: CardMenu? = nil)
+                parts: [BadgePart]? = nil, menu: CardMenu? = nil, rings: [BadgeRing]? = nil)
     {
         self.text = text
         self.tone = tone
@@ -343,6 +351,7 @@ public struct BarBadge: Codable, Equatable, Sendable {
         self.details = details.flatMap { $0.isEmpty ? nil : $0 }
         self.parts = parts.flatMap { $0.isEmpty ? nil : Array($0.prefix(Self.partsKept)) }
         self.menu = menu
+        self.rings = rings.flatMap { $0.isEmpty ? nil : Array($0.prefix(Self.ringsKept)) }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -356,12 +365,61 @@ public struct BarBadge: Codable, Equatable, Sendable {
             shorter: try c.decodeIfPresent([String].self, forKey: .shorter),
             details: try c.decodeIfPresent([CardRow].self, forKey: .details),
             parts: try c.decodeIfPresent([BadgePart].self, forKey: .parts),
-            menu: try c.decodeIfPresent(CardMenu.self, forKey: .menu)
+            menu: try c.decodeIfPresent(CardMenu.self, forKey: .menu),
+            // Lenient: rings that do not read cost the rings, not the badge.
+            rings: (try? c.decodeIfPresent([BadgeRing].self, forKey: .rings)) ?? nil
         )
     }
 
     /// The forms to show, longest first: the text, then its shorter ones.
     public var forms: [String] { [text] + (shorter ?? []).filter { !$0.isEmpty } }
+}
+
+/// One ring of a badge drawn as rings (the release after 0.9.55): an
+/// account's week as the `outer` ring and its 5 hours as the `inner`, each
+/// filled to its share in its tone — none, an empty grey ring: not known —
+/// around `text`, one or two characters; `help` said on hover, the full name;
+/// `selected` outlined in blue and breathing softly — the chat's own — and
+/// its `note` after the rings, «71%» or «до 04:10».
+public struct BadgeRing: Codable, Equatable, Sendable {
+    public var text: String
+    public var help: String?
+    public var outer: Double?
+    public var outerTone: CardTone?
+    public var inner: Double?
+    public var innerTone: CardTone?
+    public var selected: Bool?
+    public var note: String?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case text, help, outer, outerTone, inner, innerTone, selected, note }
+
+    public init(text: String, help: String? = nil, outer: Double? = nil, outerTone: CardTone? = nil, inner: Double? = nil,
+                innerTone: CardTone? = nil, selected: Bool? = nil, note: String? = nil)
+    {
+        self.text = String(text.prefix(2))
+        self.help = help
+        self.outer = outer.map { min(max($0, 0), 1) }
+        self.outerTone = outerTone
+        self.inner = inner.map { min(max($0, 0), 1) }
+        self.innerTone = innerTone
+        self.selected = selected
+        self.note = note
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            text: try c.decode(String.self, forKey: .text),
+            help: try c.decodeIfPresent(String.self, forKey: .help),
+            outer: (try? c.decodeIfPresent(Double.self, forKey: .outer)) ?? nil,
+            // A tone this build does not know is no tone.
+            outerTone: (try? c.decodeIfPresent(CardTone.self, forKey: .outerTone)) ?? nil,
+            inner: (try? c.decodeIfPresent(Double.self, forKey: .inner)) ?? nil,
+            innerTone: (try? c.decodeIfPresent(CardTone.self, forKey: .innerTone)) ?? nil,
+            selected: try c.decodeIfPresent(Bool.self, forKey: .selected),
+            note: try c.decodeIfPresent(String.self, forKey: .note)
+        )
+    }
 }
 
 /// One part of a badge drawn as a capsule of parts: a number with its sign,

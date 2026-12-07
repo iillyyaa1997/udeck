@@ -44,6 +44,35 @@ struct ResidentPlacesTests {
         #expect(ResidentMessage(line: #"{"show":{}}"#) == .unknown(#"{"show":{}}"#))
     }
 
+    @Test("a plugin fills a setting itself: a line for each thing it found, kept as <key>.<id>; what does not read is left out")
+    func list() {
+        let line = #"{"list":{"key":"letters","label":"Буква","section":"Аккаунты","max":9,"items":[{"id":"main","text":"Основная","placeholder":"О"},{"id":"pers2","text":"pers2"},{"text":"no id"},{"id":"main","text":"twice"}]}}"#
+        guard case .list(let list) = ResidentMessage(line: line) else { Issue.record("not a list"); return }
+        #expect(list.items.map(\.id) == ["main", "pers2"], "no id, and a second main, left out")
+        #expect(list.items.first?.placeholder == "О" && list.section == "Аккаунты" && list.max == 9)
+        #expect(list.settingKey(list.items[1]) == "letters.pers2")
+        #expect(SettingList(key: "letters", label: "Буква", max: 2, items: []).fitted("Лич") == "Ли")
+        for bad in [#"{"list":{"key":"Bad Key","label":"x","items":[]}}"#, #"{"list":{"key":"k","label":" ","items":[]}}"#,
+                    #"{"list":{"label":"x","items":[]}}"#] {
+            #expect(ResidentMessage(line: bad) == .unknown(bad), "\(bad)")
+        }
+    }
+
+    @Test("a badge drawn as rings: each its two shares and letter; what does not read costs the rings, not the badge")
+    func rings() throws {
+        let row = #"{"bar":{"id":"s","items":[{"badge":{"text":"Лимит 71%","tone":"warn","rings":[{"text":"Лич","help":"Основная","outer":1.4,"outerTone":"warn","inner":0.12,"innerTone":"info","selected":true,"note":"71%"},{"text":"C","outerTone":"someday"}]}}]}}"#
+        let decoded = try JSONDecoder().decode(CardRow.self, from: Data(row.utf8))
+        guard case .bar(let bar) = decoded, case .badge(let badge) = bar.items.first else { Issue.record("not a badge"); return }
+        let rings = try #require(badge.rings)
+        #expect(rings[0].text == "Ли" && rings[0].outer == 1 && rings[0].inner == 0.12 && rings[0].selected == true && rings[0].note == "71%")
+        #expect(rings[1].outer == nil && rings[1].outerTone == nil, "not known: an empty grey ring; an unknown tone none")
+        let broken = #"{"bar":{"id":"s","items":[{"badge":{"text":"Лимит 71%","rings":[{"outer":0.5}]}}]}}"#
+        guard case .bar(let other) = try JSONDecoder().decode(CardRow.self, from: Data(broken.utf8)),
+              case .badge(let plain) = other.items.first else { Issue.record("the badge is lost"); return }
+        #expect(plain.text == "Лимит 71%" && plain.rings == nil)
+        #expect(ContractFeatures.fieldsSaidInHello.contains("bar.badge.rings"), "said in hello: sent only to a uDeck that draws them")
+    }
+
     @Test("events say which place they are about: hello and size where it is, hello and closed what it kept")
     func eventLines() {
         let about = ResidentEvent.About(view: "W", place: "window", keep: "k")
