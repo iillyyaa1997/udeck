@@ -35,6 +35,14 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
     case environment(String)
     case actionEnvironment(String)
 
+    // What a resident plugin says besides its card, and what it is told.
+    /// A line a resident plugin prints that is not a card: `open`.
+    case message(String)
+    /// A field of such a line: `open.set`.
+    case messageField(message: String, field: String)
+    /// A key of the `link` event's `keys`: `editor`.
+    case linkKey(String)
+
     public var description: String {
         switch self {
         case .manifestField(let name): "the manifest field \"\(name)\""
@@ -61,6 +69,9 @@ public enum ContractFeature: Hashable, Sendable, CustomStringConvertible {
         case .menuColor(let color): "the menu colour \"\(color)\""
         case .environment(let name): "the environment variable \(name)"
         case .actionEnvironment(let name): "the environment variable \(name) in a card's action"
+        case .message(let name): "the line \"\(name)\" of a resident plugin"
+        case .messageField(let message, let field): "the field \"\(field)\" of a resident plugin's \"\(message)\""
+        case .linkKey(let key): "the key \"\(key)\" of a link event"
         }
     }
 }
@@ -348,8 +359,27 @@ public enum ContractFeatures {
         let fillRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 19))
         add(fillRelease, [.rowField(row: "input", field: "fill")])
         add(fillRelease, ["id", "text"].map { .rowField(row: "input.fill", field: $0) })
+
+        // A link, a picture or a file a resident plugin asks uDeck to show in
+        // a window of its own beside the panel, the panel staying (12-06,
+        // Q306): the chat's other pictures to go through with ‹ ›, the line
+        // to show, and the editor «В редакторе» sends back to the plugin.
+        add(.next, [.message("open")])
+        add(.next, ["url", "set", "line", "editor"].map { .messageField(message: "open", field: $0) })
+        add(.next, [.linkKey("editor")])
         return registry
     }()
+
+    /// The lines a resident plugin may print besides its card that came after
+    /// 0.9.54 — `open`: what `hello`'s `messages` says this uDeck reads, so
+    /// that a plugin prints a newer one only to a uDeck that reads it.
+    public static var messagesSaidInHello: [String] {
+        let said = ContractRelease.released(SemanticVersion(major: 0, minor: 9, patch: 54))
+        return registry.compactMap { feature, release -> String? in
+            guard case .message(let name) = feature, release > said else { return nil }
+            return name
+        }.sorted()
+    }
 
     /// The fields of rows that came after 0.9.52, as `row.field` — `menu.section`:
     /// what `hello` says this uDeck draws besides its row types, so that a

@@ -74,8 +74,14 @@ struct ContractFeaturesTests {
         features += SideSection.CodingKeys.allCases.map { .rowField(row: "side.sections", field: $0.stringValue) }
         features += SideItem.CodingKeys.allCases.map { .rowField(row: "side.items", field: $0.stringValue) }
         features += SideButton.CodingKeys.allCases.map { .rowField(row: "side.buttons", field: $0.stringValue) }
+        // What a resident plugin prints besides its card, and a key of what it is told (12-06, Q306).
+        features += Self.opening
         return features
     }
+
+    /// After 0.9.54: a site, a picture or a file in a window of uDeck's own (Q306).
+    static let opening: [ContractFeature] = [.message("open"), .linkKey("editor")]
+        + ["url", "set", "line", "editor"].map { .messageField(message: "open", field: $0) }
 
     @Test("every part of the contract the code reads has the release it came in")
     func everythingIsRegistered() {
@@ -250,6 +256,8 @@ struct ContractFeaturesTests {
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 4)), "\(feature)")
             case .row(let row) where interactive.contains(row), .rowField(let row, _) where interactive.contains(row):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 1)), "\(feature)")
+            case _ where Self.opening.contains(feature):
+                #expect(release == .next, "\(feature)")
             default:
                 #expect(release == first, "\(feature)")
             }
@@ -257,7 +265,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == Set(Self.opening), "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

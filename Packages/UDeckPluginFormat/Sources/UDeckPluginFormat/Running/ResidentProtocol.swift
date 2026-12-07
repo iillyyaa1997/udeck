@@ -27,6 +27,10 @@ public enum ResidentMessage: Equatable, Sendable {
     /// The card that shows what the settings of `group` do, for Settings to
     /// draw beside them — the answer to a `preview` event (0.9.32).
     case preview(group: String, card: Card)
+    /// Show a site, a picture or a file in a window of uDeck's own beside the
+    /// panel, the panel staying (the release after 0.9.54, `messages` in
+    /// `hello` names it).
+    case open(OpenRequest)
     /// Something uDeck does not know: kept out of the way, never fatal.
     case unknown(String)
 
@@ -66,6 +70,12 @@ public enum ResidentMessage: Equatable, Sendable {
         struct Pick: Decodable { var id: String; var prompt: String? }
         struct Show: Decodable { var view: String }
         struct Preview: Decodable { var group: String; var card: Card }
+        struct Open: Decodable {
+            var url: String
+            var set: [String]?
+            var line: Int?
+            var editor: String?
+        }
         var card: Card?
         var preview: Preview?
         var view: String?
@@ -75,6 +85,7 @@ public enum ResidentMessage: Equatable, Sendable {
         var unnotify: Unnotify?
         var pick: Pick?
         var show: Show?
+        var open: Open?
     }
 
     /// One line of the plugin's stdout.
@@ -99,8 +110,44 @@ public enum ResidentMessage: Equatable, Sendable {
             self = .show(view: show.view)
         } else if let preview = envelope.preview {
             self = .preview(group: preview.group, card: preview.card)
+        } else if let open = envelope.open, let request = OpenRequest(url: open.url, set: open.set ?? [], line: open.line,
+                                                                      editor: open.editor) {
+            self = .open(request)
         } else {
             self = .unknown(String(line.prefix(200)))
+        }
+    }
+}
+
+/// What a resident plugin asks uDeck to show in a window of its own: `url`, a
+/// site (`http`, `https`) or a file (`file:`); `set`, the others it goes
+/// through with ‹ › — a chat's other pictures — `url` among them or not;
+/// `line`, a text file's line to show; `editor`, the name of the editor the
+/// window's «В редакторе» stands for, which sends the plugin a `link` event
+/// with the key `editor`. Lenient: what is not a site or a file is no request,
+/// and `set` keeps only those of the same kind as `url`.
+public struct OpenRequest: Equatable, Sendable {
+    public static let setLimit = 200
+
+    public let url: URL
+    public let set: [URL]
+    public let line: Int?
+    public let editor: String?
+
+    public init?(url: String, set: [String] = [], line: Int? = nil, editor: String? = nil) {
+        guard let url = Self.readable(url) else { return nil }
+        self.url = url
+        self.set = Array(set.lazy.compactMap(Self.readable).filter { $0.isFileURL == url.isFileURL }.prefix(Self.setLimit))
+        self.line = line.flatMap { $0 > 0 ? $0 : nil }
+        self.editor = editor.flatMap { $0.isEmpty ? nil : String($0.prefix(40)) }
+    }
+
+    private static func readable(_ text: String) -> URL? {
+        guard let url = URL(string: text), let scheme = url.scheme?.lowercased() else { return nil }
+        switch scheme {
+        case "file": return url.path.hasPrefix("/") ? url : nil
+        case "http", "https": return url.host() == nil ? nil : url
+        default: return nil
         }
     }
 }
@@ -310,6 +357,9 @@ public enum ResidentEvent: Equatable, Sendable {
         /// In `hello`: the fields of rows this uDeck draws that came after
         /// 0.9.52, as `row.field` (`ContractFeatures.fieldsSaidInHello`).
         var fields: [String]?
+        /// In `hello`: the lines besides a card this uDeck reads that came
+        /// after 0.9.54 — `open` (`ContractFeatures.messagesSaidInHello`).
+        var messages: [String]?
     }
 
     /// The event as one line for the plugin's stdin.
@@ -324,6 +374,8 @@ public enum ResidentEvent: Equatable, Sendable {
             wire.rows = CardRow.Kind.allCases.map(\.rawValue)
             let fields = ContractFeatures.fieldsSaidInHello
             if !fields.isEmpty { wire.fields = fields }
+            let messages = ContractFeatures.messagesSaidInHello
+            if !messages.isEmpty { wire.messages = messages }
         case .size(let columns, let rows): wire = Wire(event: "size", size: .init(columns: columns, rows: rows))
         case .select(let id): wire = Wire(event: "select", id: id)
         case .press(let id): wire = Wire(event: "press", id: id)
