@@ -1,5 +1,9 @@
 # uDeck
 
+> **uDeck is frozen at version 0.9.56** and no longer changes here. The code is open under the [Apache License 2.0](LICENSE): you may read it, take it and change it, naming the author. New versions of uDeck are developed separately.
+>
+> **uDeck заморожен на версии 0.9.56** и здесь больше не меняется. Код открыт по [лицензии Apache 2.0](LICENSE): его можно смотреть, брать себе и менять, указав автора. Новые версии uDeck развиваются отдельно.
+
 A panel that lives at the top edge of your Mac's screen. Push the cursor up to
 the middle of whichever screen you are on and it drops down; on a MacBook's
 built-in display it grows out of the notch, on an external display it drops from
