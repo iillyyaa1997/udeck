@@ -149,7 +149,9 @@ struct AreaSpark: View {
                     }
                     if let last = values.last {
                         let from = point(values.count - 1, last)
-                        Circle().fill(Color.white).frame(width: 5, height: 5).position(from)
+                        // White, ringed in the line's colour: seen on a light panel as on a dark one.
+                        Circle().fill(Color.white).overlay(Circle().strokeBorder(theme.accent, lineWidth: 1.2))
+                            .frame(width: 6, height: 6).position(from)
                         if let forecast = spark.forecast {
                             let to = CGPoint(x: size.width - 3, y: size.height * (1 - CGFloat(forecast.value / top)))
                             Path { $0.move(to: from); $0.addLine(to: to) }
