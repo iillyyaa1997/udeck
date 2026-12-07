@@ -295,7 +295,8 @@ def test_a_guest_that_reaches_github_says_where_it_went():
 
 def test_a_guest_without_the_network_is_the_labs_and_never_a_verdict():
     machine = guest_curl(feed=Failed(6, ""))
-    with pytest.raises(LabError, match="the guest could not reach github.com for .*curl exited 6"):
+    # The latest feed is the shelf from 0.9.56; the published release's archive stays on GitHub.
+    with pytest.raises(LabError, match="the guest could not reach udeck.unicorns.place for .*curl exited 6"):
         updates.github_answers(machine, a_published_release(), LATEST, "asking GitHub")
     machine = guest_curl(archive=Failed(28, ""))
     with pytest.raises(LabError, match="the guest could not reach github.com for .*uDeck-0.6.1.zip"):

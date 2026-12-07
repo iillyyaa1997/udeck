@@ -1636,7 +1636,7 @@ def _the_feed_from_asks(pair, feed):
         return feed.url, from_a_release
     if pair.to_by_the_latest_feed:
         if from_a_release:
-            if pair.from_.shipped_feed != config.LATEST_FEED:
+            if pair.from_.shipped_feed not in config.LATEST_FEEDS:
                 # `pairs.resolve` refuses this pair; reaching here is the lab's mistake.
                 raise LabError(
                     "choosing the feed uDeck asks",

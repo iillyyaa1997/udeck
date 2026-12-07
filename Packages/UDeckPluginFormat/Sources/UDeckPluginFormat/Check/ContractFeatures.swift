@@ -164,8 +164,8 @@ public enum ContractFeatures {
     /// note on a bar, and says in `hello` which rows it draws; 0.9.53 heads
     /// the parts of a picker's panel and says in `hello` the newer fields it draws;
     /// 0.9.54 pins a side's sections and items, draws a section as a part of
-    /// another and gives a heading a right-click menu; 0.9.55 changes nothing in it.
-    static let reviewedAt = "0.9.55"
+    /// another and gives a heading a right-click menu; 0.9.55 and 0.9.56 change nothing in it.
+    static let reviewedAt = "0.9.56"
 
     static let firstRelease = ContractRelease.released(SemanticVersion(major: 0, minor: 1, patch: 0))
 

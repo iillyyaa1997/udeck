@@ -8,6 +8,11 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [0.9.56] — 2026-12-07
+
+- **Updates come from udeck.unicorns.place now** — uDeck's new home: this release
+  only moves where uDeck looks for its updates, from GitHub to https://udeck.unicorns.place/appcast.xml.
+
 ## [0.9.55] — 2026-12-07
 
 - **The board's right-click menu holds still** — **Add plugin ›** on the free

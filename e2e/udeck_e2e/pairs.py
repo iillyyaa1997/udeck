@@ -607,11 +607,11 @@ def _not_newer(to_build: str | None, from_build: str | None) -> bool:
 
 def _proves_no_latest_redirect(from_release: Release) -> str | None:
     """Why a release offered latest would not prove the latest redirect — or None when it ships the latest feed."""
-    if from_release.shipped_feed == config.LATEST_FEED:
+    if from_release.shipped_feed in config.LATEST_FEEDS:
         return None
     return (
         f"{from_release.version} ships with {from_release.shipped_feed or 'no SUFeedURL'} as its feed, not "
-        f"the latest feed ({config.LATEST_FEED}); a release offered latest is asked through the feed it "
+        f"the latest feed ({' or '.join(config.LATEST_FEEDS)}); a release offered latest is asked through the feed it "
         "ships with, untouched, and this one's would not prove the latest redirect"
     )
 

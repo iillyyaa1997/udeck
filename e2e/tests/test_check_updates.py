@@ -1686,7 +1686,9 @@ import plistlib  # noqa: E402
 def test_the_feed_and_the_repository_are_the_ones_udeck_ships_with():
     plist = plistlib.loads((Path(__file__).resolve().parents[2] / "Sources" / "uDeck" / "Support" / "Info.plist").read_bytes())
     assert plist["SUFeedURL"] == config.LATEST_FEED
-    assert f"github.com/{config.RELEASES_REPOSITORY}/" in plist["SUFeedURL"]
+    # From 0.9.56 the shelf on uDeck's own home; the releases on GitHub follow latest through GitHub's.
+    assert plist["SUFeedURL"].startswith("https://udeck.unicorns.place/")
+    assert config.GITHUB_LATEST_FEED.startswith(f"https://github.com/{config.RELEASES_REPOSITORY}/") and config.GITHUB_LATEST_FEED in config.LATEST_FEEDS
 
 
 def test_the_hour_is_the_lab_s_and_the_one_uDeck_ships():

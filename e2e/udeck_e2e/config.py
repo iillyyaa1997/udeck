@@ -833,9 +833,19 @@ RELEASES_REPOSITORY = "iillyyaa1997/udeck"
 # from the guest, through Tart's NAT — how many is not measured.
 GITHUB_API = "https://api.github.com"
 
-# The feed every release ships with, which GitHub redirects to the latest
-# release's own appcast. A pair whose "to" is `latest` asks it untouched.
-LATEST_FEED = f"https://github.com/{RELEASES_REPOSITORY}/releases/latest/download/appcast.xml"
+# The feed uDeck ships with from 0.9.56 (12-07, its new home): the shelf on the
+# operator's server, whose appcast is the latest release's. A pair whose "to" is
+# `latest` and that starts from a checkout asks it.
+LATEST_FEED = "https://udeck.unicorns.place/appcast.xml"
+
+# The feed the releases on GitHub — up to 0.9.55 — ship with, which GitHub
+# redirects to the latest release's own appcast there: they still follow latest
+# through it (0.9.56, published there too, moves them to the shelf), and stay
+# readable there as they are.
+GITHUB_LATEST_FEED = f"https://github.com/{RELEASES_REPOSITORY}/releases/latest/download/appcast.xml"
+
+# Every feed a release may ship that follows the latest release.
+LATEST_FEEDS = (LATEST_FEED, GITHUB_LATEST_FEED)
 
 # The two assets an update is made of, in every release since the first.
 RELEASE_APPCAST = "appcast.xml"

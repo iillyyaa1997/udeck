@@ -234,7 +234,7 @@ account, identifier, cookie or list of what you have installed; a source sends
 only the token you gave for it, to its own host.
 
 **Its own updates**, through [Sparkle](https://sparkle-project.org). uDeck asks
-`https://github.com/iillyyaa1997/udeck/releases/latest/download/appcast.xml`
+`https://udeck.unicorns.place/appcast.xml`
 whether there is a newer version: straight after launch when it has not asked
 in the last hour — so on the very first launch too — and then about once an hour
 while it runs, except while an update it downloaded waits for Update or for its

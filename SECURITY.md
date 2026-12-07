@@ -114,7 +114,7 @@ uDeck makes network requests of its own for two things, both on from the first
 launch and both with a switch to turn them off:
 
 - **its own updates** — Sparkle asks
-  `https://github.com/iillyyaa1997/udeck/releases/latest/download/appcast.xml`
+  `https://udeck.unicorns.place/appcast.xml`
   after launch when it has not asked in the last hour, then about once an hour
   while no update it downloaded is waiting, and what that finds is, as Settings
   → General → *When a new version is out* says, downloaded, its EdDSA signature

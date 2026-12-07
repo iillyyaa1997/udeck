@@ -17,15 +17,15 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.9.55</string>
+    <string>0.9.56</string>
     <key>CFBundleVersion</key>
-    <string>81</string>
+    <string>82</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>SUFeedURL</key>
-    <string>https://github.com/iillyyaa1997/udeck/releases/latest/download/appcast.xml</string>
+    <string>https://udeck.unicorns.place/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>pxUvxCxwUBF6ftsanVsAhrjGKlvWP5Qfdzf+c1BpMCw=</string>
     <key>SUEnableAutomaticChecks</key>
