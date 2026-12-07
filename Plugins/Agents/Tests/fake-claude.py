@@ -14,7 +14,8 @@ the next turn once this one has its result.
 
 Its account is the folder `CLAUDE_CONFIG_DIR` names (`~/.claude` without it). `get_usage`
 answers what `fake-usage.json` there says — `{"five_hour": {"utilization": 40, "resets_at": …},
-"seven_day": …}` — or a little of both. A `fake-limited` file there makes every turn hit the
+"seven_day": …}` — or a little of both. A `fake-context` file there, a number, is the prompt's tokens before the first
+call (20000 without it). A `fake-limited` file there makes every turn hit the
 limit, as the real one reports it: a `rate_limit_event` rejected, then an error result. A
 `fake-limited-wait` file there makes it meet a week's limit as claude 2.1.332 does in a program's
 session (measured 11-26): the limit said at once, then «retry in 6 h» again and again, and no result
@@ -213,7 +214,17 @@ def think(seconds):
          "session_id": SESSION})
 
 
-PROMPT = 20000
+def first_prompt():
+    """The prompt's tokens before the first call: what `fake-context` in the account's folder says, or 20000 — a chat
+    near its line, for the context's window as it is when something is best now."""
+    try:
+        with open(os.path.join(CONFIG, "fake-context"), encoding="utf-8") as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 20000
+
+
+PROMPT = first_prompt()
 
 
 def call_usage(output):
@@ -316,7 +327,9 @@ def control_answer(message):
             {"value": "quick", "displayName": "Quick 1.0", "resolvedModel": "claude-quick-1-0",
              "supportedEffortLevels": ["low", "medium", "high"]}]}
     elif subtype == "get_context_usage":
-        full = int(os.environ.get("FAKE_CLAUDE_CONTEXT", "28000"))
+        # With `fake-context`, what the calls said last, as the real one's agrees with them.
+        near = os.path.exists(os.path.join(CONFIG, "fake-context"))
+        full = int(os.environ.get("FAKE_CLAUDE_CONTEXT", str(PROMPT if near else 28000)))
         used = 4000 if COMPACTED else full
         body = {"totalTokens": used, "maxTokens": 200000, "percentage": used * 100 // 200000, "model": "claude-fake-1-0",
                 "autoCompactThreshold": 193000, "isAutoCompactEnabled": True,

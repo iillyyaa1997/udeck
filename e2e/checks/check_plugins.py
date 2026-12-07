@@ -9359,8 +9359,20 @@ def check_agents_context_window_light(machine, check_dir, lab):
     _context_window(machine, check_dir, lab, False)
 
 
-def _context_window(machine, check_dir, lab, dark):
-    theme = "dark" if dark else "light"
+def check_agents_context_window_now(machine, check_dir, lab):
+    """The window of a chat near its line (12-07): «Сжать» in blue with «Сейчас», why in a line under the three —
+    «Сжать: ≈ N хода до сжатия» — and no «Места хватает». The stand-in's prompt starts at 128k of 200k (`fake-context`),
+    two answers take it to ~67%, under the pause's 70%."""
+    machine.ssh.run("mkdir -p ~/.claude && printf 128000 > ~/.claude/fake-context", "a chat near its line")
+    try:
+        _context_window(machine, check_dir, lab, True, now=True)
+    finally:
+        # Not lent to a check after it on the same machine.
+        machine.ssh.run("rm -f ~/.claude/fake-context", "the chat's size as it was", check=False)
+
+
+def _context_window(machine, check_dir, lab, dark, now=False):
+    theme = ("dark" if dark else "light") + (" now" if now else "")
     _look(machine, check_dir, lab, f"context 0 open {theme}", dark, {})
     _say(machine, "[rich] and again", 6)
     badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
@@ -9378,8 +9390,13 @@ def _context_window(machine, check_dir, lab, dark):
     expect("row.figure" in ids, f"no big figure at the window's top ({theme}): {words[:300]}")
     actions = [i for i in ids if i.startswith("row.action.ctx:")]
     expect(len(actions) == 3, f"not the three slim actions ({theme}): {actions}")
-    expect("Места хватает — ничего делать не нужно" in words,
-           f"at a few per cent the window does not say there is room ({theme}): {words[:300]}")
+    if now:
+        expect("Сейчас" in words and "Сжать: ≈" in words and "до сжатия" in words,
+               f"near its line the window does not say «Сжать» is best now, and why ({theme}): {words[:400]}")
+        expect("Места хватает" not in words, f"near its line the window says there is room ({theme}): {words[:300]}")
+    else:
+        expect("Места хватает — ничего делать не нужно" in words,
+               f"at a few per cent the window does not say there is room ({theme}): {words[:300]}")
     expect("row.spark.area" in ids, f"how it grew is not drawn as an area ({theme}): {words[:300]}")
     expect(ids.count("row.fact") >= 3,
            f"not the tiles of the cache, the week, the session and the model ({theme}): {ids.count('row.fact')}")
