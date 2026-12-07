@@ -105,7 +105,7 @@ struct DeckGridView: View {
                 // windows made the lab's accessibility walk of the panel end in
                 // an exception (run 44263870523; without it, 44263874858, none).
                 //
-                // The menu is AppKit's, made at the right-click (`FreeSpaceMenu`):
+                // The menu is AppKit's, made at the right-click (`HoverMenus`):
                 // a SwiftUI context menu is made again whenever the grid is
                 // drawn again — and the panel is drawn again all the time while
                 // chats work — so the open **Add plugin ›** list closed and
@@ -116,9 +116,9 @@ struct DeckGridView: View {
                     switch phase {
                     case .active(let point):
                         pointer = point
-                        FreeSpaceMenu.offer(tab.id, menu(at: point, metrics, over: cards(metrics)))
+                        HoverMenus.offer("grid.\(tab.id)", menu(at: point, metrics, over: cards(metrics)))
                     case .ended:
-                        FreeSpaceMenu.withdraw(tab.id)
+                        HoverMenus.withdraw("grid.\(tab.id)")
                     }
                 }
                 .onTapGesture(coordinateSpace: .named(DeckGridView.dragSpace)) { point in

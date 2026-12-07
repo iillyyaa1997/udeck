@@ -307,10 +307,8 @@ private struct SidePeekSquare: View {
             SideSquare(item: item, theme: theme)
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            if let actions = item.actions, !actions.isEmpty {
-                ActionsMenu(actions: actions) { send(.press(id: $0)) }
-            }
+        .appKitMenu("side.square.\(item.id)") { [item, send, dark = theme.colorScheme == .dark] in
+            ActionsMenu.menu(item.actions, dark: dark) { send(.press(id: $0)) }
         }
         .onHover { inside in
             over.square = inside
@@ -511,10 +509,8 @@ private struct SideListSection: View {
         VStack(alignment: .leading, spacing: 2) {
             heading
                 .contentShape(Rectangle())
-                .contextMenu {
-                    if let actions = section.actions, !actions.isEmpty {
-                        ActionsMenu(actions: actions) { send(.press(id: $0)) }
-                    }
+                .appKitMenu("side.section.\(key)") { [section, send, dark = theme.colorScheme == .dark] in
+                    ActionsMenu.menu(section.actions, dark: dark) { send(.press(id: $0)) }
                 }
             if !folded {
                 ForEach(section.items, id: \.id) { item in
@@ -639,10 +635,8 @@ private struct SideListRow: View {
         .background(RoundedRectangle(cornerRadius: 7).fill(background))
         .contentShape(Rectangle())
         .onTapGesture { send(.press(id: item.id)) }
-        .contextMenu {
-            if let actions = item.actions, !actions.isEmpty {
-                ActionsMenu(actions: actions) { send(.press(id: $0)) }
-            }
+        .appKitMenu("side.item.\(item.id)") { [item, send, dark = theme.colorScheme == .dark] in
+            ActionsMenu.menu(item.actions, dark: dark) { send(.press(id: $0)) }
         }
         .onHover { hovering = $0 }
         .help(full ? "" : item.text + (item.note.map { " · " + $0 } ?? ""))
@@ -923,10 +917,8 @@ private struct SideBoardCard: View {
         .contentShape(Rectangle())
         .onTapGesture { send(.press(id: item.id), true) }
         .onHover { hovering = $0 }
-        .contextMenu {
-            if let actions = item.actions, !actions.isEmpty {
-                ActionsMenu(actions: actions) { send(.press(id: $0), false) }
-            }
+        .appKitMenu("side.card.\(item.id)") { [item, send, dark = theme.colorScheme == .dark] in
+            ActionsMenu.menu(item.actions, dark: dark) { send(.press(id: $0), false) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(item.text)

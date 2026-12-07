@@ -27,6 +27,10 @@ for what that promises.
 - On a light panel the tiles' green, yellow and red words — the limits'
   list, the context's window — are the deeper ones: the soft ones were pale
   on white.
+- **Right-click menus hold still** — a plugin's menus on the side (a chat, a
+  group: «Вложить в… ›», «Цвет ›») and in a picker's panel are AppKit's,
+  made once at the right-click, as the board's «Add plugin ›» in 0.9.55:
+  SwiftUI's were made again at every redraw, and their open submenus blinked.
 - Agents: a chat's uDeck tools — the call, «here», «chats», its status line —
   no longer stop for good when another Agents process takes their socket
   and ends: a live Agents's socket is not taken, and Agents takes its own

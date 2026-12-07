@@ -2212,10 +2212,8 @@ struct OptionList: View {
                         HStack(spacing: 2) {
                             OptionRow(option: option, chosen: option.id == selected, theme: theme) { choose(option.id) }
                                 .accessibilityIdentifier("\(prefix).\(option.id)")
-                                .contextMenu {
-                                    if let actions = option.actions, !actions.isEmpty, let act {
-                                        ActionsMenu(actions: actions, act: act)
-                                    }
+                                .appKitMenu("\(prefix).\(option.id)") { [option, act, dark = theme.colorScheme == .dark] in
+                                    act.flatMap { act in ActionsMenu.menu(option.actions, dark: dark, act: act) }
                                 }
                                 .modifier(DragOption(id: option.id, text: option.text, on: dragging))
                             if let button = option.button, let press {
@@ -2286,8 +2284,8 @@ private struct GroupHeading: View {
         }
         .padding(.leading, 8).padding(.trailing, 4)
         .contentShape(Rectangle())
-        .contextMenu {
-            if let actions = heading?.actions, !actions.isEmpty, let act { ActionsMenu(actions: actions, act: act) }
+        .appKitMenu("\(prefix).group.\(title)") { [heading, act, dark = theme.colorScheme == .dark] in
+            act.flatMap { act in ActionsMenu.menu(heading?.actions, dark: dark, act: act) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("\(prefix).group.\(title)")
