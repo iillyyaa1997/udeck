@@ -32,8 +32,9 @@ struct BadgeRings: View {
         .accessibilityLabel(badge.text)
     }
 
-    /// As tall as the badge's words, a little more.
-    private var size: CGFloat { max(18, theme.textSize + 8) }
+    /// About 24 points, the letter at about 9 in it (12-07: at 18 and 6.5 the
+    /// letter could not be read, and it is what tells the accounts apart).
+    private var size: CGFloat { max(24, theme.textSize + 10) }
 }
 
 /// One account's rings.
@@ -45,7 +46,7 @@ struct RingMark: View {
     @State private var breathing = false
 
     var body: some View {
-        let width = size * 0.1
+        let width = size * 0.075
         ZStack {
             if ring.selected == true {
                 Circle()
@@ -53,10 +54,10 @@ struct RingMark: View {
                     .opacity(still ? 1 : (breathing ? 1 : 0.5))
                     .animation(still ? nil : .easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: breathing)
             }
-            arc(ring.outer, ring.outerTone, diameter: size * 0.76, width: width)
-            arc(ring.inner, ring.innerTone, diameter: size * 0.46, width: width)
+            arc(ring.outer, ring.outerTone, diameter: size * 0.8, width: width)
+            arc(ring.inner, ring.innerTone, diameter: size * 0.56, width: width)
             Text(ring.text)
-                .font(.system(size: size * (ring.text.count > 1 ? 0.24 : 0.3), weight: .bold))
+                .font(.system(size: size * (ring.text.count > 1 ? 0.3 : 0.375), weight: .semibold))
                 .foregroundStyle(theme.text.opacity(0.85))
                 .lineLimit(1).fixedSize()
         }
