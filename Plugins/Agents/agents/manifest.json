@@ -136,7 +136,7 @@
       "type": "bool",
       "label": "Show how much of the limits is used",
       "default": true,
-      "help": "«Limit 17%» beside the context in each chat: how much of its account is used, the fuller of the 5 hours and the week. A click shows every account, when its week resets and how long it lasts at the pace of the last hour"
+      "help": "Rings beside the context in each chat, one for each account: the week outside, the 5 hours inside, the account's letter in them; the chat's own outlined, how much of it is used after them. A click shows every account, when its week resets and how long it lasts at the pace of the last hour. On an older uDeck: «Limit 17%»"
     },
     {
       "key": "editor",
