@@ -9376,12 +9376,15 @@ def check_agents_context_window(machine, check_dir, lab):
                f"not the tiles of the cache, the week, the session and the model ({theme}): {ids.count('row.fact')}")
         expect("Больше всего заняли" in words.replace("БОЛЬШЕ ВСЕГО ЗАНЯЛИ", "Больше всего заняли") or "row.heading" in ids,
                f"no heading of what took the most ({theme}): {words[:300]}")
-        # The whole window is seen at once: its last line, when it is compacted, is not under a scroll (12-07: at 520
-        # high it was, and nobody scrolls a popover to find it).
+        # The whole window is seen at once: no scroll bar in its column, its last line, when it is compacted, not under
+        # one (12-07: at 520 high it was, and nobody scrolls a popover to find it). Not `shown`: that is said against
+        # the panel's window, and the popover reaches below it.
+        figure = next(w for w in inside if w.identifier == "row.figure")
+        scrollers = [w for w in inside if w.role == "AXScrollBar" and figure.frame[0] - 12 <= w.frame[0] <= figure.frame[0] + 330]
         last = [w for w in inside if "Сожму в паузе" in (w.title or w.description or w.value or "")]
-        print(f"context window last line ({theme}):", [(w.frame, w.shown) for w in last])
-        expect(last and all(w.shown for w in last),
-               f"the window's last line is under a scroll ({theme}): {[(w.frame, w.shown) for w in last]}")
+        print(f"context window scroll bars, last line ({theme}):", [(w.frame, w.value) for w in scrollers], [w.frame for w in last])
+        expect(last, f"the window does not say when it is compacted ({theme}): {words[:300]}")
+        expect(not scrollers, f"the window scrolls, its last line under a scroll ({theme}): {[(w.frame, w.value) for w in scrollers]}")
 
 def check_limits_list(machine, check_dir, lab):
     """«Лимит N%» beside the context, and its list on a click, as tiles (12-05, the operator's «1» of the page of tiles:
