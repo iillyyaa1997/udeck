@@ -24,6 +24,9 @@ for what that promises.
   screen leaves under the panel (they were cut at 520 points); `figure`,
   `heading`, `actions` and `facts` rows, and a `spark` as an area with a
   `limit` and a `forecast`.
+- On a light panel the tiles' green, yellow and red words — the limits'
+  list, the context's window — are the deeper ones: the soft ones were pale
+  on white.
 
 ## [0.9.54] — 2026-12-06
 
