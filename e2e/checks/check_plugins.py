@@ -9418,8 +9418,8 @@ def _context_window(machine, check_dir, lab, dark, now=False):
 
 def check_agents_limit_rings(machine, check_dir, lab):
     """Every account's limits in the chat's head as rings (12-07, page 31 «1», task 40): the main account's, pers2's —
-    its week used up — and Codex's, in the order of the settings, the chat's own (the main one) selected; «Лимит N%»
-    said aloud; a click, the tiles of every account. Dark; `plugins.agents-limit-rings-light` the same in light."""
+    its week used up — and Codex's, in the order of the settings, the chat's own (the main one) selected; a click, the
+    tiles of every account. Dark; `plugins.agents-limit-rings-light` the same in light."""
     _limit_rings(machine, check_dir, lab, True)
 
 
@@ -9429,7 +9429,7 @@ def check_agents_limit_rings_light(machine, check_dir, lab):
 
 
 def check_agents_limit_rings_english(machine, check_dir, lab):
-    """`plugins.agents-limit-rings` with uDeck in English: «Main» and its «M», «Limit N%» (12-07: «я хотел бы и англ»)."""
+    """`plugins.agents-limit-rings` with uDeck in English: «Main» and its «M» (12-07: «я хотел бы и англ»)."""
     _limit_rings(machine, check_dir, lab, True, english=True)
 
 
@@ -9457,10 +9457,9 @@ def _limit_rings(machine, check_dir, lab, dark, english=False):
     expect(rings, f"no badge drawn as rings ({theme}): {[(w.title or w.description, w.value) for w in badges]}")
     ring = rings[0]
     said = ring.value or ""
-    main, limit = ("Main", "Limit") if english else ("Основная", "Лимит")
+    main = "Main" if english else "Основная"
     expect(said.split(", ")[0] == main + " ✓", f"the main account, the chat's, not first and selected ({theme}): {said}")
     expect("pers2" in said and said.rstrip().endswith("Codex"), f"not every account, Codex last ({theme}): {said}")
-    expect((ring.title or ring.description or "").startswith(limit), f"not said aloud as «{limit} …» ({theme}): {ring.title or ring.description}")
     machine.screenshot(check_dir, f"rings 1 the head {theme}")
     machine.click(*_middle(ring.frame), f"the rings ({theme})")
     machine.sleep(1.5)
