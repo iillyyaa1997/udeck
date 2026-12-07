@@ -9492,14 +9492,17 @@ def _letters(machine, check_dir, lab, dark, english=False):
     values = _two_more_accounts(machine)
     _look(machine, check_dir, lab, f"letters 0 open {theme}", dark, values, extra={"language": "en"} if english else None)
     machine.sleep(3)
-    ui.open_settings_and_wait(machine, f"opening uDeck's settings ({theme})", item="Settings…" if english else "Настройки…")
-    ui.click(machine, "section.plugins", f"choosing Plugins ({theme})", ui.SETTINGS_WINDOW)
-    ui.click(machine, "plugins.row.agents", f"choosing Agents ({theme})", ui.SETTINGS_WINDOW)
-    ui.wait_for(machine, "plugin.agents.list.letters.main", f"waiting for «Аккаунты» ({theme})", ui.SETTINGS_WINDOW, seconds=20)
-    ui.in_view(machine, "plugin.agents.list.letters.codex", f"the accounts in sight ({theme})", ui.SETTINGS_WINDOW)
+    # The window by its title, which is the language's own.
+    window = ui.SETTINGS_WINDOW if english else "Настройки uDeck"
+    ui.open_settings_and_wait(machine, f"opening uDeck's settings ({theme})", item="Settings…" if english else "Настройки…",
+                              window=window)
+    ui.click(machine, "section.plugins", f"choosing Plugins ({theme})", window)
+    ui.click(machine, "plugins.row.agents", f"choosing Agents ({theme})", window)
+    ui.wait_for(machine, "plugin.agents.list.letters.main", f"waiting for «Аккаунты» ({theme})", window, seconds=20)
+    ui.in_view(machine, "plugin.agents.list.letters.codex", f"the accounts in sight ({theme})", window)
     machine.sleep(1)
     machine.screenshot(check_dir, f"letters 1 the settings {theme}")
-    inside = [w for w in ui.walk(machine, f"Agents' settings ({theme})", ui.SETTINGS_WINDOW) if w.frame]
+    inside = [w for w in ui.walk(machine, f"Agents' settings ({theme})", window) if w.frame]
     ids = [w.identifier for w in inside]
     words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
     print(f"letters ({theme}):", [i for i in ids if ".list." in i], words[-600:])
@@ -9507,7 +9510,7 @@ def _letters(machine, check_dir, lab, dark, english=False):
            f"not a line for each account ({theme}): {[i for i in ids if '.list.' in i]}")
     section, label, main = ("ACCOUNTS", "Letter", "Main") if english else ("АККАУНТЫ", "Буква", "Основная")
     expect(section in words and label in words and main in words, f"not «{section}», «{label}», «{main}» ({theme}): {words[-400:]}")
-    ui.click(machine, "plugin.agents.list.letters.pers2", f"pers2's letter ({theme})", ui.SETTINGS_WINDOW)
+    ui.click(machine, "plugin.agents.list.letters.pers2", f"pers2's letter ({theme})", window)
     ui.type_text(machine, "Q", f"writing pers2's letter ({theme})")
     machine.sleep(1.5)
     kept = machine.ssh.ask(f"cat {PLUGIN_SETTINGS} 2>/dev/null || true", "reading the plugins' settings").stdout
