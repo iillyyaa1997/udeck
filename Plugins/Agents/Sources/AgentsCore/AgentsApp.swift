@@ -40,6 +40,9 @@ public final class AgentsApp {
         /// another on the side — `side.sections.parent` in its `fields`
         /// (0.9.54).
         public var drawsSideParts = false
+        /// Its uDeck draws a badge as rings — every account's limits —
+        /// `bar.badge.rings` in its `fields` (task 40).
+        public var drawsRings = false
     }
     /// Every place, by uDeck's name for it (`view`): "" until uDeck names
     /// one, and for good on a uDeck older than places.
@@ -143,6 +146,8 @@ public final class AgentsApp {
     /// Codex's limits as last read, for the limits badge's list (12-04), and
     /// when they were asked for.
     var codexLimits: CodexRateLimits?
+    /// The letters' list as last said to uDeck (`LimitRings.list`).
+    var lastLettersList: String?
     var codexLimitsAt: Date?
     var codexProbing = false
     var probeLoop: Task<Void, Never>?
@@ -260,6 +265,7 @@ public final class AgentsApp {
                 // uDeck took this plugin back after it started again, or saw
                 // the place for the first time: the card is written again.
                 lastCards[here] = nil
+                lastLettersList = nil
                 watchLimits()
                 watchSleep()
                 refreshHistory()
@@ -270,6 +276,7 @@ public final class AgentsApp {
                     && (event["fields"]?.array ?? []).contains { $0.string == "spark.limit" }
                 places[here, default: Place()].drawsSections = (event["fields"]?.array ?? []).contains { $0.string == "menu.section" }
                 places[here, default: Place()].drawsSideParts = (event["fields"]?.array ?? []).contains { $0.string == "side.sections.parent" }
+                places[here, default: Place()].drawsRings = (event["fields"]?.array ?? []).contains { $0.string == "bar.badge.rings" }
                 if let keep = event["keep"]?.string { restore(keep) }
                 // Every place says hello with what it keeps; then the rest of
                 // what was open comes back.
@@ -1231,6 +1238,13 @@ public final class AgentsApp {
         updateKeepAwake()
         noteStates()
         remindCodex()
+        // The accounts' letters, a list Settings shows (task 40): said again
+        // whenever the accounts change, and after each hello; an older uDeck
+        // leaves the line alone.
+        if let list = try? LimitRings.list(self).encodedLine(), list != lastLettersList {
+            lastLettersList = list
+            emit(list)
+        }
         let current = here
         defer { here = current }
         for name in places.keys.sorted() {

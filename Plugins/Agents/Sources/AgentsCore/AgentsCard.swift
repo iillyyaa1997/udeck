@@ -413,7 +413,10 @@ enum AgentsCard {
         if case .claude(let chat) = session.current, let alert = mcpAlert(chat, app) { items.append(alert) }
         // What runs in the background, and the list of it on a click (11-29).
         if case .claude(let chat) = session.current, let tasks = tasksBadge(chat, app) { items.append(tasks) }
-        if case .codex(let codex) = session.current, let limits = codex.rateLimits, let badge = codexLimits(limits, app) {
+        if case .codex = session.current, app.settings.bool("limits_badge", true), app.places[app.here]?.drawsRings == true,
+           let rings = LimitRings.badge(mine: LimitRings.codexID, app, details: []) {
+            items.append(["badge": rings])
+        } else if case .codex(let codex) = session.current, let limits = codex.rateLimits, let badge = codexLimits(limits, app) {
             items.append(["badge": badge])
         }
         if !narrow(app) {
@@ -431,6 +434,10 @@ enum AgentsCard {
     /// windows, when the week resets, and how long it lasts at the pace of the
     /// last hour. Nothing until a limit is known.
     static func limitsBadge(_ chat: ChatSession, _ app: AgentsApp, now: Date = Date()) -> JSONValue? {
+        // Every account at once, as rings, to a uDeck that draws them (task 40).
+        if app.settings.bool("limits_badge", true), app.places[app.here]?.drawsRings == true {
+            return LimitRings.badge(mine: chat.account.name, app, details: limitsDetails(chat, app, now: now), now: now)
+        }
         guard app.settings.bool("limits_badge", true), let limits = app.limits[chat.account.name],
               leftOf(limits, now: now) != nil else { return nil }
         // The fuller window as it was said, not 1 − left: 0.3 stays 0.3.

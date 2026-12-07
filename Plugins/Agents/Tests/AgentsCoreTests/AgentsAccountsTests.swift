@@ -488,6 +488,53 @@ struct AgentsAccountsTests {
         for agent in conversation.agents.values { await agent.close() }
     }
 
+    @Test("every account's limits as rings to a uDeck that draws them: the week outside, the 5 hours inside, the letter the person set, the chat's selected with its figure (task 40)")
+    func limitRings() async throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let app = app(home)
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru","fields":["bar.badge.rings"]}"#)
+        await app.newConversation(in: home, provider: .claude)
+        let conversation = try #require(app.conversations.first)
+        let claude = try #require(conversation.claude)
+        try await until("idle") { claude.state == .idle }
+        let now = Date()
+        let mine = claude.account.name
+        app.limits = [:]
+        // Not known yet: the rings stand all the same, empty.
+        var badge = try #require(AgentsCard.limitsBadge(claude, app, now: now))
+        var rings = try #require(badge["rings"]?.array)
+        #expect(rings.count == app.accounts.count, "an account a ring, in the order of the settings")
+        #expect(rings.first?["outer"] == nil && rings.first?["inner"] == nil, "not known: empty grey rings")
+        #expect(rings.first?["text"]?.string == "О" && rings.first?["help"]?.string == "Основная", "the name's first letter, a capital")
+        app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 0.12, resetsAt: now.addingTimeInterval(7200)),
+                                         week: UsageWindow(used: 0.71, resetsAt: now.addingTimeInterval(3 * 86_400)))
+        badge = try #require(AgentsCard.limitsBadge(claude, app, now: now))
+        rings = try #require(badge["rings"]?.array)
+        let chat = try #require(rings.first { $0["selected"]?.bool == true })
+        #expect(chat["outer"]?.number == 0.71 && chat["outerTone"]?.string == "warn", "the week outside, yellow from 60%")
+        #expect(chat["inner"]?.number == 0.12 && chat["innerTone"]?.string == "info", "the 5 hours inside, blue")
+        #expect(chat["note"]?.string == "71%" && badge["text"]?.string == "Лимит 71%", "its fuller window after the rings; said aloud as before")
+        #expect(badge["details"]?.array?.isEmpty == false, "a click: the tiles of every account")
+        // The person's letter, two characters at most.
+        await app.handle(#"{"event":"settings","settings":{"letters.\#(mine)":"Лич"}}"#)
+        rings = try #require(AgentsCard.limitsBadge(claude, app, now: now)?["rings"]?.array)
+        #expect(rings.first { $0["selected"]?.bool == true }?["text"]?.string == "Ли")
+        // At its limit: when it ends.
+        app.limits[mine] = AccountLimits(fiveHour: UsageWindow(used: 1, resetsAt: now.addingTimeInterval(3600)), week: nil,
+                                         limitedUntil: now.addingTimeInterval(3600))
+        rings = try #require(AgentsCard.limitsBadge(claude, app, now: now)?["rings"]?.array)
+        #expect(rings.first { $0["selected"]?.bool == true }?["note"]?.string?.hasPrefix("до ") == true)
+        // The list Settings shows: a line an account, «Буква» in it.
+        let list = try #require(LimitRings.list(app)["list"])
+        #expect(list["key"]?.string == "letters" && list["label"]?.string == "Буква" && list["section"]?.string == "Аккаунты")
+        #expect(list["items"]?.array?.first?["text"]?.string == "Основная" && list["items"]?.array?.first?["placeholder"]?.string == "О")
+        // A uDeck that does not draw rings: «Лимит N%» as before.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        #expect(AgentsCard.limitsBadge(claude, app, now: now)?["rings"] == nil)
+        for agent in conversation.agents.values { await agent.close() }
+    }
+
     @Test("how much of the chat's account is used beside its context: the fuller window, toned; a click lists every account, the chat's first (12-04, used 12-05)")
     func limitsLeft() async throws {
         let home = try home()
