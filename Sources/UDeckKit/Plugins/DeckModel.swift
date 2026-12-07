@@ -19,6 +19,9 @@ public final class DeckModel {
     /// The cards plugins drew for their settings groups — `plugin/group` —
     /// to show beside them in Settings (`ResidentMessage.preview`, 0.9.32).
     public internal(set) var settingPreviews: [String: Card] = [:]
+    /// The settings resident plugins fill themselves (`list`, task 40), by
+    /// plugin, in the order they came — each the last said under its key.
+    public internal(set) var settingLists: [String: [SettingList]] = [:]
     /// The settings group Settings shows with its preview now: asked again
     /// after each change of a setting of that plugin.
     @ObservationIgnored var previewShown: (plugin: PluginIdentifier, group: String)?
@@ -912,6 +915,12 @@ public final class DeckModel {
             guard let uuid = UUID(uuidString: view), let found = layout.window(withID: uuid),
                   found.window.pluginID == id else { return }
             bringForward(found.window, tabID: found.tabID)
+        case .list(let list):
+            var lists = settingLists[id.rawValue] ?? []
+            if let index = lists.firstIndex(where: { $0.key == list.key }) { lists[index] = list } else { lists.append(list) }
+            settingLists[id.rawValue] = lists
+            // What the person wrote in it before, told the plugin now.
+            tellSettings(to: id)
         case .preview(let group, let card):
             // Only for a group the plugin declared with a preview.
             guard plugin(withID: id)?.manifest?.settingGroups.contains(where: { $0.id == group && $0.hasPreview }) == true
@@ -1185,6 +1194,14 @@ public final class DeckModel {
         guard liveResidents.contains(id), let manifest = plugin(withID: id)?.manifest, manifest.kind == .resident else { return }
         var values: [String: SettingValue] = [:]
         for declaration in manifest.settings { values[declaration.key] = pluginSettings.value(of: declaration, for: id) }
+        // And what is written in the lines of the settings it fills itself.
+        for list in settingLists[id.rawValue] ?? [] {
+            for item in list.items {
+                if case .string(let text)? = pluginSettings.values[id.rawValue]?[list.settingKey(item)] {
+                    values[list.settingKey(item)] = .string(list.fitted(text))
+                }
+            }
+        }
         residents.send(.settings(values), to: id)
         if let shown = previewShown, shown.plugin == id { residents.send(.preview(group: shown.group), to: id) }
     }

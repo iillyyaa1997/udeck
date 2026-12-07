@@ -155,6 +155,11 @@ struct PluginSettingsView<After: View>: View {
                 .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
                 .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(nsColor: .separatorColor).opacity(0.6)))
             }
+            // The settings the plugin fills itself (task 40): a line for each
+            // thing it found, under the declared ones of the same tab.
+            ForEach((model.settingLists[manifest.id.rawValue] ?? []).filter { ($0.group ?? "") == current }, id: \.key) { list in
+                SettingListBox(list: list, id: manifest.id, model: model)
+            }
         }
     }
 
@@ -450,5 +455,63 @@ struct ColorPairEditor: View {
             .labelsHidden()
             .accessibilityIdentifier(identifier + (dark ? ".dark" : ".light"))
         }
+    }
+}
+
+/// A setting a plugin fills itself (`SettingList`, task 40): its heading, then
+/// a line for each thing — its name, and a field labelled as the list says,
+/// as long as it may be — each kept as the plugin's setting `<key>.<id>`.
+struct SettingListBox: View {
+    let list: SettingList
+    let id: PluginIdentifier
+    let model: DeckModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let section = list.section, !section.isEmpty {
+                Text(section.uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+                    .padding(.leading, 2)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(list.items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { Divider() }
+                    HStack(spacing: 10) {
+                        Text(item.text).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 8)
+                        Text(list.label).foregroundStyle(.secondary)
+                        TextField(item.placeholder ?? "", text: text(item))
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.center)
+                            .frame(width: CGFloat(min(list.max ?? 12, 12)) * 9 + 28)
+                            .accessibilityIdentifier("plugin.\(id.rawValue).list.\(list.settingKey(item))")
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(nsColor: .separatorColor).opacity(0.6)))
+            if let help = list.help, !help.isEmpty {
+                Text(help).font(.caption).foregroundStyle(.secondary).padding(.leading, 2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func text(_ item: SettingList.Item) -> Binding<String> {
+        let key = list.settingKey(item)
+        return Binding(
+            get: {
+                if case .string(let text)? = model.pluginSettings.values[id.rawValue]?[key] { return text }
+                return ""
+            },
+            set: { model.setSetting(.string(list.fitted($0)), key: key, for: id) }
+        )
     }
 }

@@ -1529,7 +1529,9 @@ struct BadgeView: View {
     let theme: DeckTheme
 
     var body: some View {
-        if let parts = badge.parts, !parts.isEmpty {
+        if let rings = badge.rings, !rings.isEmpty {
+            BadgeRings(badge: badge, rings: rings, theme: theme)
+        } else if let parts = badge.parts, !parts.isEmpty {
             BadgeParts(parts: parts, said: badge.text, theme: theme)
         } else {
             plain
