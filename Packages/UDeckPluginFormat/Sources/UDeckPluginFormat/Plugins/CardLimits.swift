@@ -188,7 +188,9 @@ extension Card {
                 if spark.values.count > limits.sparkValues { cut = true }
                 return .spark(SparkRow(
                     values: Array(spark.values.prefix(limits.sparkValues)),
-                    caption: spark.caption.map(trim)
+                    caption: spark.caption.map(trim), style: spark.style.map(trim), top: spark.top,
+                    limit: spark.limit.map { SparkMark(value: $0.value, text: $0.text.map(trim)) },
+                    forecast: spark.forecast.map { SparkMark(value: $0.value, text: $0.text.map(trim)) }
                 ))
 
             case .table(let table):
@@ -338,6 +340,25 @@ extension Card {
 
             case .note(let note):
                 return .note(CardNote(text: trim(note.text), tone: note.tone, dot: note.dot))
+
+            case .figure(let figure):
+                return .figure(CardFigure(text: trim(figure.text), note: figure.note.map(trim)))
+
+            case .heading(let text):
+                return .heading(trim(text))
+
+            case .actions(let actions):
+                if actions.items.count > limits.actions { cut = true }
+                return .actions(CardActions(items: actions.items.prefix(limits.actions).map {
+                    CardActionItem(id: $0.id, text: trim($0.text), mark: $0.mark.map(trim), tone: $0.tone,
+                                   note: $0.note.map(trim), tag: $0.tag.map(trim), now: $0.now)
+                }))
+
+            case .facts(let facts):
+                if facts.items.count > limits.listItems { cut = true }
+                return .facts(CardFacts(items: facts.items.prefix(limits.listItems).map {
+                    CardFact(label: trim($0.label), value: trim($0.value), note: $0.note.map(trim), tone: $0.tone)
+                }))
 
             case .unsupported(let kind):
                 // The diagnostic is drawn, and a row's *name* comes straight

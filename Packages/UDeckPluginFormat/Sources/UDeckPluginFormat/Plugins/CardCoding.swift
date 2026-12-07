@@ -45,7 +45,7 @@ extension KeyValueRow: Codable {
 }
 
 extension SparkRow: Codable {
-    enum CodingKeys: String, CodingKey, CaseIterable { case values, caption }
+    enum CodingKeys: String, CodingKey, CaseIterable { case values, caption, style, top, limit, forecast }
 
     /// Either a bare array of numbers, or an object with `values` and an
     /// optional `caption`. Both forms are part of the contract; the bare array
@@ -60,19 +60,28 @@ extension SparkRow: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             values: try c.decode([Double].self, forKey: .values),
-            caption: try c.decodeIfPresent(String.self, forKey: .caption)
+            caption: try c.decodeIfPresent(String.self, forKey: .caption),
+            // Lenient, the newer ones: a chart is drawn whatever they say.
+            style: (try? c.decodeIfPresent(String.self, forKey: .style)) ?? nil,
+            top: (try? c.decodeIfPresent(Double.self, forKey: .top)) ?? nil,
+            limit: (try? c.decodeIfPresent(SparkMark.self, forKey: .limit)) ?? nil,
+            forecast: (try? c.decodeIfPresent(SparkMark.self, forKey: .forecast)) ?? nil
         )
     }
 
     public func encode(to encoder: any Encoder) throws {
-        if caption == nil {
+        if caption == nil, style == nil, top == nil, limit == nil, forecast == nil {
             var container = encoder.unkeyedContainer()
             for value in values { try container.encode(value) }
             return
         }
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(values, forKey: .values)
-        try c.encode(caption, forKey: .caption)
+        try c.encodeIfPresent(caption, forKey: .caption)
+        try c.encodeIfPresent(style, forKey: .style)
+        try c.encodeIfPresent(top, forKey: .top)
+        try c.encodeIfPresent(limit, forKey: .limit)
+        try c.encodeIfPresent(forecast, forKey: .forecast)
     }
 }
 
@@ -80,7 +89,7 @@ extension CardRow {
     /// The row types a card may use: the one key each row object has. Every
     /// one is dated in the release registry (`ContractFeatures`).
     public enum Kind: String, Sendable, CaseIterable {
-        case text, kv, meter, list, spark, table, log, canvas, chips, feed, ask, input, bar, group, note
+        case text, kv, meter, list, spark, table, log, canvas, chips, feed, ask, input, bar, group, note, figure, heading, actions, facts
     }
 }
 
@@ -118,6 +127,10 @@ extension CardRow: Codable {
         case .bar?: self = .bar(try container.decode(BarRow.self, forKey: key))
         case .group?: self = .group(try container.decode(CardGroup.self, forKey: key))
         case .note?: self = .note(try container.decode(CardNote.self, forKey: key))
+        case .figure?: self = .figure(try container.decode(CardFigure.self, forKey: key))
+        case .heading?: self = .heading(try container.decode(String.self, forKey: key))
+        case .actions?: self = .actions(try container.decode(CardActions.self, forKey: key))
+        case .facts?: self = .facts(try container.decode(CardFacts.self, forKey: key))
         case nil: self = .unsupported(kind: key.stringValue)
         }
     }
@@ -140,6 +153,10 @@ extension CardRow: Codable {
         case .bar(let value): try container.encode(value, forKey: AnyCodingKey("bar"))
         case .group(let value): try container.encode(value, forKey: AnyCodingKey("group"))
         case .note(let value): try container.encode(value, forKey: AnyCodingKey("note"))
+        case .figure(let value): try container.encode(value, forKey: AnyCodingKey("figure"))
+        case .heading(let value): try container.encode(value, forKey: AnyCodingKey("heading"))
+        case .actions(let value): try container.encode(value, forKey: AnyCodingKey("actions"))
+        case .facts(let value): try container.encode(value, forKey: AnyCodingKey("facts"))
         case .unsupported(let kind):
             // Round-tripping an unsupported row would fabricate a body this
             // build never understood. Encode the marker instead, honestly.

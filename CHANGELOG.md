@@ -8,6 +8,26 @@ The **plugin contract** is versioned separately from the application, by the
 `api` field in a plugin manifest. See [docs/plugin-api.md](docs/plugin-api.md)
 for what that promises.
 
+## [Unreleased]
+
+- **A chat's context, a window of its own**: the context's badge opens a
+  window in the proportional font — the figure big, what it is made of, three
+  slim actions with the one that is best now in blue and «Сейчас», why in one
+  line under them («Места хватает — ничего делать не нужно» when nothing is),
+  how it grew drawn up to the line where it is compacted with how many turns
+  are left, what took the most without «cd …», and tiles of the cache, the
+  week, the session and the model. «Сжать» is best five turns or fewer before
+  compaction; «Новый с итогом» once a chat was compacted twice and is past 70%
+  again, or its model offered a new one. Agents (installed separately) draws
+  it so on this uDeck and as before on an older one.
+- For plugins: a badge's details in the proportional font, as tall as the
+  screen leaves under the panel (they were cut at 520 points); `figure`,
+  `heading`, `actions` and `facts` rows, and a `spark` as an area with a
+  `limit` and a `forecast`.
+- On a light panel the tiles' green, yellow and red words — the limits'
+  list, the context's window — are the deeper ones: the soft ones were pale
+  on white.
+
 ## [0.9.55] — 2026-12-07
 
 - **The board's right-click menu holds still** — **Add plugin ›** on the free

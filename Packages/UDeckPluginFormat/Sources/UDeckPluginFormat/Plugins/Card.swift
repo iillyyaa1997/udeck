@@ -124,10 +124,141 @@ public struct SparkRow: Equatable, Sendable {
     /// history is added later.
     public var values: [Double]
     public var caption: String?
+    /// `area` (the release after 0.9.54): a line with its area under it, not
+    /// bars — how a measure grew.
+    public var style: String?
+    /// The value at the chart's top (the release after 0.9.54), so that a
+    /// `limit` and a `forecast` stand where they are; without it, the highest.
+    public var top: Double?
+    /// A level drawn across the chart, dashed, with its words (the release
+    /// after 0.9.54): «Сожму при 85%».
+    public var limit: SparkMark?
+    /// Where the measure goes on, dotted from the last value to the right
+    /// edge, with its words (the release after 0.9.54): «≈ 4 хода».
+    public var forecast: SparkMark?
 
-    public init(values: [Double], caption: String? = nil) {
+    public init(values: [Double], caption: String? = nil, style: String? = nil, top: Double? = nil,
+                limit: SparkMark? = nil, forecast: SparkMark? = nil) {
         self.values = values
         self.caption = caption
+        self.style = style
+        self.top = top
+        self.limit = limit
+        self.forecast = forecast
+    }
+}
+
+/// A value on a `spark` and what is said of it.
+public struct SparkMark: Codable, Equatable, Sendable {
+    public var value: Double
+    public var text: String?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case value, text }
+
+    public init(value: Double, text: String? = nil) {
+        self.value = value
+        self.text = text
+    }
+}
+
+/// A big figure and a word after it (the release after 0.9.54): «65%» and
+/// «645k из 1M» — what a window of details is about.
+public struct CardFigure: Codable, Equatable, Sendable {
+    public var text: String
+    public var note: String?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case text, note }
+
+    public init(text: String, note: String? = nil) {
+        self.text = text
+        self.note = note
+    }
+}
+
+/// Things to do, a slim line each (the release after 0.9.54): a sign, what it
+/// is, when it is for on the right; one that is best now is blue with its
+/// `tag`. A click sends `press` with its `id`.
+public struct CardActions: Codable, Equatable, Sendable {
+    public var items: [CardActionItem]
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case items }
+
+    public init(items: [CardActionItem]) {
+        self.items = items
+    }
+}
+
+public struct CardActionItem: Codable, Equatable, Sendable {
+    public var id: String
+    public var text: String
+    /// A sign in a small tinted square: `✳`, `↓`.
+    public var mark: String?
+    public var tone: CardTone?
+    /// When it is for, on the right: «Та же тема».
+    public var note: String?
+    /// The words of the mark of one best now: «Сейчас».
+    public var tag: String?
+    public var now: Bool?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case id, text, mark, tone, note, tag, now }
+
+    public init(id: String, text: String, mark: String? = nil, tone: CardTone? = nil, note: String? = nil,
+                tag: String? = nil, now: Bool? = nil) {
+        self.id = id
+        self.text = text
+        self.mark = mark
+        self.tone = tone
+        self.note = note
+        self.tag = tag
+        self.now = now
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        text = try c.decode(String.self, forKey: .text)
+        mark = try c.decodeIfPresent(String.self, forKey: .mark)
+        tone = (try? c.decodeIfPresent(CardTone.self, forKey: .tone)) ?? nil
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        tag = try c.decodeIfPresent(String.self, forKey: .tag)
+        now = (try? c.decodeIfPresent(Bool.self, forKey: .now)) ?? nil
+    }
+}
+
+/// Facts as tiles, two to a line (the release after 0.9.54): a small label,
+/// the value, a word under it.
+public struct CardFacts: Codable, Equatable, Sendable {
+    public var items: [CardFact]
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case items }
+
+    public init(items: [CardFact]) {
+        self.items = items
+    }
+}
+
+public struct CardFact: Codable, Equatable, Sendable {
+    public var label: String
+    public var value: String
+    public var note: String?
+    /// The value's tone: `ok` green — «Тёплый».
+    public var tone: CardTone?
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case label, value, note, tone }
+
+    public init(label: String, value: String, note: String? = nil, tone: CardTone? = nil) {
+        self.label = label
+        self.value = value
+        self.note = note
+        self.tone = tone
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decode(String.self, forKey: .label)
+        value = try c.decode(String.self, forKey: .value)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        tone = (try? c.decodeIfPresent(CardTone.self, forKey: .tone)) ?? nil
     }
 }
 
@@ -533,6 +664,14 @@ public enum CardRow: Equatable, Sendable {
     /// A short line in a tone, with a dot before it or not (the release
     /// after 0.9.50): what a group's figures mean.
     case note(CardNote)
+    /// A big figure and a word after it (the release after 0.9.54).
+    case figure(CardFigure)
+    /// A heading over what follows (the release after 0.9.54): «Как рос».
+    case heading(String)
+    /// Things to do, a slim line each (the release after 0.9.54).
+    case actions(CardActions)
+    /// Facts as tiles, two to a line (the release after 0.9.54).
+    case facts(CardFacts)
 
     /// A row this build does not understand.
     ///

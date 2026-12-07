@@ -53,6 +53,13 @@ struct ContractFeaturesTests {
         features += BarTitle.CodingKeys.allCases.map { .rowField(row: "bar.note", field: $0.stringValue) }
         features += CardGroup.CodingKeys.allCases.map { .rowField(row: "group", field: $0.stringValue) }
         features += CardNote.CodingKeys.allCases.map { .rowField(row: "note", field: $0.stringValue) }
+        features += CardFigure.CodingKeys.allCases.map { .rowField(row: "figure", field: $0.stringValue) }
+        features += CardActions.CodingKeys.allCases.map { .rowField(row: "actions", field: $0.stringValue) }
+        features += CardActionItem.CodingKeys.allCases.map { .rowField(row: "actions.items", field: $0.stringValue) }
+        features += CardFacts.CodingKeys.allCases.map { .rowField(row: "facts", field: $0.stringValue) }
+        features += CardFact.CodingKeys.allCases.map { .rowField(row: "facts.items", field: $0.stringValue) }
+        features += SparkMark.CodingKeys.allCases.map { .rowField(row: "spark.limit", field: $0.stringValue) }
+        features += SparkMark.CodingKeys.allCases.map { .rowField(row: "spark.forecast", field: $0.stringValue) }
         features += BarBadge.CodingKeys.allCases.map { .rowField(row: "bar.badge", field: $0.stringValue) }
         features += CardMenu.CodingKeys.allCases.map { .rowField(row: "menu", field: $0.stringValue) }
         features += BarButton.CodingKeys.allCases.map { .rowField(row: "bar.button", field: $0.stringValue) }
@@ -204,8 +211,19 @@ struct ContractFeaturesTests {
         // 0.9.54: pinned sections and chats, a section a part of another, a heading's menu.
         let pins: Set<ContractFeature> = Set(["pinned", "parent", "actions"].map { .rowField(row: "side.sections", field: $0) }
             + [.rowField(row: "side.items", field: "pinned")])
+        // After 0.9.54: the window of a chat's context (Q292–Q295).
+        let context: Set<ContractFeature> = Set(["figure", "heading", "actions", "facts"].map { .row($0) }
+            + CardFigure.CodingKeys.allCases.map { .rowField(row: "figure", field: $0.stringValue) }
+            + CardActions.CodingKeys.allCases.map { .rowField(row: "actions", field: $0.stringValue) }
+            + CardActionItem.CodingKeys.allCases.map { .rowField(row: "actions.items", field: $0.stringValue) }
+            + CardFacts.CodingKeys.allCases.map { .rowField(row: "facts", field: $0.stringValue) }
+            + CardFact.CodingKeys.allCases.map { .rowField(row: "facts.items", field: $0.stringValue) }
+            + ["style", "top", "limit", "forecast"].map { .rowField(row: "spark", field: $0) }
+            + ["spark.limit", "spark.forecast"].flatMap { row in ["value", "text"].map { .rowField(row: row, field: $0) } })
         for (feature, release) in ContractFeatures.registry where feature != .manifestField("minUDeck") {
             switch feature {
+            case _ where context.contains(feature):
+                #expect(release == .next, "\(feature)")
             case _ where pins.contains(feature):
                 #expect(release == .released(SemanticVersion(major: 0, minor: 9, patch: 54)), "\(feature)")
             case _ where sections.contains(feature):
@@ -257,7 +275,7 @@ struct ContractFeaturesTests {
         let read = ContractRelease.released(SemanticVersion(major: 0, minor: 6, patch: 0))
         #expect(ContractFeatures.minimumUDeckReadFrom == read)
         #expect(ContractFeatures.release(of: .manifestField("minUDeck")) == Optional(read))
-        #expect(ContractFeatures.registry.filter { $0.value == .next }.isEmpty, "nothing waits for a release")
+        #expect(Set(ContractFeatures.registry.filter { $0.value == .next }.keys) == context, "what waits for a release")
         // The release after this one, which has no number yet: after every
         // released one, and met only by a uDeck after this one.
         let current = try #require(SemanticVersion(UDeckRelease.version))

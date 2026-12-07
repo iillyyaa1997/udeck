@@ -124,6 +124,60 @@ struct AgentsContextTests {
         return AgentsApp(home: home) { _ in }
     }
 
+    @Test("for a uDeck that draws it, the window as chosen (Q292–Q295): the figure, three slim actions with the ones best now, why in a line, how it grew to the line with the forecast, what took the most without «cd …», four tiles, the auto line — every label with a capital")
+    func window() async throws {
+        let app = app()
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru","rows":["text","bar","meter","spark","group","note","figure","heading","actions","facts"],"fields":["spark.limit","actions.items"]}"#)
+        func rows(_ facts: ContextCard.Facts) throws -> [JSONValue] {
+            try #require(ContextCard.badge(facts, ContextLook.standard, app)?["details"]?.array)
+        }
+        func best(_ rows: [JSONValue]) -> [String] {
+            (rows.first { $0["actions"] != nil }?["actions"]?["items"]?.array ?? []).filter { $0["now"]?.bool == true }.compactMap { $0["id"]?.string }
+        }
+        func why(_ rows: [JSONValue]) -> String? { rows.first { $0["note"]?["dot"]?.bool == true }?["note"]?["text"]?.string }
+        // 18%, plenty of turns: nothing best, «Места хватает».
+        var calm = facts(percent: 18)
+        calm.turnGrowth = 10_000
+        calm.points = (0..<5).map { .init(at: Date().addingTimeInterval(Double($0) * 60), tokens: 100_000 + $0 * 20_000, compacted: false) }
+        let quiet = try rows(calm)
+        #expect(quiet.first?["figure"]?["text"]?.string == "18%" && quiet.first?["figure"]?["note"]?.string == "180k из 1M")
+        #expect(best(quiet).isEmpty && why(quiet) == "Места хватает — ничего делать не нужно")
+        let actions = try #require(quiet.first { $0["actions"] != nil }?["actions"]?["items"]?.array)
+        #expect(actions.compactMap { $0["text"]?.string } == ["Сжать", "С подсказкой", "Новый с итогом"])
+        #expect(actions.compactMap { $0["note"]?.string } == ["Та же тема", "Что сохранить", "Новая тема"])
+        let spark = try #require(quiet.first { $0["spark"] != nil }?["spark"])
+        #expect(spark["style"]?.string == "area" && spark["top"]?.number == 100)
+        #expect(spark["limit"]?["text"]?.string == "Сожму при 70%" && spark["forecast"]?["text"]?.string?.hasPrefix("≈ ") == true, "\(spark)")
+        #expect(quiet.compactMap { $0["heading"]?.string } == ["Как рос", "Больше всего заняли"])
+        let tiles = try #require(quiet.first { $0["facts"] != nil }?["facts"]?["items"]?.array)
+        #expect(tiles.compactMap { $0["label"]?.string } == ["Кэш", "Неделя · pers2", "Сессия", "Модель"])
+        #expect(tiles.first?["value"]?.string == "Тёплый" && tiles.first?["tone"]?.string == "ok")
+        #expect(tiles.allSatisfy { ($0["note"]?.string ?? "A").first?.isLowercase == false }, "every note with a capital: \(tiles)")
+        #expect(quiet.last?["note"]?["text"]?.string == "Сожму в паузе при 70% · Claude сам — при 97%", "\(String(describing: quiet.last))")
+        // 81% with a turn of 24k: four turns to the line, the cache warm — «Сжать» best.
+        let one = try rows(facts(percent: 75))
+        #expect(best(one) == ["ctx:compact"])
+        #expect(why(one)?.hasPrefix("Сжать: ≈ ") == true && why(one)?.hasSuffix(", кэш тёплый") == true)
+        // Compacted twice and past 70% again: «Новый с итогом» too.
+        var again = facts(percent: 82)
+        again.compactions = [.init(at: Date(), fromTokens: 900_000, toTokens: 100_000, summary: nil), .init(at: Date(), fromTokens: 900_000, toTokens: 100_000, summary: nil)]
+        let two = try rows(again)
+        #expect(best(two) == ["ctx:compact", "ctx:fresh"])
+        #expect(why(two)?.contains(" · Новый с итогом: сжимался уже 2 раза") == true)
+        // Its model offered a new chat: best whatever the fill.
+        var offered = facts(percent: 30)
+        offered.offered = true
+        #expect(best(try rows(offered)) == ["ctx:fresh"])
+        // «С подсказкой» never by itself; «cd …» left out of what took the most.
+        var heavy = facts(percent: 40)
+        heavy.heavy = [.init(id: "b", label: "Bash cd ~/Workspace/udeck-tabs && swift test", tokens: 3_400)]
+        let meter = try #require(try rows(heavy).first { $0["meter"]?["label"]?.string?.contains("swift test") == true }?["meter"])
+        #expect(meter["label"]?.string == "swift test · udeck-tabs")
+        // A uDeck that does not say it draws them: the details as before.
+        await app.handle(#"{"event":"hello","size":{"columns":8,"rows":8},"language":"ru"}"#)
+        #expect(try rows(calm).allSatisfy { $0["figure"] == nil && $0["actions"] == nil })
+    }
+
     func facts(percent: Int) -> ContextCard.Facts {
         ContextCard.Facts(tokens: percent * 10_000, window: 1_000_000,
                           parts: [.init(id: "messages", name: "", tokens: percent * 10_000 - 5_000, isBuffer: false),

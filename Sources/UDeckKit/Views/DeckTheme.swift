@@ -152,9 +152,18 @@ public struct DeckTheme: Sendable {
     /// layout visibly moves when the size does — which is the honest answer.
     public var gridRowHeight: CGFloat { density.gridRowHeight * max(1, typeScale) }
     public var bodyFont: Font { .system(size: textSize) }
-    public var monoFont: Font { .system(size: textSize - 0.5, design: .monospaced) }
+    public var monoFont: Font { .system(size: textSize - 0.5, design: proportional ? .default : .monospaced) }
     public var titleFont: Font { .system(size: density.titleFontSize * typeScale, weight: .semibold) }
-    public var chipFont: Font { .system(size: textSize - 2, design: .monospaced) }
+    public var chipFont: Font { .system(size: textSize - 2, design: proportional ? .default : .monospaced) }
+    /// Everything in the proportional font: a badge's details, a window of
+    /// words and figures, not a terminal (12-06, Q292: «всё моноширинное»).
+    public var proportional = false
+    /// This theme with everything in the proportional font.
+    public var inProportion: DeckTheme {
+        var theme = self
+        theme.proportional = true
+        return theme
+    }
     /// Small proportional text: bars, menus, badges, folded feed lines.
     public var smallFont: Font { .system(size: textSize - 1.5) }
     public let windowCornerRadius: CGFloat = 13

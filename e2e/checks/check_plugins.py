@@ -9349,6 +9349,73 @@ def check_field_menu_room(machine, check_dir, lab):
         machine.sleep(1)
 
 
+def check_agents_context_window(machine, check_dir, lab):
+    """The context's badge clicked, after two answers: its window as the operator chose it (12-06, Q292–Q295) — the
+    figure, three slim actions, «Места хватает» as nothing is best at a few per cent, «Как рос» as an area to its line,
+    «Больше всего заняли», four tiles, when it is compacted — in the proportional font, every label with a capital, all
+    of it seen at once. Dark; `plugins.agents-context-window-light` is the same in light."""
+    _context_window(machine, check_dir, lab, True)
+
+
+def check_agents_context_window_light(machine, check_dir, lab):
+    """`plugins.agents-context-window` with uDeck light: a check of its own, as a machine is prepared once a check."""
+    _context_window(machine, check_dir, lab, False)
+
+
+def check_agents_context_window_now(machine, check_dir, lab):
+    """The window of a chat near its line (12-07): «Сжать» in blue with «Сейчас», why in a line under the three —
+    «Сжать: ≈ N хода до сжатия» — and no «Места хватает». The stand-in's prompt starts at 128k of 200k (`fake-context`),
+    two answers take it to ~67%, under the pause's 70%."""
+    machine.ssh.run("mkdir -p ~/.claude && printf 128000 > ~/.claude/fake-context", "a chat near its line")
+    try:
+        _context_window(machine, check_dir, lab, True, now=True)
+    finally:
+        # Not lent to a check after it on the same machine.
+        machine.ssh.run("rm -f ~/.claude/fake-context", "the chat's size as it was", check=False)
+
+
+def _context_window(machine, check_dir, lab, dark, now=False):
+    theme = ("dark" if dark else "light") + (" now" if now else "")
+    _look(machine, check_dir, lab, f"context 0 open {theme}", dark, {})
+    _say(machine, "[rich] and again", 6)
+    badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
+                     if w.frame and w.identifier == "row.status.badge.details"), key=lambda w: w.frame[0])
+    expect(badges, f"no badge with details among the status badges ({theme})")
+    # The context's badge is the first of them, by the chat's title.
+    machine.click(*_middle(badges[0].frame), f"the context's badge ({theme})")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, f"context 1 the window {theme}")
+    inside = [w for w in ui.walk(machine, f"the context's window ({theme})", ui.PANEL) if w.frame]
+    ids = [w.identifier for w in inside]
+    words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
+    print(f"context window ids ({theme}):", sorted(set(i for i in ids if i.startswith("row.")))[:40])
+    print(f"context window words ({theme}):", words[:700])
+    expect("row.figure" in ids, f"no big figure at the window's top ({theme}): {words[:300]}")
+    actions = [i for i in ids if i.startswith("row.action.ctx:")]
+    expect(len(actions) == 3, f"not the three slim actions ({theme}): {actions}")
+    if now:
+        expect("Сейчас" in words and "Сжать: ≈" in words and "до сжатия" in words,
+               f"near its line the window does not say «Сжать» is best now, and why ({theme}): {words[:400]}")
+        expect("Места хватает" not in words, f"near its line the window says there is room ({theme}): {words[:300]}")
+    else:
+        expect("Места хватает — ничего делать не нужно" in words,
+               f"at a few per cent the window does not say there is room ({theme}): {words[:300]}")
+    expect("row.spark.area" in ids, f"how it grew is not drawn as an area ({theme}): {words[:300]}")
+    expect(ids.count("row.fact") >= 3,
+           f"not the tiles of the cache, the week, the session and the model ({theme}): {ids.count('row.fact')}")
+    expect("Больше всего заняли" in words.replace("БОЛЬШЕ ВСЕГО ЗАНЯЛИ", "Больше всего заняли") or "row.heading" in ids,
+           f"no heading of what took the most ({theme}): {words[:300]}")
+    # The whole window is seen at once: no scroll bar in its column, its last line, when it is compacted, not under
+    # one (12-07: at 520 high it was, and nobody scrolls a popover to find it). Not `shown`: that is said against
+    # the panel's window, and the popover reaches below it.
+    figure = next(w for w in inside if w.identifier == "row.figure")
+    scrollers = [w for w in inside if w.role == "AXScrollBar" and figure.frame[0] - 12 <= w.frame[0] <= figure.frame[0] + 330]
+    last = [w for w in inside if "Сожму в паузе" in (w.title or w.description or w.value or "")]
+    print(f"context window scroll bars, last line ({theme}):", [(w.frame, w.value) for w in scrollers], [w.frame for w in last])
+    expect(last, f"the window does not say when it is compacted ({theme}): {words[:300]}")
+    expect(not scrollers, f"the window scrolls, its last line under a scroll ({theme}): {[(w.frame, w.value) for w in scrollers]}")
+
+
 def check_limits_list(machine, check_dir, lab):
     """«Лимит N%» beside the context, and its list on a click, as tiles (12-05, the operator's «1» of the page of tiles:
     «1»): an account a tile, the chat's tinted with «· этот чат» by its name, its 5 hours and week with capitals, as

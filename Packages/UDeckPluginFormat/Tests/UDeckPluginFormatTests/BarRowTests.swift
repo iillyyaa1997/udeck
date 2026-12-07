@@ -186,6 +186,37 @@ struct BarRowTests {
         }
     }
 
+    @Test("a context's window: a figure, a heading, slim actions with one best now, facts as tiles, a chart to a limit — read, kept by the drawing limits, written as read; contract fields of the next release")
+    func contextWindow() throws {
+        let json = #"{"rows":[{"figure":{"text":"65%","note":"645k из 1M"}},{"actions":{"items":[{"id":"ctx:compact","text":"Сжать","mark":"↓","tone":"info","note":"Та же тема","tag":"Сейчас","now":true},{"id":"ctx:fresh","text":"Новый с итогом","mark":"↗","tone":"ok","note":"Новая тема"}]}},{"heading":"Как рос"},{"spark":{"values":[10,20,40,65],"style":"area","top":100,"limit":{"value":85,"text":"Сожму при 85%"},"forecast":{"value":85,"text":"≈ 4 хода"}}},{"facts":{"items":[{"label":"Кэш","value":"Тёплый","note":"Ещё 60 мин","tone":"ok"},{"label":"Модель","value":"Opus 5.5"}]}}]}"#
+        let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
+        #expect(card.rows[0] == .figure(CardFigure(text: "65%", note: "645k из 1M")))
+        guard case .actions(let actions) = card.rows[1], case .spark(let spark) = card.rows[3], case .facts(let facts) = card.rows[4] else {
+            Issue.record("not the rows: \(card.rows)")
+            return
+        }
+        #expect(actions.items.first == CardActionItem(id: "ctx:compact", text: "Сжать", mark: "↓", tone: .info, note: "Та же тема", tag: "Сейчас", now: true))
+        #expect(actions.items.last?.now == nil)
+        #expect(card.rows[2] == .heading("Как рос"))
+        #expect(spark.style == "area" && spark.top == 100 && spark.limit == SparkMark(value: 85, text: "Сожму при 85%"))
+        #expect(spark.forecast?.text == "≈ 4 хода")
+        #expect(facts.items.first?.tone == .ok && facts.items.last?.note == nil)
+        #expect(card.withinDrawingLimits() == card)
+        #expect(try JSONDecoder().decode(Card.self, from: JSONEncoder().encode(card)) == card, "written as it was read")
+        // A bare spark is still a bare array of numbers.
+        #expect(String(decoding: try JSONEncoder().encode(SparkRow(values: [1, 2])), as: UTF8.self) == "[1,2]")
+        let object = try #require(StrictJSON.parse(Array(json.utf8)).value?.object)
+        let used = ContractFeatures.used(byCard: object)
+        for feature: ContractFeature in [.row("figure"), .row("actions"), .row("heading"), .row("facts"),
+                                         .rowField(row: "actions.items", field: "now"), .rowField(row: "spark", field: "limit"),
+                                         .rowField(row: "spark.forecast", field: "text"), .rowField(row: "facts.items", field: "tone")] {
+            #expect(used.contains(feature), "\(feature)")
+            #expect(ContractFeatures.release(of: feature) == .next, "\(feature)")
+        }
+        // uDeck says in hello that it draws them.
+        #expect(ContractFeatures.fieldsSaidInHello.contains("spark.limit") && ContractFeatures.fieldsSaidInHello.contains("actions.items"))
+    }
+
     @Test("a feed entry's files: read, cut to twenty by the drawing limits, a contract field of 0.9.23")
     func feedFiles() throws {
         let json = #"{"rows":[{"feed":[{"id":"1","role":"user","text":"look","files":["/tmp/a.png","/tmp/b.txt"]}]}]}"#

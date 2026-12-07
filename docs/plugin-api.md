@@ -544,6 +544,28 @@ type keys is an error, not a guess, and uDeck will say so rather than pick one.
                                                // corners, tinted blue with `accent` — one of
                                                // several like things, as an account and its
                                                // limits; a group in a group is its rows alone
+{ "figure": { "text": "65%", "note": "645k of 1M" } }
+                                               // the release after 0.9.54: a big figure and a
+                                               // word after it — what a window of details is about
+{ "heading": "How it grew" }                   // the release after 0.9.54: a small heading over
+                                               // what follows
+{ "actions": { "items": [ { "id": "compact", "text": "Compact", "mark": "↓", "tone": "info",
+                            "note": "Same topic", "tag": "Now", "now": true } ] } }
+                                               // the release after 0.9.54: things to do, a slim
+                                               // line each — a sign in a tinted square, what it
+                                               // is, when it is for on the right; one `now` is
+                                               // blue with its `tag`. A click sends `press`
+{ "facts": { "items": [ { "label": "Cache", "value": "Warm", "note": "60 more min", "tone": "ok" } ] } }
+                                               // the release after 0.9.54: facts as tiles, two
+                                               // to a line — a small label, the value in its
+                                               // tone, a word under it
+{ "spark": { "values": [10, 30, 65], "style": "area", "top": 100,
+             "limit": { "value": 85, "text": "Compacted at 85%" }, "forecast": { "value": 85, "text": "≈ 4 turns" } } }
+                                               // the release after 0.9.54: an area, not bars;
+                                               // `top` the chart's top, `limit` a dashed line
+                                               // with its words, `forecast` dotted from the last
+                                               // value to the right edge. A uDeck before it
+                                               // draws the values as bars
 { "note": { "text": "the week ends in 19 h", "tone": "warn", "dot": true } }
                                                // 0.9.52: a short line of
                                                // small text in its tone (dimmed without one),
@@ -711,7 +733,8 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   edge — up to four are kept; with `details`, uDeck 0.9.32 and later, a
   list of rows — any a card has, up to 24 — that a click on the badge shows
   beside it: what a short badge stands for, said in full, with buttons that
-  send their events as on the card; a badge among them shows none; with
+  send their events as on the card; a badge among them shows none; from the
+  release after 0.9.54 they are drawn in the proportional font; with
   `parts`, uDeck 0.9.39 and later, it is drawn as one capsule of up to
   four parts in place of its text — each `{ "text", "tone", "icon", "busy",
   "quiet" }`, tinted by its tone, its icon (or a turning ✻ for `busy`) in the

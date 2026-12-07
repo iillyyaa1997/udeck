@@ -111,9 +111,22 @@ enum SoftTones {
         return LinearGradient(colors: [pair.0, pair.1], startPoint: .leading, endPoint: .trailing)
     }
 
-    /// A tone's colour for small words and marks.
+    /// A tone's colour for small words and marks: soft on a dark panel, the
+    /// palette's deeper one on a light panel — the soft ones are pale on white
+    /// (12-07, the context's window in the light lab: «Места хватает» and «Тёплый»
+    /// hard to read).
     static func color(_ tone: CardTone, _ theme: DeckTheme) -> Color {
-        switch tone {
+        if theme.colorScheme == .light {
+            return switch tone {
+            case .ok, .run: theme.ok
+            case .warn: theme.warn
+            case .crit: theme.crit
+            case .wait: Color(red: 0xB0 / 255, green: 0x4A / 255, blue: 0x2A / 255)
+            case .info: theme.accent
+            case .idle: theme.dim
+            }
+        }
+        return switch tone {
         case .ok, .run: ok.1
         case .warn: warn.1
         case .crit: critPair.1
