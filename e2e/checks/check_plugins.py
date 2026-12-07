@@ -9428,8 +9428,13 @@ def check_agents_limit_rings_light(machine, check_dir, lab):
     _limit_rings(machine, check_dir, lab, False)
 
 
-def _limit_rings(machine, check_dir, lab, dark):
-    theme = "dark" if dark else "light"
+def check_agents_limit_rings_english(machine, check_dir, lab):
+    """`plugins.agents-limit-rings` with uDeck in English: «Main» and its «M», «Limit N%» (12-07: «я хотел бы и англ»)."""
+    _limit_rings(machine, check_dir, lab, True, english=True)
+
+
+def _two_more_accounts(machine):
+    """pers2, its week used up, and Codex signed in: three accounts for the rings and the letters."""
     machine.ssh.run(
         "mkdir -p ~/.claude-pers2 && printf '%s' '{\"oauthAccount\": {\"emailAddress\": \"lab@example.com\"}}' > ~/.claude-pers2/.claude.json"
         " && printf '%s' '{\"five_hour\": {\"utilization\": 40}, \"seven_day\": {\"utilization\": 100}}' > ~/.claude-pers2/fake-usage.json",
@@ -9438,7 +9443,13 @@ def _limit_rings(machine, check_dir, lab, dark):
     machine.ssh.run(f"mkdir -p ~/lab-chat ~/.codex && cp {shlex.quote(str(AGENTS_ROOT))}/Tests/fake-codex.py ~/lab-chat/fake-codex.py"
                     " && printf '{}' > ~/.codex/auth.json",
                     "a stand-in Codex, signed in")
-    _look(machine, check_dir, lab, f"rings 0 open {theme}", dark, {"codex": f"{home}/lab-chat/fake-codex.py"})
+    return {"codex": f"{home}/lab-chat/fake-codex.py"}
+
+
+def _limit_rings(machine, check_dir, lab, dark, english=False):
+    theme = ("dark" if dark else "light") + (" english" if english else "")
+    values = _two_more_accounts(machine)
+    _look(machine, check_dir, lab, f"rings 0 open {theme}", dark, values, extra={"language": "en"} if english else None)
     machine.sleep(3)
     badges = [w for w in ui.walk(machine, f"the badges ({theme})", ui.PANEL) if w.frame and w.identifier == "row.status.badge.details"]
     print(f"badges ({theme}):", [(w.title or w.description, w.value, w.frame) for w in badges])
@@ -9446,16 +9457,64 @@ def _limit_rings(machine, check_dir, lab, dark):
     expect(rings, f"no badge drawn as rings ({theme}): {[(w.title or w.description, w.value) for w in badges]}")
     ring = rings[0]
     said = ring.value or ""
-    expect(said.split(", ")[0] == "Основная ✓", f"the main account, the chat's, not first and selected ({theme}): {said}")
+    main, limit = ("Main", "Limit") if english else ("Основная", "Лимит")
+    expect(said.split(", ")[0] == main + " ✓", f"the main account, the chat's, not first and selected ({theme}): {said}")
     expect("pers2" in said and said.rstrip().endswith("Codex"), f"not every account, Codex last ({theme}): {said}")
-    expect((ring.title or ring.description or "").startswith("Лимит"), f"not said aloud as «Лимит …» ({theme}): {ring.title or ring.description}")
+    expect((ring.title or ring.description or "").startswith(limit), f"not said aloud as «{limit} …» ({theme}): {ring.title or ring.description}")
     machine.screenshot(check_dir, f"rings 1 the head {theme}")
     machine.click(*_middle(ring.frame), f"the rings ({theme})")
     machine.sleep(1.5)
     machine.screenshot(check_dir, f"rings 2 the tiles {theme}")
     words = " | ".join(filter(None, (w.title or w.description or w.value for w in ui.walk(machine, f"the tiles ({theme})", ui.PANEL) if w.frame)))
     print(f"rings tiles ({theme}):", words[:500])
-    expect("этот чат" in words and "pers2" in words, f"a click does not show the tiles of every account ({theme}): {words[:300]}")
+    expect(("this chat" if english else "этот чат") in words and "pers2" in words,
+           f"a click does not show the tiles of every account ({theme}): {words[:300]}")
+
+
+def check_agents_letters(machine, check_dir, lab):
+    """Agents' Settings, «Аккаунты» (12-07, page 32, approved): a line an account Agents found — «Основная», pers2, Codex
+    — with a field «Буква», the name's first letter in grey while empty; a letter written is kept as the setting
+    `letters.pers2`. Dark; `-light` and `-english` the same in light and in English."""
+    _letters(machine, check_dir, lab, True)
+
+
+def check_agents_letters_light(machine, check_dir, lab):
+    """`plugins.agents-letters` with uDeck light."""
+    _letters(machine, check_dir, lab, False)
+
+
+def check_agents_letters_english(machine, check_dir, lab):
+    """`plugins.agents-letters` with uDeck in English: «Accounts», «Letter», «Main»."""
+    _letters(machine, check_dir, lab, True, english=True)
+
+
+def _letters(machine, check_dir, lab, dark, english=False):
+    theme = ("dark" if dark else "light") + (" english" if english else "")
+    values = _two_more_accounts(machine)
+    _look(machine, check_dir, lab, f"letters 0 open {theme}", dark, values, extra={"language": "en"} if english else None)
+    machine.sleep(3)
+    ui.open_settings_and_wait(machine, f"opening uDeck's settings ({theme})", item="Settings…" if english else "Настройки…")
+    ui.click(machine, "section.plugins", f"choosing Plugins ({theme})", ui.SETTINGS_WINDOW)
+    ui.click(machine, "plugins.row.agents", f"choosing Agents ({theme})", ui.SETTINGS_WINDOW)
+    ui.wait_for(machine, "plugin.agents.list.letters.main", f"waiting for «Аккаунты» ({theme})", ui.SETTINGS_WINDOW, seconds=20)
+    ui.in_view(machine, "plugin.agents.list.letters.codex", f"the accounts in sight ({theme})", ui.SETTINGS_WINDOW)
+    machine.sleep(1)
+    machine.screenshot(check_dir, f"letters 1 the settings {theme}")
+    inside = [w for w in ui.walk(machine, f"Agents' settings ({theme})", ui.SETTINGS_WINDOW) if w.frame]
+    ids = [w.identifier for w in inside]
+    words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
+    print(f"letters ({theme}):", [i for i in ids if ".list." in i], words[-600:])
+    expect(all(f"plugin.agents.list.letters.{a}" in ids for a in ("main", "pers2", "codex")),
+           f"not a line for each account ({theme}): {[i for i in ids if '.list.' in i]}")
+    section, label, main = ("ACCOUNTS", "Letter", "Main") if english else ("АККАУНТЫ", "Буква", "Основная")
+    expect(section in words and label in words and main in words, f"not «{section}», «{label}», «{main}» ({theme}): {words[-400:]}")
+    ui.click(machine, "plugin.agents.list.letters.pers2", f"pers2's letter ({theme})", ui.SETTINGS_WINDOW)
+    ui.type_text(machine, "Q", f"writing pers2's letter ({theme})")
+    machine.sleep(1.5)
+    kept = machine.ssh.ask(f"cat {PLUGIN_SETTINGS} 2>/dev/null || true", "reading the plugins' settings").stdout
+    print(f"kept ({theme}):", kept[:400])
+    expect('"letters.pers2"' in kept and '"Q"' in kept, f"pers2's letter is not kept as letters.pers2 ({theme}): {kept[:300]}")
+    machine.screenshot(check_dir, f"letters 2 written {theme}")
 
 
 def check_limits_list(machine, check_dir, lab):
