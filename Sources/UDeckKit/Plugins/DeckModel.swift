@@ -472,6 +472,9 @@ public final class DeckModel {
     public var onPluginUnnotify: ((PluginIdentifier, String) -> Void)?
     /// A resident plugin asked for a folder: (plugin, request id, prompt).
     public var onPluginPicksFolder: ((PluginIdentifier, String, String?) -> Void)?
+    /// A resident plugin asks for a site, a picture or a file in a window of
+    /// uDeck's own (`open`, Q306).
+    public var onPluginOpens: ((PluginIdentifier, OpenRequest) -> Void)?
     private var pollTasks: [String: Task<Void, Never>] = [:]
     /// What each running loop was started with (`PollLoops`).
     private var pollLoops: [String: PollLoop] = [:]
@@ -912,6 +915,8 @@ public final class DeckModel {
             guard let uuid = UUID(uuidString: view), let found = layout.window(withID: uuid),
                   found.window.pluginID == id else { return }
             bringForward(found.window, tabID: found.tabID)
+        case .open(let request):
+            onPluginOpens?(id, request)
         case .preview(let group, let card):
             // Only for a group the plugin declared with a preview.
             guard plugin(withID: id)?.manifest?.settingGroups.contains(where: { $0.id == group && $0.hasPreview }) == true

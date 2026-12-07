@@ -59,6 +59,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// which is `EmptySpaceClick.standard`.
     public var emptySpaceClick: EmptySpaceClick?
 
+    /// Where a site from a card opens (Q306); nil until chosen, which is
+    /// `LinkOpening.standard` — uDeck's own browser.
+    public var linkOpening: LinkOpening?
+
+    /// The sites the person let open in their own browser always, by name
+    /// (`LinkRouting.site`); nil until the first.
+    public var sitesInMyBrowser: [String]?
+
     /// How the island says something waits on a screen with a notch; nil
     /// until chosen, which is `NotchAttention.standard`.
     public var notchAttention: NotchAttention?
@@ -211,6 +219,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         collapseOnAppSwitch: Bool = true,
         heldPanelLeave: HeldPanelLeave? = nil,
         emptySpaceClick: EmptySpaceClick? = nil,
+        linkOpening: LinkOpening? = nil,
+        sitesInMyBrowser: [String]? = nil,
         notchAttention: NotchAttention? = nil,
         islandGlowsWhenWaiting: Bool? = nil,
         openPanelSizes: [String: PanelSize]? = nil,
@@ -237,6 +247,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.collapseOnAppSwitch = collapseOnAppSwitch
         self.heldPanelLeave = heldPanelLeave
         self.emptySpaceClick = emptySpaceClick
+        self.linkOpening = linkOpening
+        self.sitesInMyBrowser = sitesInMyBrowser
         self.notchAttention = notchAttention
         self.islandGlowsWhenWaiting = islandGlowsWhenWaiting
         self.openPanelSizes = openPanelSizes
@@ -442,6 +454,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
             .flatMap(HeldPanelLeave.init(rawValue:))
         emptySpaceClick = (try? c.decodeIfPresent(String.self, forKey: .emptySpaceClick)).flatMap { $0 }
             .flatMap(EmptySpaceClick.init(rawValue:))
+        linkOpening = (try? c.decodeIfPresent(String.self, forKey: .linkOpening)).flatMap { $0 }
+            .flatMap(LinkOpening.init(rawValue:))
+        sitesInMyBrowser = (try? c.decodeIfPresent([String].self, forKey: .sitesInMyBrowser)) ?? nil
         notchAttention = (try? c.decodeIfPresent(String.self, forKey: .notchAttention)).flatMap { $0 }
             .flatMap(NotchAttention.init(rawValue:))
         islandGlowsWhenWaiting = (try? c.decodeIfPresent(Bool.self, forKey: .islandGlowsWhenWaiting)) ?? nil

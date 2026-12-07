@@ -906,6 +906,34 @@ public enum Phrase: Sendable, Equatable {
     case pageReload
     case pageClose
     case pageGone
+    /// uDeck's own browser and viewer (12-06, Q306): a site, a picture, a file
+    /// in a window beside the panel; the person's browser only with leave.
+    case viewerBack
+    case viewerForward
+    case viewerAddress
+    case viewerInMyBrowser
+    case viewerCopy
+    case viewerInPreview
+    case viewerInFinder
+    case viewerInEditor(String?)
+    case viewerOpenInApp
+    case viewerOf(index: Int, count: Int)
+    case viewerCannotShow
+    case viewerZoom
+    case askMineTitle
+    case askMineBody(address: String, browser: String)
+    case askMineRefusesInside
+    case askMineOnce
+    case askMineAlways(site: String)
+    case askMineNo
+    /// Settings, «Ссылки и браузер».
+    case sectionLinks
+    case linksWhere
+    case linksOpeningChoice(LinkOpening)
+    case linksOpeningNote(LinkOpening)
+    case linksAllowed
+    case linksAllowedNone
+    case linksRemove
     /// The handle on a card's side rail (the release after 0.9.39).
     case sideDragToWiden
     /// A folded section of a side, unfolded by a click.
