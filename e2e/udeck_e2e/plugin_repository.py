@@ -245,6 +245,15 @@ class FakeGitHub:
         step = f"serving the fake GitHub in {self.machine.name}"
         archive = pack(self.fixtures, work_dir)
         ssh = self.machine.ssh
+        # One an earlier check left serving on a machine it shares with this one (`--vm per-group`): a check that
+        # makes its scene by `_look` never closes it, and its port is this one's (12-07: «Address already in use»).
+        # Ended and waited for, up to ten seconds, before its folder and its pid go.
+        pid = f"{shlex.quote(self.dir)}/server.pid"
+        ssh.run(
+            f"if [ -f {pid} ]; then old=$(cat {pid}); kill $old 2>/dev/null;"
+            " for _ in $(seq 50); do kill -0 $old 2>/dev/null || break; sleep 0.2; done; fi; exit 0",
+            f"ending the fake GitHub an earlier check left in {self.machine.name}",
+        )
         ssh.run(f"rm -rf {shlex.quote(self.dir)} && mkdir -p {shlex.quote(self.dir)}", step)
         ssh.copy_in(SCRIPT, self.script, step)
         ssh.copy_in(archive, f"{self.dir}/{archive.name}", step)

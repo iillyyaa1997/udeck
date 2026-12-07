@@ -1251,6 +1251,22 @@ def test_gitlab_com_names_its_two_limiters_in_turn_and_429s_once_the_hour_is_spe
         served.close()
 
 
+def test_the_lab_serves_again_where_an_earlier_check_left_the_fake_serving(here, tmp_path):
+    """A check that never stopped the fake (one made by `_look`) on a machine shared with the next: the next serves on
+    the same port all the same, the earlier one ended."""
+    machine, github = here
+    github.serve(tmp_path, main="c1")
+    first = int((tmp_path / "guest" / "server.pid").read_text())
+    github.serve(tmp_path, main="c2")
+    assert github.answers_now("asking the second")
+    assert github.commit("c2") == subprocess.run(
+        ["curl", "-s", "-H", "Accept: application/vnd.github.sha", f"{github.base_url}{API}/commits/main"],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    with pytest.raises(ProcessLookupError):
+        os.kill(first, 0)
+
+
 def test_the_lab_serves_the_gitlabs_on_their_own_ports_and_names_them(here, tmp_path):
     """`serve … gitlab.example.test=<port> gitlab.com=<port>`: each GitLab answers on its own port, and the listening
     line says so."""
