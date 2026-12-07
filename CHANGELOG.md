@@ -20,9 +20,11 @@ for what that promises.
   compaction; «Новый с итогом» once a chat was compacted twice and is past 70%
   again, or its model offered a new one. Agents (installed separately) draws
   it so on this uDeck and as before on an older one.
-- For plugins: a badge's details in the proportional font; `figure`,
+- For plugins: a badge's details in the proportional font, as tall as the
+  screen leaves under the panel (they were cut at 520 points); `figure`,
   `heading`, `actions` and `facts` rows, and a `spark` as an area with a
   `limit` and a `forecast`.
+
 ## [0.9.54] — 2026-12-06
 
 - **Chats pinned on top, and groups in groups** — for plugins: a side's
