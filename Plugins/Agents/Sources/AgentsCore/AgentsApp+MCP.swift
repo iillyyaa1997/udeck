@@ -13,32 +13,68 @@ final class UDeckMCPListener: @unchecked Sendable {
     private var source: DispatchSourceRead?
     private let queue = DispatchQueue(label: "udeck-mcp")
     private let answer: @Sendable (String, JSONValue, [Int32], String?) async -> UDeckMCP.Reply
+    /// The socket's file as this listener bound it, by its inode; 0 while it
+    /// holds none. Another process that binds the path takes the name away —
+    /// a second Agents, a check that runs the plugin — and the chats' servers
+    /// then reach nothing: 12-07 one did at 01:23 and ended, and every chat's
+    /// `call`, `here` and `chats` were refused for hours.
+    private var bound: ino_t = 0
+    private var watch: DispatchSourceTimer?
+    /// Said when the listener took the name (again), and when another holds it.
+    var said: (@Sendable (String) -> Void)?
 
     init(path: String, answer: @escaping @Sendable (String, JSONValue, [Int32], String?) async -> UDeckMCP.Reply) {
         self.path = path
         self.answer = answer
     }
 
+    /// Listens at `path` — at once, or as soon as nobody else does: a live
+    /// listener's socket is never taken, and every 10 s the name is looked at
+    /// and taken back when it was taken or is gone with nobody behind it.
     func start() throws {
         // On a Mac Agents never ran on, its folder is not there yet: the socket
         // could not be bound, and the chats had no server of uDeck's — no
         // status line, no tools — until Agents was started again (lab 47034690018).
         try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try queue.sync { try claimHere() }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 10, repeating: 10)
+        timer.setEventHandler { [self] in try? claimHere() }
+        timer.resume()
+        watch = timer
+    }
+
+    /// Whether this listener has the name now.
+    var isListening: Bool { queue.sync { listener >= 0 && Self.inode(of: path) == bound } }
+
+    /// Takes the name when it is free: not this listener's, and nobody
+    /// listening behind it. What the 10 s watch does, at once.
+    func claim() { queue.sync { try? claimHere() } }
+
+    private func claimHere() throws {
+        if listener >= 0, Self.inode(of: path) == bound { return }
+        if FileManager.default.fileExists(atPath: path), Self.listens(at: path) {
+            if bound != 0 || listener < 0 { said?("mcp: another Agents listens at \(path) — waiting for it to go") }
+            bound = 0
+            return
+        }
+        source?.cancel()
+        source = nil
+        if listener >= 0 { close(listener) }
+        listener = -1
+        let again = bound != 0
+        try bindHere()
+        said?(again ? "mcp: the socket's name was taken or gone — listening at \(path) again" : "mcp: listening at \(path)")
+    }
+
+    private func bindHere() throws {
         unlink(path)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw Keeper.Failure("socket: \(errno)") }
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
+        guard var address = Self.address(path) else {
             close(fd)
             throw Keeper.Failure("socket path too long")
         }
-        withUnsafeMutableBytes(of: &address.sun_path) { raw in
-            for (index, byte) in bytes.enumerated() { raw[index] = byte }
-            raw[bytes.count] = 0
-        }
-        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
         let bound = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
@@ -52,6 +88,7 @@ final class UDeckMCPListener: @unchecked Sendable {
             throw Keeper.Failure("listen: \(errno)")
         }
         listener = fd
+        self.bound = Self.inode(of: path)
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         source.setEventHandler { [self] in accept() }
         source.resume()
@@ -59,11 +96,65 @@ final class UDeckMCPListener: @unchecked Sendable {
     }
 
     func stop() {
-        source?.cancel()
-        source = nil
-        if listener >= 0 { close(listener) }
-        listener = -1
-        unlink(path)
+        queue.sync {
+            watch?.cancel()
+            watch = nil
+            source?.cancel()
+            source = nil
+            if listener >= 0 { close(listener) }
+            listener = -1
+            // Only its own name: a listener that took it over meanwhile keeps it.
+            if bound != 0, Self.inode(of: path) == bound { unlink(path) }
+            bound = 0
+        }
+    }
+
+    /// Ends as a killed process does: the socket closed, its file left behind
+    /// (for the tests of a name taken and abandoned).
+    func abandon() {
+        queue.sync {
+            watch?.cancel()
+            watch = nil
+            source?.cancel()
+            source = nil
+            if listener >= 0 { close(listener) }
+            listener = -1
+            bound = 0
+        }
+    }
+
+    /// The inode of the file at `path`; 0 when there is none.
+    static func inode(of path: String) -> ino_t {
+        var info = stat()
+        return stat(path, &info) == 0 ? info.st_ino : 0
+    }
+
+    /// Whether something listens at `path`: a connection is taken.
+    static func listens(at path: String) -> Bool {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0, var address = address(path) else {
+            if fd >= 0 { close(fd) }
+            return false
+        }
+        defer { close(fd) }
+        var one: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        return withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        } == 0
+    }
+
+    private static func address(_ path: String) -> sockaddr_un? {
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return nil }
+        withUnsafeMutableBytes(of: &address.sun_path) { raw in
+            for (index, byte) in bytes.enumerated() { raw[index] = byte }
+            raw[bytes.count] = 0
+        }
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        return address
     }
 
     private func accept() {
@@ -121,10 +212,11 @@ extension AgentsApp {
         let listener = UDeckMCPListener(path: Self.mcpSocket(home: home)) { [weak self] tool, arguments, callers, chat in
             await MainActor.run { self?.mcpReply(tool, arguments: arguments, callers: callers, chat: chat) ?? "" }
         }
+        let log = log
+        listener.said = { log.say($0) }
         do {
             try listener.start()
             mcpListener = listener
-            log.say("mcp: listening at \(listener.path)")
         } catch {
             log.say("mcp: could not listen: \(error)")
         }

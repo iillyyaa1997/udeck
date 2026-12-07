@@ -27,6 +27,11 @@ for what that promises.
 - On a light panel the tiles' green, yellow and red words — the limits'
   list, the context's window — are the deeper ones: the soft ones were pale
   on white.
+- Agents: a chat's uDeck tools — the call, «here», «chats», its status line —
+  no longer stop for good when another Agents process takes their socket
+  and ends: a live Agents's socket is not taken, and Agents takes its own
+  back within 10 s when it was taken or is gone (12-07 they were refused for
+  hours after a second Agents started and ended).
 - **⏎⏎ sends now** — while a chat works, Return once leaves the message
   waiting for the current step, as before; Return twice quickly stops the step
   and sends it at once, as «Отправить сейчас» does, and the field says so

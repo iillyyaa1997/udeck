@@ -100,6 +100,42 @@ struct UDeckMCPTests {
         #expect(FileManager.default.fileExists(atPath: path2))
     }
 
+    @Test("a second listener does not take a live one's socket, and takes it once that one stops")
+    func secondListenerWaits() async throws {
+        let path = "/tmp/udeck-mcp-\(UUID().uuidString.prefix(8)).sock"
+        let first = UDeckMCPListener(path: path) { tool, _, _, _ in UDeckMCP.Reply("first: \(tool)") }
+        let second = UDeckMCPListener(path: path) { tool, _, _, _ in UDeckMCP.Reply("second: \(tool)") }
+        try first.start()
+        try second.start()
+        defer { first.stop(); second.stop() }
+        #expect(first.isListening && !second.isListening, "a live listener's name is not taken")
+        #expect(await Task.detached { UDeckMCP.ask(socket: path, callers: [], tool: "here") }.value == "first: here")
+        first.stop()
+        #expect(!FileManager.default.fileExists(atPath: path), "the first took its own name away with it")
+        second.claim()
+        #expect(second.isListening)
+        #expect(await Task.detached { UDeckMCP.ask(socket: path, callers: [], tool: "here") }.value == "second: here")
+    }
+
+    @Test("a name taken by a process that ended — a dead socket at the path — is taken back")
+    func deadNameTakenBack() async throws {
+        let path = "/tmp/udeck-mcp-\(UUID().uuidString.prefix(8)).sock"
+        let listener = UDeckMCPListener(path: path) { tool, _, _, _ in UDeckMCP.Reply("back: \(tool)") }
+        try listener.start()
+        defer { listener.stop() }
+        // Another process binds the path and ends without unlinking it (12-07: every chat's tools refused).
+        let stolen = UDeckMCPListener(path: path) { _, _, _, _ in UDeckMCP.Reply("") }
+        unlink(path)
+        try stolen.start()
+        #expect(stolen.isListening && !listener.isListening)
+        stolen.abandon()
+        #expect(FileManager.default.fileExists(atPath: path) && !UDeckMCPListener.listens(at: path), "a dead socket")
+        #expect(await Task.detached { UDeckMCP.ask(socket: path, callers: [], tool: "here") }.value == nil)
+        listener.claim()
+        #expect(listener.isListening)
+        #expect(await Task.detached { UDeckMCP.ask(socket: path, callers: [], tool: "here") }.value == "back: here")
+    }
+
     final class Box: @unchecked Sendable {
         private let lock = NSLock()
         private(set) var tool: String?
