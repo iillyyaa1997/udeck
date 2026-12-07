@@ -1677,13 +1677,6 @@ struct DetailedBadge: View {
     @State private var open = false
     @State private var hovering = false
 
-    /// As tall as the screen leaves under the panel, and never under 520: the
-    /// context's window (12-07) is ~600 high, and at 520 its last line went
-    /// under a scroll the person never sees.
-    static var tallest: CGFloat {
-        max(520, (NSScreen.main?.visibleFrame.height ?? 720) - 200)
-    }
-
     var body: some View {
         Button { open.toggle() } label: {
             BadgeView(badge: badge, theme: theme)
@@ -1703,7 +1696,7 @@ struct DetailedBadge: View {
                     .padding(12)
             }
             .frame(width: 320)
-            .frame(maxHeight: Self.tallest)
+            .frame(maxHeight: 520)
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.deckTheme, theme)
             // Its rows are in the panel's colours: so is what they are on, not
