@@ -10,6 +10,18 @@ for what that promises.
 
 ## [Unreleased]
 
+- **Every account's limits in a chat's head, as rings** — for each account
+  Agents knows, the week the outer ring and the 5 hours the inner, blue,
+  yellow from 60%, red from 85%, grey and empty while not known, the
+  account's letter in them and its name on hover; the chat's own outlined in
+  blue and breathing softly (still with Reduce Motion), its fuller window's
+  figure after them — «71%», at its limit «до 04:10»; a click, the tiles of
+  every account. Each account's letter is the person's: Agents' Settings,
+  «Аккаунты», «Буква». Agents (installed separately) draws «Лимит 71%» as
+  before on an older uDeck.
+- For plugins: a badge's `rings`; `list`, a setting a resident plugin fills
+  itself — a line in Settings for each thing it finds, kept as
+  `<key>.<id>`.
 - **A chat's context, a window of its own**: the context's badge opens a
   window in the proportional font — the figure big, what it is made of, three
   slim actions with the one that is best now in blue and «Сейчас», why in one

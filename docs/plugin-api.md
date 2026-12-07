@@ -742,7 +742,18 @@ uDeck 0.9.4 adds a fifth row, menus, and more to say in a feed:
   places; the `text` is read aloud and is what an older uDeck shows; with
   `menu`, the same release, a click opens that menu — options, groups and
   all, as a bar's `menu` opens — and choosing sends `choose` with the menu's
-  `id`; `details` are then not shown), a `button`
+  `id`; `details` are then not shown; with `rings`, the release after 0.9.55
+  — sent only to a uDeck whose `hello` names `bar.badge.rings` in its
+  `fields` — it is drawn as one capsule of up to eight rings in place of its
+  text, one a thing, an account's limits: each `{ "text": "Л", "help":
+  "Основная", "outer": 0.71, "outerTone": "warn", "inner": 0.12,
+  "innerTone": "info", "selected": true, "note": "71%" }` — `outer` and
+  `inner` two rings filled to their share (0…1) in their tone, an empty grey
+  one where a share is not given, `text` (one or two characters) in them,
+  `help` said on hover; the `selected` one outlined in blue and breathing
+  softly — still with Reduce Motion — its `note` after the rings in the
+  badge's `tone`; the `text` is read aloud and is what an older uDeck shows),
+  a `button`
   (an icon, a `label` or both; a click sends `press` with its `id`, and with
   `options` it opens them as a menu and sends `choose`), and a `spacer`, after
   which everything sits at the right edge. From 0.9.52 a
@@ -1001,6 +1012,29 @@ and not to be pressed: a sample.
 ```
 
 A plugin that is not running shows no preview; Settings says so.
+
+### Settings a resident plugin fills itself
+
+A setting for each thing your plugin finds as it runs — an account, a
+server, a project — which no manifest can list: print it as a `list`, the
+release after 0.9.55, whenever its things change (an older uDeck leaves the
+line alone).
+
+```json
+{"list":{"key":"letters","label":"Буква","section":"Аккаунты","max":2,
+  "help":"Пусто — первая буква имени",
+  "items":[{"id":"main","text":"Основная","placeholder":"О"},{"id":"pers2","text":"pers2"}]}}
+```
+
+Settings shows it in the tab of its `group` (none: the first), under its
+`section`, after the settings the manifest declares: a line an item, its
+`text` and a field `label`led, at most `max` characters (none: 200),
+`placeholder` while empty. What the person writes is kept as your setting
+`<key>.<id>` — `letters.pers2` — and told you in a `settings` event, one of
+which uDeck sends as the list comes; an item never written in is not in it.
+`key` is a setting's key (lowercase letters, digits, `_`); an item with no
+`id` or `text` is left out, a second with the same `id` too, and past 50 the
+rest.
 
 ### How settings reach your plugin
 
