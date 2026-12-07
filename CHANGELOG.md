@@ -28,6 +28,17 @@ for what that promises.
   list, the context's window — are the deeper ones: the soft ones were pale
   on white.
 
+## [0.9.55] — 2026-12-07
+
+- **The board's right-click menu holds still** — **Add plugin ›** on the free
+  space between and below the cards is AppKit's menu now, made once at the
+  right-click: SwiftUI's was made again whenever the panel redrew, and while
+  chats worked its open list closed and opened under the pointer.
+- Agents: what Claude Code itself puts into a chat as the person's turn — a
+  helper's report, «[Request interrupted by user…]», «[SYSTEM NOTIFICATION …]»
+  — is no longer drawn as the person's message; a helper's report is a quiet
+  line «Помощник закончил: …» with its first line.
+
 ## [0.9.54] — 2026-12-06
 
 - **Chats pinned on top, and groups in groups** — for plugins: a side's

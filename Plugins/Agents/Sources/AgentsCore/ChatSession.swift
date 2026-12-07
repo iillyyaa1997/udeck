@@ -813,6 +813,7 @@ public final class ChatSession: Identifiable {
                 case .compacted: items.append(.note(id: UUID(), text: "compacted"))
                 case .machine:
                     if let task = Self.taskNotice(text) { items.append(.note(id: UUID(), text: "task:" + task)) }
+                    if let report = Self.handBack(text) { items.append(.note(id: UUID(), text: "report:" + report)) }
                     if text.hasPrefix("<local-command-stdout>") { commandAnswered = true }
                 }
                 if state == .idle { turnByCLI = true }
@@ -995,10 +996,23 @@ public final class ChatSession: Identifiable {
     /// A background task's notice as the CLI puts it in: its summary, «"…"
     /// completed», without the tags; nil for anything else.
     nonisolated static func taskNotice(_ text: String) -> String? {
-        guard text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<task-notification>") else { return nil }
+        // Bare, or after the notice the CLI puts before it.
+        guard text.prefix(600).contains("<task-notification>") else { return nil }
         guard let open = text.range(of: "<summary>"),
               let close = text.range(of: "</summary>", range: open.upperBound..<text.endIndex) else { return "" }
         return String(text[open.upperBound..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A helper's report as the CLI hands it to the model — «<agent-message …>
+    /// [Subagent hand-back] … The report follows: …» — its first line, the
+    /// person's to see as a note, not as words of theirs; nil for anything else.
+    nonisolated static func handBack(_ text: String) -> String? {
+        guard text.prefix(600).contains("[Subagent hand-back]") else { return nil }
+        guard let follows = text.range(of: "The report follows:") else { return "" }
+        let first = text[follows.upperBound...].split(separator: "\n")
+            .map { $0.replacingOccurrences(of: "</agent-message>", with: "").trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+        return String(first.prefix(160))
     }
 
     /// A message the CLI has taken: one that waited goes into the feed here,

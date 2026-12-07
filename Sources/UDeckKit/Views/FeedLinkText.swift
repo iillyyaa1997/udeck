@@ -219,7 +219,8 @@ final class LinkMenuView: NSView {
 }
 
 /// A menu item that runs a closure.
-private final class ActionMenuItem: NSMenuItem {
+/// A menu item that runs a closure: the AppKit menus uDeck makes itself.
+final class ActionMenuItem: NSMenuItem {
     private let run: () -> Void
 
     init(title: String, identifier: String, run: @escaping () -> Void) {

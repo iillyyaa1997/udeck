@@ -104,14 +104,26 @@ struct DeckGridView: View {
                 // grid itself — a transparent layer of its own under the
                 // windows made the lab's accessibility walk of the panel end in
                 // an exception (run 44263870523; without it, 44263874858, none).
+                //
+                // The menu is AppKit's, made at the right-click (`FreeSpaceMenu`):
+                // a SwiftUI context menu is made again whenever the grid is
+                // drawn again — and the panel is drawn again all the time while
+                // chats work — so the open **Add plugin ›** list closed and
+                // opened under the pointer (12-07: «появляется то исчезает и
+                // просто моргает»).
                 .contentShape(Rectangle())
                 .onContinuousHover(coordinateSpace: .named(DeckGridView.dragSpace)) { phase in
-                    if case .active(let point) = phase { pointer = point }
+                    switch phase {
+                    case .active(let point):
+                        pointer = point
+                        FreeSpaceMenu.offer(tab.id, menu(at: point, metrics, over: cards(metrics)))
+                    case .ended:
+                        FreeSpaceMenu.withdraw(tab.id)
+                    }
                 }
                 .onTapGesture(coordinateSpace: .named(DeckGridView.dragSpace)) { point in
                     EmptySpaceClick.isBetween(cards(metrics), point) ? shell.onInteract() : shell.onEmptySpace()
                 }
-                .contextMenu { addHere(metrics) }
                 // The space a drag is measured in, and the reason it is named.
                 //
                 // A `DragGesture` with no coordinate space reports translation
@@ -161,23 +173,37 @@ struct DeckGridView: View {
         reachesBottom(window) ? max(window.height, room(window, metrics)) : window.height
     }
 
-    @ViewBuilder
-    private func addHere(_ metrics: GridMetrics) -> some View {
-        let usable = model.plugins.filter { $0.isUsable && $0.manifest != nil }
-        if !usable.isEmpty {
-            Menu(strings(.controlAddPluginHere)) {
-                ForEach(usable, id: \.id) { plugin in
-                    Button(model.displayManifest(for: plugin)?.name ?? plugin.folderName) {
-                        shell.onInteract()
-                        guard let id = plugin.manifest?.id else { return }
-                        let cell = pointer.flatMap {
-                            GridCell.at(x: $0.x, y: $0.y, columnWidth: metrics.columnWidth, rowHeight: metrics.rowHeight,
-                                        spacing: metrics.spacing, columns: metrics.columns)
-                        }
-                        model.addWindow(pluginID: id, to: tab.id, at: cell)
-                    }
-                }
+    /// The free space's menu at `point` — **Add plugin ›** and the plugins
+    /// that can run — or none over a card, whose own menu it is, or with no
+    /// plugin to add. Made when asked, at the right-click, from what is there
+    /// then; nothing redraws it while it is open.
+    private func menu(at point: CGPoint, _ metrics: GridMetrics, over cards: [CGRect]) -> () -> NSMenu? {
+        let tabID = tab.id
+        let dark = theme.colorScheme == .dark
+        return { [model, shell, strings] in
+            guard !cards.contains(where: { $0.contains(point) }) else { return nil }
+            let usable = model.plugins.filter { $0.isUsable && $0.manifest != nil }
+            guard !usable.isEmpty else { return nil }
+            let list = NSMenu()
+            for plugin in usable {
+                guard let id = plugin.manifest?.id else { continue }
+                let name = model.displayManifest(for: plugin)?.name ?? plugin.folderName
+                list.addItem(ActionMenuItem(title: name, identifier: "panel.addPluginHere.\(id.rawValue)") {
+                    shell.onInteract()
+                    let cell = GridCell.at(x: point.x, y: point.y, columnWidth: metrics.columnWidth,
+                                           rowHeight: metrics.rowHeight, spacing: metrics.spacing, columns: metrics.columns)
+                    model.addWindow(pluginID: id, to: tabID, at: cell)
+                })
             }
+            let add = NSMenuItem(title: strings(.controlAddPluginHere), action: nil, keyEquivalent: "")
+            add.identifier = NSUserInterfaceItemIdentifier("panel.addPluginHere")
+            add.setAccessibilityIdentifier("panel.addPluginHere")
+            add.submenu = list
+            let menu = NSMenu()
+            // In the panel's appearance, not the Mac's: a dark panel's menu dark.
+            menu.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            menu.addItem(add)
+            return menu
         }
     }
 

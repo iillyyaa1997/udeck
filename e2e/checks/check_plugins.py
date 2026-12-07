@@ -566,6 +566,9 @@ def check_add_to_a_tab(machine, check_dir, lab):
         for key, what in (("down", "Add plugin"), ("right", "its list"), ("u", "Uptime"), ("return", "taking it")):
             machine.key(key, f"in the right-click's menu: {what}")
             machine.sleep(0.5)
+            if key == "u":
+                # The menu is AppKit's since 12-07 (SwiftUI's blinked its open list): seen open, in the panel's look.
+                machine.screenshot(check_dir, "the right-click's menu with its list open")
         three = _wait_for_disk(machine, lambda: len(_windows_of(_read_json(machine, LAYOUT), UPTIME)) == 3, NOTICED_SECONDS)
         windows = _windows_of(_read_json(machine, LAYOUT, "reading the tab after the right-click"), UPTIME)
         machine.screenshot(check_dir, "three windows after the right-click")
