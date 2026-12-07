@@ -9349,30 +9349,39 @@ def check_field_menu_room(machine, check_dir, lab):
 def check_agents_context_window(machine, check_dir, lab):
     """The context's badge clicked, after two answers: its window as the operator chose it (12-06, Q292–Q295) — the
     figure, three slim actions, «Места хватает» as nothing is best at a few per cent, «Как рос» as an area to its line,
-    «Больше всего заняли», four tiles — in the proportional font, every label with a capital."""
-    _look(machine, check_dir, lab, "context 0 open", True, {})
-    _say(machine, "[rich] and again", 6)
-    badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
-                     if w.frame and w.identifier == "row.status.badge.details"), key=lambda w: w.frame[0])
-    expect(badges, "no badge with details among the status badges")
-    # The context's badge is the first of them, by the chat's title.
-    machine.click(*_middle(badges[0].frame), "the context's badge")
-    machine.sleep(1.5)
-    machine.screenshot(check_dir, "context 1 the window")
-    inside = [w for w in ui.walk(machine, "the context's window", ui.PANEL) if w.frame]
-    ids = [w.identifier for w in inside]
-    words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
-    print("context window ids:", sorted(set(i for i in ids if i.startswith("row.")))[:40])
-    print("context window words:", words[:700])
-    expect("row.figure" in ids, f"no big figure at the window's top: {words[:300]}")
-    actions = [i for i in ids if i.startswith("row.action.ctx:")]
-    expect(len(actions) == 3, f"not the three slim actions: {actions}")
-    expect("Места хватает — ничего делать не нужно" in words, f"at a few per cent the window does not say there is room: {words[:300]}")
-    expect("row.spark.area" in ids, f"how it grew is not drawn as an area: {words[:300]}")
-    expect(ids.count("row.fact") >= 3, f"not the tiles of the cache, the week, the session and the model: {ids.count('row.fact')}")
-    expect("Больше всего заняли" in words.replace("БОЛЬШЕ ВСЕГО ЗАНЯЛИ", "Больше всего заняли") or "row.heading" in ids,
-           f"no heading of what took the most: {words[:300]}")
-
+    «Больше всего заняли», four tiles, when it is compacted — in the proportional font, every label with a capital, all
+    of it seen at once — dark, then light."""
+    for dark, theme, first in ((True, "dark", 0), (False, "light", 2)):
+        _look(machine, check_dir, lab, f"context {first} open {theme}", dark, {})
+        _say(machine, "[rich] and again", 6)
+        badges = sorted((w for w in ui.walk(machine, "the badges", ui.PANEL)
+                         if w.frame and w.identifier == "row.status.badge.details"), key=lambda w: w.frame[0])
+        expect(badges, f"no badge with details among the status badges ({theme})")
+        # The context's badge is the first of them, by the chat's title.
+        machine.click(*_middle(badges[0].frame), f"the context's badge ({theme})")
+        machine.sleep(1.5)
+        machine.screenshot(check_dir, f"context {first + 1} the window {theme}")
+        inside = [w for w in ui.walk(machine, f"the context's window ({theme})", ui.PANEL) if w.frame]
+        ids = [w.identifier for w in inside]
+        words = " | ".join(filter(None, (w.title or w.description or w.value for w in inside)))
+        print(f"context window ids ({theme}):", sorted(set(i for i in ids if i.startswith("row.")))[:40])
+        print(f"context window words ({theme}):", words[:700])
+        expect("row.figure" in ids, f"no big figure at the window's top ({theme}): {words[:300]}")
+        actions = [i for i in ids if i.startswith("row.action.ctx:")]
+        expect(len(actions) == 3, f"not the three slim actions ({theme}): {actions}")
+        expect("Места хватает — ничего делать не нужно" in words,
+               f"at a few per cent the window does not say there is room ({theme}): {words[:300]}")
+        expect("row.spark.area" in ids, f"how it grew is not drawn as an area ({theme}): {words[:300]}")
+        expect(ids.count("row.fact") >= 3,
+               f"not the tiles of the cache, the week, the session and the model ({theme}): {ids.count('row.fact')}")
+        expect("Больше всего заняли" in words.replace("БОЛЬШЕ ВСЕГО ЗАНЯЛИ", "Больше всего заняли") or "row.heading" in ids,
+               f"no heading of what took the most ({theme}): {words[:300]}")
+        # The whole window is seen at once: its last line, when it is compacted, is not under a scroll (12-07: at 520
+        # high it was, and nobody scrolls a popover to find it).
+        last = [w for w in inside if "Сожму в паузе" in (w.title or w.description or w.value or "")]
+        print(f"context window last line ({theme}):", [(w.frame, w.shown) for w in last])
+        expect(last and all(w.shown for w in last),
+               f"the window's last line is under a scroll ({theme}): {[(w.frame, w.shown) for w in last]}")
 
 def check_limits_list(machine, check_dir, lab):
     """«Лимит N%» beside the context, and its list on a click, as tiles (12-05, the operator's «1» of the page of tiles:
