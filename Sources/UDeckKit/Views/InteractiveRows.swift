@@ -1699,6 +1699,8 @@ struct DetailedBadge: View {
         // Said by what it shows: two of them in a row read alike, «» and «»
         // (12-04, the lab could not tell «Лимит» from the context).
         .accessibilityLabel(badge.text)
+        // Rings say whose they are: the accounts, the chat's first said as such.
+        .accessibilityValue((badge.rings ?? []).map { ($0.help ?? $0.text) + ($0.selected == true ? " ✓" : "") }.joined(separator: ", "))
         .popover(isPresented: $open, arrowEdge: .bottom) {
             ScrollView {
                 draw(rows)

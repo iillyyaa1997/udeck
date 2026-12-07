@@ -9416,6 +9416,48 @@ def _context_window(machine, check_dir, lab, dark, now=False):
     expect(not scrollers, f"the window scrolls, its last line under a scroll ({theme}): {[(w.frame, w.value) for w in scrollers]}")
 
 
+def check_agents_limit_rings(machine, check_dir, lab):
+    """Every account's limits in the chat's head as rings (12-07, page 31 «1», task 40): the main account's, pers2's —
+    its week used up — and Codex's, in the order of the settings, the chat's own (the main one) selected; «Лимит N%»
+    said aloud; a click, the tiles of every account. Dark; `plugins.agents-limit-rings-light` the same in light."""
+    _limit_rings(machine, check_dir, lab, True)
+
+
+def check_agents_limit_rings_light(machine, check_dir, lab):
+    """`plugins.agents-limit-rings` with uDeck light."""
+    _limit_rings(machine, check_dir, lab, False)
+
+
+def _limit_rings(machine, check_dir, lab, dark):
+    theme = "dark" if dark else "light"
+    machine.ssh.run(
+        "mkdir -p ~/.claude-pers2 && printf '%s' '{\"oauthAccount\": {\"emailAddress\": \"lab@example.com\"}}' > ~/.claude-pers2/.claude.json"
+        " && printf '%s' '{\"five_hour\": {\"utilization\": 40}, \"seven_day\": {\"utilization\": 100}}' > ~/.claude-pers2/fake-usage.json",
+        "a second account, pers2")
+    home = machine.ssh.run('printf %s "$HOME"', "reading home").stdout.strip()
+    machine.ssh.run(f"mkdir -p ~/lab-chat ~/.codex && cp {shlex.quote(str(AGENTS_ROOT))}/Tests/fake-codex.py ~/lab-chat/fake-codex.py"
+                    " && printf '{}' > ~/.codex/auth.json",
+                    "a stand-in Codex, signed in")
+    _look(machine, check_dir, lab, f"rings 0 open {theme}", dark, {"codex": f"{home}/lab-chat/fake-codex.py"})
+    machine.sleep(3)
+    badges = [w for w in ui.walk(machine, f"the badges ({theme})", ui.PANEL) if w.frame and w.identifier == "row.status.badge.details"]
+    print(f"badges ({theme}):", [(w.title or w.description, w.value, w.frame) for w in badges])
+    rings = [w for w in badges if "✓" in (w.value or "")]
+    expect(rings, f"no badge drawn as rings ({theme}): {[(w.title or w.description, w.value) for w in badges]}")
+    ring = rings[0]
+    said = ring.value or ""
+    expect(said.split(", ")[0] == "Основная ✓", f"the main account, the chat's, not first and selected ({theme}): {said}")
+    expect("pers2" in said and said.rstrip().endswith("Codex"), f"not every account, Codex last ({theme}): {said}")
+    expect((ring.title or ring.description or "").startswith("Лимит"), f"not said aloud as «Лимит …» ({theme}): {ring.title or ring.description}")
+    machine.screenshot(check_dir, f"rings 1 the head {theme}")
+    machine.click(*_middle(ring.frame), f"the rings ({theme})")
+    machine.sleep(1.5)
+    machine.screenshot(check_dir, f"rings 2 the tiles {theme}")
+    words = " | ".join(filter(None, (w.title or w.description or w.value for w in ui.walk(machine, f"the tiles ({theme})", ui.PANEL) if w.frame)))
+    print(f"rings tiles ({theme}):", words[:500])
+    expect("этот чат" in words and "pers2" in words, f"a click does not show the tiles of every account ({theme}): {words[:300]}")
+
+
 def check_limits_list(machine, check_dir, lab):
     """«Лимит N%» beside the context, and its list on a click, as tiles (12-05, the operator's «1» of the page of tiles:
     «1»): an account a tile, the chat's tinted with «· этот чат» by its name, its 5 hours and week with capitals, as
